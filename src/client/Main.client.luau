@@ -1,11 +1,16 @@
--- Startpunkt auf dem Client: Anzeige, Wackeln, Umfallen.
+-- Startpunkt auf dem Client: Anzeige, Shop, Wackeln, Effekte, Kamera, Stimmung, Leben, Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Effekte = require(script.Parent.Effekte)
 local Hud = require(script.Parent.Hud)
+local Kamera = require(script.Parent.Kamera)
+local Leben = require(script.Parent.Leben)
+local ShopUi = require(script.Parent.ShopUi)
+local Stimmung = require(script.Parent.Stimmung)
 local Wackeln = require(script.Parent.Wackeln)
 
 local spieler = Players.LocalPlayer
@@ -14,8 +19,21 @@ local ragdollEvent = remotes:WaitForChild("Ragdoll") :: RemoteEvent
 local ragdollAnfrage = remotes:WaitForChild("RagdollAnfrage") :: RemoteEvent
 local meldungEvent = remotes:WaitForChild("Meldung") :: RemoteEvent
 
-Hud.start()
-Wackeln.start()
+-- Jedes System einzeln starten: Ein Fehler in einem Teil soll die anderen nicht aufhalten
+for name, system in {
+	Hud = Hud,
+	ShopUi = ShopUi,
+	Wackeln = Wackeln,
+	Effekte = Effekte,
+	Kamera = Kamera,
+	Stimmung = Stimmung,
+	Leben = Leben,
+} do
+	local ok, fehler = pcall(system.start)
+	if not ok then
+		warn("[Jelly Harbor] " .. name .. " konnte nicht starten: " .. tostring(fehler))
+	end
+end
 
 meldungEvent.OnClientEvent:Connect(function(text)
 	if typeof(text) == "string" then
@@ -49,6 +67,16 @@ UserInputService.InputBegan:Connect(function(eingabe, vomSpielBenutzt)
 	end
 end)
 
+-- Ab welcher Fallgeschwindigkeit man beim Landen umplumpst.
+-- Der Server setzt den Wert als Attribut (die Fähigkeit "Gummi-Körper" erhöht ihn).
+local function landeSchwelle(): number
+	local wert = spieler:GetAttribute("HarteLandung")
+	if typeof(wert) == "number" then
+		return wert
+	end
+	return Config.Ragdoll.HarteLandung
+end
+
 -- Harte Landung: nach schnellem Fall umplumpsen
 local function beobachteFigur(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -65,7 +93,7 @@ local function beobachteFigur(character: Model)
 				end
 			end)
 		elseif neu == Enum.HumanoidStateType.Landed then
-			if schnellsterFall < -Config.Ragdoll.HarteLandung then
+			if schnellsterFall < -landeSchwelle() then
 				ragdollAnfrage:FireServer("Landung")
 			end
 			schnellsterFall = 0
