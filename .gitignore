@@ -1,0 +1,9 @@
+# Von Rojo gebaute Spieldateien
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
