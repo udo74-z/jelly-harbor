@@ -2,9 +2,23 @@
   "name": "jelly-harbor",
   "tree": {
     "$className": "DataModel",
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future",
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.3
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
+      }
+    },
+    "ReplicatedFirst": {
+      "Ankunft": {
+        "$path": "src/first/Ankunft.client.luau"
       }
     },
     "ServerScriptService": {

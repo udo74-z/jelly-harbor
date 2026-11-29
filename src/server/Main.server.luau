@@ -1,18 +1,48 @@
--- Startpunkt auf dem Server: baut die Welt und startet alle Systeme.
+-- Startpunkt auf dem Server: legt fest, was für ein Server das ist, baut die passende Welt und startet
+-- alle Systeme.
+--
+-- Es gibt drei Modi (siehe Shared/Spielmodus.luau):
+--   "Lobby"  : öffentlicher Server im veröffentlichten Spiel. Nur der Fähranleger "Wackelkai", keine Welt.
+--              Wer in eine Fähre steigt, fährt mit seiner Gruppe (höchstens 5) in ein eigenes Spiel.
+--   "Spiel"  : eigener Server einer Fähren-Gruppe (oder Lobby ausgeschaltet). Die ganze Welt, dazu der
+--              Rückfahrt-Anleger im Stadthafen.
+--   "Studio" : Test in Roblox Studio. Welt und Lobby, die Fährfahrt wird nur nachgespielt.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
+local Spielmodus = require(ReplicatedStorage.Shared.Spielmodus)
+
+local Atmosphaere = require(script.Parent.Atmosphaere)
+local Bewohner = require(script.Parent.Bewohner)
 local CourierJob = require(script.Parent.CourierJob)
+local Faehigkeiten = require(script.Parent.Faehigkeiten)
 local Glibb = require(script.Parent.Glibb)
+local Lobby = require(script.Parent.Lobby)
+local LobbyBau = require(script.Parent.LobbyBau)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Shop = require(script.Parent.Shop)
 local WorldBuilder = require(script.Parent.WorldBuilder)
+
+local LOBBY_BEWOHNER = 4 -- so viele Glibbs bummeln über den Wackelkai
+
+-- Startet ein System. Ein Fehler wird gemeldet, hält aber die anderen Systeme nicht auf.
+local function starte(name: string, fn: () -> ())
+	local ok, fehler = pcall(fn)
+	if not ok then
+		warn("[Jelly Harbor] " .. name .. " konnte nicht starten: " .. tostring(fehler))
+	end
+end
+
+-- Welcher Modus? Muss ganz am Anfang feststehen, die Clients richten sich danach.
+local modus = Spielmodus.festlegen()
 
 -- Kommunikation zwischen Server und Client
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
 local remotes = {}
-for _, name in { "Ragdoll", "RagdollAnfrage", "Meldung" } do
+for _, name in { "Ragdoll", "RagdollAnfrage", "Meldung", "ShopAktion", "ShopOeffnen", "Lobby" } do
 	local r = Instance.new("RemoteEvent")
 	r.Name = name
 	r.Parent = ordner
@@ -20,14 +50,98 @@ for _, name in { "Ragdoll", "RagdollAnfrage", "Meldung" } do
 end
 ordner.Parent = ReplicatedStorage
 
-local welt = WorldBuilder.bauen()
+-- Die Welt (Stadt und Festland) gibt es überall außer in der Lobby. Sie wird zuerst gebaut, ohne sie
+-- ergeben die Jobs keinen Sinn. (WorldBuilder leert dabei das Gelände, darum kommt die Lobby danach.)
+local welt = if modus ~= "Lobby" then WorldBuilder.bauen() else nil
 
-PlayerData.init()
-Ragdoll.init(remotes)
-Glibb.beimSpawnen(function(_player, character)
-	Ragdoll.vorbereiten(character)
+-- Die Lobby-Szene (Wackelkai): in der Lobby und in Studio. In der Lobby mit eigenem Spawn.
+local lobby = nil
+if modus ~= "Spiel" then
+	local ok, ergebnis = pcall(LobbyBau.bauen, { mitSpawn = modus == "Lobby" })
+	if ok and type(ergebnis) == "table" then
+		lobby = ergebnis
+	else
+		warn("[Jelly Harbor] Lobby konnte nicht gebaut werden: " .. tostring(ergebnis))
+		local rest = Workspace:FindFirstChild("Lobby")
+		if rest then
+			rest:Destroy()
+		end
+		if modus == "Lobby" then
+			-- Ohne Lobby gäbe es hier nichts zum Draufstehen: dann wird dieser Server ein normales Spiel
+			modus = "Spiel"
+			Workspace:SetAttribute("Spielmodus", modus)
+			welt = WorldBuilder.bauen()
+		end
+	end
+end
+
+starte("Atmosphaere", Atmosphaere.init)
+starte("PlayerData", function()
+	-- In der Lobby wird nur gelesen (Perlen anzeigen), gespeichert wird nur im Spiel
+	PlayerData.init({ nurLesen = modus == "Lobby" })
 end)
-CourierJob.init(welt, remotes, Glibb)
+starte("Ragdoll", function()
+	Ragdoll.init(remotes)
+	Glibb.beimSpawnen(function(_player, character)
+		Ragdoll.vorbereiten(character)
+	end)
+end)
+starte("Faehigkeiten", function()
+	Faehigkeiten.init(remotes, Glibb)
+end)
+if welt then
+	starte("CourierJob", function()
+		CourierJob.init(welt, remotes, Glibb)
+	end)
+	starte("Shop", function()
+		Shop.init(welt, remotes)
+	end)
+	starte("Bewohner", function()
+		Bewohner.init(welt, Glibb, Ragdoll)
+	end)
+end
+if lobby then
+	if modus == "Lobby" then
+		starte("Bewohner", function()
+			Bewohner.init({
+				Ordner = lobby.Ordner,
+				Wegpunkte = lobby.Wegpunkte,
+				BewohnerAnzahl = LOBBY_BEWOHNER,
+				BewohnerGruppe = "Lobby",
+			}, Glibb, Ragdoll)
+		end)
+	else
+		starte("Bewohner Lobby", function()
+			Bewohner.weitereGruppe(lobby.Wegpunkte, LOBBY_BEWOHNER, "Lobby", true)
+		end)
+	end
+end
+-- Fähren, Fahrt ins eigene Spiel, Rückfahrt, höchstens 5 Glibbs pro Spiel
+starte("Lobby", function()
+	Lobby.init({ modus = modus, remotes = remotes, lobby = lobby, welt = welt, PlayerData = PlayerData })
+end)
 Glibb.init() -- zuletzt, damit beim ersten Spawn alles bereit ist
 
-print("[Jelly Harbor] Server bereit")
+-- Das Festland (Straßen, Orte, Gelände, Natur) entsteht im Hintergrund, während schon gespielt wird.
+-- Sobald die Orte stehen, bekommen der Kurier-Job und die Bewohner ihre neuen Ziele und Wege.
+if welt then
+	starte("Festland", function()
+		local Festland = require(script.Parent.Festland)
+		Festland.starte(welt, function(festland)
+			starte("Festland-Briefkästen", function()
+				CourierJob.briefkaestenHinzufuegen(festland.Briefkaesten)
+			end)
+			-- Die Bewohner der Orte kommen erst, wenn das Gelände unter ihren Wegen liegt
+			task.spawn(function()
+				Festland.warteAufGelaende(240)
+				for _, gruppe in festland.Bewohnergruppen do
+					starte("Bewohner " .. gruppe.name, function()
+						Bewohner.weitereGruppe(gruppe.punkte, gruppe.anzahl, gruppe.name)
+					end)
+				end
+			end)
+		end)
+	end)
+end
+
+print("[Jelly Harbor] Server bereit (" .. modus .. ")")

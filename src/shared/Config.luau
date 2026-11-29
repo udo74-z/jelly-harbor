@@ -37,7 +37,9 @@ Config.StartPerlen = 0
 Config.Kurier = {
 	Lohn = 40, -- Perlen pro Lieferung
 	Bonus = 20, -- Extra-Perlen bei schneller Lieferung
-	BonusZeit = 90, -- Sekunden für den Tempo-Bonus
+	BonusZeit = 90, -- Sekunden für den Tempo-Bonus (dazu kommt SekundenProStud * Entfernung)
+	ProStud = 0.1, -- Extra-Perlen pro Stud Luftlinie vom Postschalter zum Ziel (gerundet)
+	SekundenProStud = 0.09, -- Extra-Bonuszeit pro Stud Luftlinie
 }
 
 -- Umfallen (Ragdoll)
@@ -47,7 +49,54 @@ Config.Ragdoll = {
 	HarteLandung = 70, -- Fallgeschwindigkeit (Studs/s), ab der man beim Landen umplumpst
 }
 
+-- Fähigkeiten: Grundwerte ohne Upgrades (WalkSpeed, JumpHeight)
+Config.Basis = { Tempo = 16, Sprung = 7.2 }
+
+-- Fähigkeiten, die man verbessern kann. Reihenfolge = Anzeige im Shop.
+-- proStufe: so viel kommt pro Stufe dazu (Tempo: WalkSpeed, Sprung: JumpHeight, Gummi: Landeschwelle)
+Config.Faehigkeiten = {
+	{ id = "Tempo", name = "Tempo", beschreibung = "Schneller laufen", maxStufe = 5, proStufe = 2 },
+	{ id = "Sprung", name = "Sprungkraft", beschreibung = "Höher springen", maxStufe = 5, proStufe = 1.2 },
+	{
+		id = "Gummi",
+		name = "Gummi-Körper",
+		beschreibung = "Seltener umplumpsen, Pakete bleiben öfter im Bauch",
+		maxStufe = 5,
+		proStufe = 15,
+	},
+}
+
+-- Perlen-Preis für Stufe 1..5
+Config.UpgradePreise = { 100, 250, 500, 900, 1500 }
+
+-- Pro Stufe Gummi-Körper: Chance, dass das Paket beim Umplumpsen im Bauch bleibt
+Config.GummiHalteChance = 0.15
+
+-- Robux-Artikel. 0 = noch nicht eingerichtet (in Studio wird der Kauf dann nur simuliert).
+-- Die IDs gibt es auf create.roblox.com bei deinem Spiel unter "Monetarisierung".
+Config.Robux = {
+	TurboPassId = 0, -- Game Pass "Turbo-Glibb"
+	TurboBonus = 4, -- + WalkSpeed dauerhaft
+	BoosterProduktId = 0, -- Developer Product "Speed-Booster"
+	BoosterSekunden = 600,
+	BoosterBonus = 8, -- + WalkSpeed während der Booster läuft
+	UpgradeProduktIds = { Tempo = 0, Sprung = 0, Gummi = 0 }, -- Developer Products "+1 Stufe"
+}
+
 -- Ein kompletter Tag (Tag und Nacht) dauert so viele Sekunden
 Config.TagLaenge = 20 * 60
+
+-- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner
+-- Gruppe in ein eigenes Spiel. In Studio wird die Fahrt nur nachgespielt (echte Teleports gibt es
+-- erst im veröffentlichten Spiel).
+Config.Lobby = {
+	Aktiv = true, -- false = keine Lobby, alle landen direkt in der Stadt
+	InStudio = true, -- false = beim Testen in Studio die Lobby überspringen
+	MaxSpieler = 5, -- so viele Glibbs passen auf eine Fähre und in ein Spiel
+	Faehren = 3, -- Anzahl der Fähren am Anleger
+	Wartezeit = 20, -- Sekunden vom ersten Einsteigen bis zum Ablegen
+	WartezeitVoll = 5, -- Sekunden bis zum Ablegen, sobald die Fähre voll ist
+	FahrtDauer = 20, -- so lange ist eine Fähre unterwegs, bevor sie wieder anlegt
+}
 
 return Config

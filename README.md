@@ -1,19 +1,39 @@
 # Jelly Harbor
 
 Ein Roblox-Spiel über **Glibbs**: wackelige, halbdurchsichtige Wackelpudding-Wesen, die in einer
-Hafenstadt auf einer Insel Jobs erledigen, Perlen verdienen und sich davon Fahrzeuge kaufen.
+Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und damit stärker werden.
 
 ## Was schon drin ist
 
-- **Hafeninsel**: Meer, Strand, Wiese, Ringstraße, Marktplatz mit Brunnen, 11 Häuser mit Briefkästen,
-  Post, Fischmarkt, Leuchtturm mit drehendem Licht, Hafen mit Stegen und Booten, Bäume, Laternen,
-  Tag-Nacht-Wechsel. Die Welt wird beim Spielstart per Skript gebaut (Ordner `Workspace.Welt`).
-- **Glibb-Figur**: blauer Gelee-Tropfen mit Glubschaugen und Luftblasen. Wackelt beim Laufen nach,
-  quetscht sich beim Landen platt.
-- **Umplumpsen**: Mit `R` fällt man um (Ragdoll). Nach einem Sturz aus großer Höhe passiert das von selbst.
-- **Perlen**: Anzeige oben links und in der Spielerliste. Werden im DataStore gespeichert.
-- **Job Bauch-Kurier**: An der Post annehmen, das Paket wird verschluckt. Zum angezeigten Haus bringen.
-  Wer umplumpst, verliert das Paket und muss es aufheben. 40 Perlen, +20 bei Lieferung unter 90 Sekunden.
+- **Lobby "Wackelkai"**: Alle landen zuerst an einem Fähranleger auf einer kleinen Sandinsel. Drei
+  Fähren (Erdbeer, Minze, Zitrone) nehmen je bis zu **5 Glibbs** mit. Wer an Bord geht, fährt mit
+  seiner Gruppe in ein **eigenes Spiel** mit der ganzen Welt. Im Stadthafen bringt die
+  "Fähre zum Wackelkai" einen wieder zurück.
+- **Hafenstadt auf der Insel**: Marktplatz mit Brunnen, Häuser mit Briefkästen, Post, Fischmarkt,
+  Leuchtturm mit drehendem Licht, Hafen mit Booten und Bojen, Wabbel-Werkstatt (Shop), Autohaus
+  (noch ohne Verkauf).
+- **Festland rund um die Stadt** (hinter einem Kanal, drei Brücken, im Norden die Hängebrücke
+  "Wackelbrücke"):
+  - **Wackelhausen**: Vorort mit 24 Häusern, Spielplatz mit Karussell und Kiosk
+  - **Puddingvulkan**: Karamell-Berg mit Gipfeltreppe, Aussichtsplattform und Gelee-See im Krater
+  - **Wackelwald**: Baumhausdorf mit Hängebrücken, Teich und Bach
+  - **Wabbel-Werke**: Gelee-Fabrik mit Halle, Tanks, Förderband, Kran und drehenden Zahnrädern
+  - **Beerenhof**: Bauernhof mit Scheune, Silo, Beerenfeldern, Schafweide und Windmühle
+  - **Perlenbucht**: Strand, Promenade, Riesenrad und Karussell
+  - drei kleine **Inseln** (Muschel-, Palmen- und Schatzinsel)
+  - Straßen mit Laternen und Wegweisern, parkende Autos, Bäume, Büsche, Blumen und Felsen
+- **Glibb-Figur**: weicher blauer Gelee-Tropfen mit Ärmchen, Fäustlingen, Stummelfüßen und einem
+  Gesicht, das blinzelt und Gefühle zeigt. Wackelt beim Laufen, quetscht sich beim Landen platt.
+- **Bewohner**: bunte Glibb-Nachbarn spazieren durch die Stadt, Wackelhausen, die Perlenbucht und den
+  Wackelwald, plaudern und plumpsen um, wenn man sie anrempelt.
+- **Job Bauch-Kurier**: An der Post annehmen, das Paket wird verschluckt (man sieht es durch den
+  Gelee-Bauch). Zur angezeigten Adresse bringen (Stadt oder Festland, weitere Wege bringen mehr
+  Perlen). Wer umplumpst, verliert das Paket: mit E wieder aufheben oder an der Post ein neues holen.
+- **Fähigkeiten**: Tempo, Sprungkraft und Gummi-Körper in je 5 Stufen, mit Perlen oder Robux.
+  Dazu der Speed-Booster (10 Minuten schneller) und der Game Pass "Turbo-Glibb".
+- **Karte**: Minikarte und große Karte mit allen Orten und dem Kurier-Ziel.
+- **Stimmung**: Tag-Nacht-Wechsel mit Abendrot, Laternen und Fensterlicht, Möwen, schaukelnde Boote,
+  Staub, Spritzer und Plopp-Effekte.
 
 ## Einrichtung (einmalig)
 
@@ -21,7 +41,7 @@ Du brauchst: Roblox Studio, [GitHub Desktop](https://desktop.github.com/) und Ro
 
 1. **Projekt auf den Rechner holen**
    GitHub Desktop öffnen → *File* → *Clone repository* → `udo74-z/jelly-harbor` auswählen → *Clone*.
-   Merke dir den Ordner (z. B. `Dokumente\GitHub\jelly-harbor`).
+   Merke dir den Ordner (z. B. `C:\Users\<Name>\GitHub\jelly-harbor`).
 
 2. **Rojo herunterladen**
    Auf [github.com/rojo-rbx/rojo/releases](https://github.com/rojo-rbx/rojo/releases) beim neuesten
@@ -46,6 +66,8 @@ Du brauchst: Roblox Studio, [GitHub Desktop](https://desktop.github.com/) und Ro
    Unter *Spieleinstellungen* → *Sicherheit* → **Studio-Zugriff auf API-Dienste aktivieren** einschalten
    (sonst werden Perlen beim Testen nicht gespeichert).
    Unter *Spieleinstellungen* → *Avatar* muss **R15** eingestellt sein (Standard).
+   Im Explorer bei **Workspace** sollte `StreamingEnabled` angehakt sein (bei neuen Spielen Standard).
+   Die Welt ist groß, so lädt jeder Spieler nur die Umgebung, in der er gerade ist.
 
 ## Jedes Mal beim Arbeiten
 
@@ -58,10 +80,19 @@ Du brauchst: Roblox Studio, [GitHub Desktop](https://desktop.github.com/) und Ro
 
    Das Fenster offen lassen.
 3. In Studio: *Plugins* → *Rojo* → **Connect**. Die Skripte erscheinen unter
-   `ServerScriptService.Server`, `StarterPlayer.StarterPlayerScripts.Client` und `ReplicatedStorage.Shared`.
-4. **Play** drücken. Die Insel wird beim Start gebaut.
+   `ServerScriptService.Server`, `StarterPlayer.StarterPlayerScripts.Client`, `ReplicatedStorage.Shared`
+   und `ReplicatedFirst.Ankunft`.
+4. **Play** drücken. Du landest zuerst in der Lobby am **Wackelkai**. Lauf auf das Deck einer Fähre:
+   Nach dem Countdown (oder mit **Jetzt ablegen**) fährt sie los, und du kommst in der Hafenstadt an.
+   In Studio wird die Fahrt nur nachgespielt, echte Fahrten in ein eigenes Spiel gibt es erst im
+   veröffentlichten Spiel (siehe *Lobby und eigene Spiele*).
+   Die Stadt steht sofort. Das Festland entsteht in der ersten Minute im Hintergrund
+   (Straßen und Orte zuerst, dann das Gelände Stück für Stück, nahe Stücke zuerst, dann die Natur).
+   Im Fenster *Output* siehst du Meldungen wie `[Festland] ... fertig nach ... s`.
 
 Ändert sich der Code auf GitHub, holst du ihn mit GitHub Desktop, und Rojo überträgt ihn sofort ins offene Studio.
+Ändert sich dabei die Datei `default.project.json`, das Fenster mit `rojo serve` einmal schließen, neu starten
+und in Studio wieder **Connect** drücken.
 
 **Wichtig:** Skripte nicht direkt in Studio ändern, sondern hier im Repository. Rojo überschreibt Änderungen in
 Studio. Eigene Bauten in Studio außerhalb des Ordners `Welt` bleiben erhalten.
@@ -71,27 +102,117 @@ Studio. Eigene Bauten in Studio außerhalb des Ordners `Welt` bleiben erhalten.
 | Taste | Aktion |
 | --- | --- |
 | WASD / Leertaste | Laufen / Springen |
-| E | Job annehmen, Paket abliefern oder aufheben |
-| R | Umplumpsen |
+| E | Job annehmen, Paket abliefern oder aufheben, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
+| Auf ein Fähren-Deck laufen | In der Lobby einsteigen (wieder herunterlaufen = aussteigen) |
+| Knopf "Jetzt ablegen" | Nur für den Kapitän (wer zuerst an Bord war): sofort losfahren |
+| R (Controller: Y, Touch: Plumps-Knopf) | Umplumpsen |
+| M | Große Karte auf und zu (Esc schließt) |
+| Knopf oben rechts | Shop mit den Fähigkeiten (Esc oder Controller-B schließt) |
+
+Die Perlen stehen oben links. Die Roblox-Spielerliste ist abgeschaltet, weil sie sonst den Shop-Knopf
+verdecken würde.
+
+## Lobby und eigene Spiele
+
+Es gibt nur **einen** Roblox-Ort, du musst nichts extra einrichten. Was ein Server baut, hängt davon ab,
+wie er gestartet wurde:
+
+| Server | Was dort ist |
+| --- | --- |
+| Öffentlicher Server (dorthin kommt jeder, der das Spiel startet) | Nur die Lobby "Wackelkai" mit den Fähren |
+| Eigener Server einer Fähren-Gruppe | Die ganze Welt, höchstens 5 Glibbs, dazu der Anleger "Fähre zum Wackelkai" im Stadthafen |
+| Roblox Studio (Play) | Welt **und** Lobby, die Fahrt wird nur nachgespielt (in Studio gibt es keine Teleports) |
+
+- Gespeichert wird nur im Spiel, nie in der Lobby. Vor der Rückfahrt zum Wackelkai wird gespeichert.
+  Die Booster-Zeit läuft nur im Spiel ab, in der Lobby bleibt sie stehen.
+- Erst später beim Veröffentlichen wichtig: Die Servergröße (maximale Spielerzahl des Orts, im Creator
+  Dashboard bzw. in Studio unter *Spieleinstellungen* → *Orte*) muss mindestens 5 sein, besser 20 bis 30,
+  damit in der Lobby viele Platz haben. Die eigenen Spiele bleiben trotzdem bei höchstens 5 Glibbs, darum
+  kümmert sich das Spiel selbst. Im *Team Test* von Studio klappen die Fahrten vermutlich nicht.
+- **Mit Freunden spielen:** in der Lobby treffen (über *Beitreten* bei Freunden) und in dieselbe Fähre
+  steigen. In ein Spiel, das schon läuft, kann man nicht nachkommen.
+- Einstellungen in `src/shared/Config.luau` unter `Config.Lobby`:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `Aktiv` | `false` = keine Lobby, alle landen direkt in der Stadt |
+| `InStudio` | `false` = beim Testen in Studio die Lobby überspringen |
+| `MaxSpieler` | so viele Glibbs passen auf eine Fähre und in ein Spiel (5) |
+| `Faehren` | Anzahl der Fähren am Anleger (3, höchstens 4) |
+| `Wartezeit` | Sekunden vom ersten Einsteigen bis zum Ablegen |
+| `WartezeitVoll` | Sekunden bis zum Ablegen, sobald die Fähre voll ist |
+| `FahrtDauer` | so lange ist eine Fähre unterwegs, bevor sie wieder anlegt |
+
+## Robux-Artikel (erst später, wenn das Spiel veröffentlicht wird)
+
+Solange in `src/shared/Config.luau` bei `Config.Robux` überall **0** steht, werden Käufe in Studio nur
+**simuliert**: Du kannst alles ausprobieren, ohne echte Robux. Im veröffentlichten Spiel steht dann
+"Dieser Artikel ist noch nicht eingerichtet."
+
+Zum Einrichten auf dem [Creator Dashboard](https://create.roblox.com/dashboard/creations) beim Spiel
+anlegen und die Nummern (IDs) in `Config.Robux` eintragen:
+
+| Artikel | Art | Feld in `Config.Robux` |
+| --- | --- | --- |
+| Turbo-Glibb (dauerhaft schneller) | Game Pass | `TurboPassId` |
+| Speed-Booster (10 Minuten) | Developer Product | `BoosterProduktId` |
+| +1 Stufe Tempo / Sprungkraft / Gummi-Körper | 3 Developer Products | `UpgradeProduktIds.Tempo`, `.Sprung`, `.Gummi` |
+
+## Tipps zum Testen
+
+- **Nacht ansehen:** Während *Play* oben auf *Current: Client* klicken (wechselt zum Server), im
+  Explorer *Lighting* auswählen und `ClockTime` ändern: 18 = Abendrot, 23 = Nacht. Ein ganzer Tag
+  dauert sonst 20 Minuten (`Config.TagLaenge`).
+- **Kein hohes Gras zu sehen?** Im Explorer *Workspace* → *Terrain* auswählen und `Decoration` anhaken.
+- **Fehler finden:** Das Fenster *Output* (Reiter *Ansicht*) zeigt rote Fehler und orange Warnungen.
+  Ein Foto davon hilft beim Beheben.
+- **Speichern in Studio:** Perlen und Fähigkeiten werden in Studio nur gespeichert, wenn der Ort
+  veröffentlicht ist und unter *Spieleinstellungen* → *Sicherheit* "Studio-Zugriff auf API-Dienste
+  aktivieren" an ist. Sonst fängt jeder Test von vorne an (im Output steht dann eine orange Warnung,
+  das ist in Ordnung). Ist es an, ist es dein echter Spielstand: Was du in Studio kaufst, auch mit den
+  nur simulierten Robux, bleibt auch im veröffentlichten Spiel erhalten.
 
 ## Aufbau des Codes
 
 ```
 src/
-  shared/Config.luau          Farben, Löhne, Physik-Werte (hier am besten zuerst rumprobieren)
-  server/Main.server.luau     Startpunkt auf dem Server
-  server/WorldBuilder.luau    Baut die Insel
-  server/Glibb.luau           Verwandelt Spieler in Glibbs
-  server/Ragdoll.luau         Umfallen und Aufstehen
-  server/PlayerData.luau      Perlen speichern und laden
-  server/CourierJob.luau      Job Bauch-Kurier
-  client/Main.client.luau     Startpunkt auf dem Client, Tasten, harte Landung
-  client/Wackeln.luau         Gelee-Wackeln und Platt-Quetschen
-  client/Hud.luau             Anzeige: Perlen, Job-Hinweis, Meldungen, Zielmarkierung
+  shared/Config.luau            Farben, Löhne, Preise, Physik-Werte (hier am besten zuerst rumprobieren)
+  shared/Weltkarte.luau         Bauplan der ganzen Welt: Höhen, Straßen, Bach, Orte
+  shared/Fahrzeugmodelle.luau   Autos aus Grundformen (Kleinwagen, Kombi, Pickup, Bus, Traktor ...)
+  shared/Spielmodus.luau        Welche Art Server: Lobby, Spiel oder Studio
+  server/Main.server.luau       Startpunkt auf dem Server
+  server/LobbyBau.luau          Baut die Lobby "Wackelkai" mit den Fähren und den Rückfahrt-Anleger
+  server/Lobby.luau             Einsteigen, Countdown, Fahrt ins eigene Spiel, Rückfahrt, 5-Spieler-Grenze
+  server/WorldBuilder.luau      Baut die Hafenstadt
+  server/Festland.luau          Baut das Festland im Hintergrund (Straßen, Orte, Gelände, Autos, Natur)
+  server/Strassen.luau          Straßen, Brücken, Laternen und Wegweiser auf dem Festland
+  server/Zonen/*.luau           Die Orte: Wackelhausen, Puddingvulkan, Wackelwald, Wabbel-Werke, ...
+  server/Gelaende.luau          Hügel, Strände, Wiesen und Berge aus Terrain
+  server/Natur.luau             Bäume, Büsche, Blumen und Felsen
+  server/Atmosphaere.luau       Licht, Himmel, Tag und Nacht, Laternen
+  server/Glibb.luau             Verwandelt Spieler und Bewohner in Glibbs
+  server/Bewohner.luau          Glibb-Nachbarn, die herumlaufen
+  server/Ragdoll.luau           Umfallen und Aufstehen
+  server/PlayerData.luau        Perlen und Fähigkeiten speichern und laden
+  server/Faehigkeiten.luau      Tempo, Sprungkraft, Gummi-Körper, Booster, Turbo
+  server/Shop.luau              Käufe mit Perlen und Robux
+  server/CourierJob.luau        Job Bauch-Kurier
+  client/Main.client.luau       Startpunkt auf dem Client, Tasten, harte Landung
+  client/Hud.luau               Anzeige: Perlen, Job-Hinweis, Meldungen, Zielmarkierung
+  client/ShopUi.luau            Shop-Fenster
+  client/Karte.luau             Minikarte und große Karte
+  client/Wackeln.luau           Gelee-Wackeln, Platt-Quetschen, Gesicht
+  client/Effekte.luau           Staub, Spritzer, Plopp, Booster-Spur
+  client/Kamera.luau            Weiche Kamera mit Federn bei harten Landungen
+  client/Stimmung.luau          Farben und Licht auf dem Client
+  client/Leben.luau             Möwen, schaukelnde Boote, Leuchtturm-Licht, Sprechblasen
+  client/Drehteile.luau         Riesenrad, Karussells, Windmühle und Zahnräder drehen sich
+  client/LobbyUi.luau           Lobby-Anzeige: Willkommen, Plätze und Countdown an Bord, Fahrt-Bildschirm
+  first/Ankunft.client.luau     Zeigt den Fahrt-Bildschirm nach der Fahrt weiter, bis das Spiel geladen ist
 ```
 
 ## Nächste Schritte
 
-- Fahrzeuge: Glibber-Roller und Mini-Flitzer, Autohaus
-- Jobs: Fischmarkt-Helfer, Leuchtturm-Putzer (die Fenster am Leuchtturm sind schon markiert)
-- Speichern mit Session-Lock (z. B. ProfileStore), sobald es Handel oder Käufe gibt
+- Fahrbare Autos (die parkenden Autos sind schon dafür vorbereitet) und ein echtes Autohaus
+- Weitere Jobs, z. B. Fischmarkt-Helfer und Leuchtturm-Putzer (die Fenster sind schon markiert)
+- Speichern mit Session-Lock (z. B. ProfileStore), sobald es Handel gibt

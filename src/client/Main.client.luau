@@ -1,11 +1,23 @@
--- Startpunkt auf dem Client: Anzeige, Wackeln, Umfallen.
+-- Startpunkt auf dem Client: Anzeige, Shop, Karte, Wackeln, Effekte, Kamera, Stimmung, Leben,
+-- drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren) und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Spielmodus = require(Shared:WaitForChild("Spielmodus"))
+local Drehteile = require(script.Parent.Drehteile)
+local Effekte = require(script.Parent.Effekte)
 local Hud = require(script.Parent.Hud)
+local Kamera = require(script.Parent.Kamera)
+local Karte = require(script.Parent.Karte)
+local Leben = require(script.Parent.Leben)
+local LobbyUi = require(script.Parent.LobbyUi)
+local ShopUi = require(script.Parent.ShopUi)
+local Stimmung = require(script.Parent.Stimmung)
 local Wackeln = require(script.Parent.Wackeln)
 
 local spieler = Players.LocalPlayer
@@ -14,8 +26,39 @@ local ragdollEvent = remotes:WaitForChild("Ragdoll") :: RemoteEvent
 local ragdollAnfrage = remotes:WaitForChild("RagdollAnfrage") :: RemoteEvent
 local meldungEvent = remotes:WaitForChild("Meldung") :: RemoteEvent
 
-Hud.start()
-Wackeln.start()
+-- In der Lobby (Fähranleger) gibt es keine Welt und darum keine Karte.
+-- In Studio gibt es beides: Dort schaltet LobbyUi die Karte je nach Aufenthaltsort an und aus.
+local inLobbyServer = Spielmodus.get() == "Lobby"
+
+-- Jedes System einzeln starten (in dieser Reihenfolge, die Anzeige zuerst):
+-- Ein Fehler in einem Teil soll die anderen nicht aufhalten.
+-- Die Karte kommt zuletzt: Sie zeichnet sich über viele Bilder hinweg und würde die anderen aufhalten.
+local SYSTEME = {
+	{ "Hud", Hud },
+	{ "ShopUi", ShopUi },
+	{ "LobbyUi", LobbyUi },
+	{ "Wackeln", Wackeln },
+	{ "Effekte", Effekte },
+	{ "Kamera", Kamera },
+	{ "Stimmung", Stimmung },
+	{ "Leben", Leben },
+	{ "Drehteile", Drehteile },
+	{ "Karte", if inLobbyServer then nil else Karte },
+}
+for _, eintrag in SYSTEME do
+	local name, system = eintrag[1], eintrag[2]
+	if not system then
+		continue
+	end
+	local ok, fehler = pcall(system.start)
+	if not ok then
+		warn("[Jelly Harbor] " .. name .. " konnte nicht starten: " .. tostring(fehler))
+	end
+end
+
+-- Die Roblox-Spielerliste oben rechts würde den Shop-Knopf verdecken. Das Spiel zeigt die
+-- Mitspieler selbst (Namensschilder über den Glibbs). Klappt das Abschalten nicht, ist es egal.
+pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.PlayerList, false)
 
 meldungEvent.OnClientEvent:Connect(function(text)
 	if typeof(text) == "string" then
@@ -49,6 +92,27 @@ UserInputService.InputBegan:Connect(function(eingabe, vomSpielBenutzt)
 	end
 end)
 
+-- Wie schnell man nach einem ganz normalen Sprung auf ebenem Boden wieder aufkommt (Studs/s).
+-- Mit viel Sprungkraft (Stufe 5: über 70 Studs/s) wäre das sonst schon eine "harte Landung".
+local function sprungTempo(humanoid: Humanoid): number
+	local ok, wert = pcall(function()
+		if humanoid.UseJumpPower then
+			return humanoid.JumpPower
+		end
+		return math.sqrt(2 * workspace.Gravity * humanoid.JumpHeight)
+	end)
+	return if ok and typeof(wert) == "number" and wert == wert then wert else 0
+end
+
+-- Ab welcher Fallgeschwindigkeit man beim Landen umplumpst.
+-- Der Server setzt den Wert als Attribut (die Fähigkeit "Gummi-Körper" erhöht ihn).
+-- Ein normaler Sprung bringt einen nie zum Plumpsen: Die Schwelle liegt immer deutlich darüber.
+local function landeSchwelle(humanoid: Humanoid): number
+	local wert = spieler:GetAttribute("HarteLandung")
+	local schwelle = if typeof(wert) == "number" then wert else Config.Ragdoll.HarteLandung
+	return math.max(schwelle, sprungTempo(humanoid) * 1.25)
+end
+
 -- Harte Landung: nach schnellem Fall umplumpsen
 local function beobachteFigur(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -65,7 +129,7 @@ local function beobachteFigur(character: Model)
 				end
 			end)
 		elseif neu == Enum.HumanoidStateType.Landed then
-			if schnellsterFall < -Config.Ragdoll.HarteLandung then
+			if schnellsterFall < -landeSchwelle(humanoid) then
 				ragdollAnfrage:FireServer("Landung")
 			end
 			schnellsterFall = 0
