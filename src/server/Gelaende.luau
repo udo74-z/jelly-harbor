@@ -581,6 +581,19 @@ end
 local MIN_FUELLUNG = 0.02 -- weniger Füllung zählt als leer (vermeidet Krümel)
 local KANAELE = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 
+-- Roblox zeichnet die Oberfläche der obersten Zelle bei Unterkante + 2 + 4 * Füllung, nicht bei
+-- Unterkante + 4 * Füllung: Die Füllung sitzt mittig in der Zelle (so schreiben es auch FillBlock und
+-- FillCylinder). Ohne diesen Ausgleich lag das ganze Festland 2 Studs zu hoch, Wege, Höfe und
+-- Fahrzeuge steckten im Boden (gemessen auch hier: Gabelstapler in den Wabbel-Werken bis 13,0 statt 11).
+-- Darum zählt eine Spalte erst ab einer halben Zelle über ihrer Unterkante als gefüllt.
+local HALBE_ZELLE = AUFLOESUNG / 2
+
+-- Füllung einer Zelle mit Unterkante yb, damit Roblox die Oberfläche genau auf Höhe `oberkante` zeichnet
+local function fuellungBis(oberkante: number, yb: number): number
+	local f = begrenze((oberkante - HALBE_ZELLE - yb) / AUFLOESUNG, 0, 1)
+	return if f < MIN_FUELLUNG then 0 else f
+end
+
 -- "kanaele": Terrain:WriteVoxelChannels (Wasser auch in Uferzellen mit etwas Boden)
 -- "alt":     Terrain:WriteVoxels (Rückfall, Wasser nur in Zellen mit mehr Wasser als Boden)
 local modus = "kanaele"
@@ -605,22 +618,19 @@ local function fuelleSpalte(d, idx: number, i: number, j: number, ny: number, fe
 			break -- darüber nur noch Luft (ist schon so vorbelegt)
 		end
 		local yt = yb + AUFLOESUNG -- Oberkante der Zelle
-		local fest = begrenze((h - yb) / AUFLOESUNG, 0, 1)
-		if fest < MIN_FUELLUNG then
-			fest = 0
-		end
+		local fest = fuellungBis(h, yb)
 		local fluessig = 0
 		if w > yb then
-			fluessig = begrenze((w - yb) / AUFLOESUNG, 0, 1)
-			if fluessig < MIN_FUELLUNG then
-				fluessig = 0
-			end
+			fluessig = fuellungBis(w, yb)
 		end
 		local mat = MAT_LUFT
 		if fest > 0 then
-			if yt > grenzeOben then
+			-- Die Schichten richten sich nach der gezeichneten Höhe (eine halbe Zelle über der Füllung),
+			-- damit unter der Oberfläche weiter genug Oberflächen-Material liegt
+			local ytSicht = yt + HALBE_ZELLE
+			if ytSicht > grenzeOben then
 				mat = oben
-			elseif yt > grenzeUnter then
+			elseif ytSicht > grenzeUnter then
 				mat = unter
 			else
 				mat = tief
@@ -630,7 +640,7 @@ local function fuelleSpalte(d, idx: number, i: number, j: number, ny: number, fe
 			-- Hier hat eine Zelle nur ein Material. Wasser bekommt sie, wenn sie die oberste
 			-- Wasserzelle ist (sonst fehlte hier das Wasser ganz) oder mehr Wasser als Boden enthält;
 			-- tiefer liegende Bodenzellen bleiben sonst Boden (das Wasser darüber deckt sie ab).
-			local wasserDarueber = w - yt >= MIN_FUELLUNG * AUFLOESUNG
+			local wasserDarueber = fuellungBis(w, yt) > 0
 			if fluessig > fest and (fluessig - fest > fest or not wasserDarueber) then
 				-- Uferzelle: lieber Wasser als ein dünner Bodenrest
 				feldA[i][yi][j] = MAT_WASSER
