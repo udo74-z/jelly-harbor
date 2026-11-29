@@ -37,12 +37,24 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   8 reife Beeren nur für dich. Pflück sie in den Bauch (man sieht sie durch das Gelee) und gib sie
   am Hofladen ab. Mit vollem Bauch gibt es einen Bonus. Beim Umplumpsen fliegen ein paar Beeren
   heraus, dafür werden im Feld neue reif.
+- **Job Zeitungsrunde** (Wackelhausen): Am Zeitungsständer des Kiosks "Zeitungen holen". Der Glibb
+  trägt eine Tasche mit 8 Zeitungen, 6 Häuser bekommen ein 📰-Schild. Mit der Kamera zielen (oder den
+  Glibb zum Briefkasten drehen) und mit **F** (Controller **R2**, Touch: Knopf "Werfen") die Zeitung im
+  Bogen zum Briefkasten werfen. Ein Ring zeigt, wo sie landet: gold heißt Volltreffer. Jede Zeitung
+  bringt Perlen, ein Volltreffer extra, alle 6 Häuser den Runden-Bonus. Daneben gegangene Zeitungen
+  kann man wieder aufheben.
+- **Job Holzfäller** (Wackelwald): Im Holzfäller-Lager an der Waldstraße die Axt vom Hackklotz nehmen.
+  Ein Baum bekommt ein oranges Band: Hack ihn um (6 Hiebe), er fällt von dir weg. Trag den Stamm auf
+  der Schulter zum Holzplatz. Für jeden Stamm gibt es Perlen und nach 3 Stämmen einen Auftrags-Bonus,
+  dann ist der Auftrag fertig. Wer umplumpst, lässt den Stamm fallen ("Stamm aufheben" nimmt ihn wieder
+  auf die Schulter). Gefällte Bäume wachsen nach.
 - **Ein Job auf einmal**: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst eine
   Warnung. Innerhalb von 6 Sekunden nochmal drücken wechselt den Job. Alle Löhne stehen in
-  `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`).
+  `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`, `Config.Zeitung`,
+  `Config.Holz`).
 - **Fähigkeiten**: Tempo, Sprungkraft und Gummi-Körper in je 5 Stufen, mit Perlen oder Robux.
   Dazu der Speed-Booster (10 Minuten schneller) und der Game Pass "Turbo-Glibb".
-- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die drei Jobs
+- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die fünf Jobs
   haben eigene orange-goldene Abzeichen (siehe *Karte und Navigation*).
 - **Navigation**: Auf der großen Karte einen Job, einen Ort oder irgendeine Stelle anklicken und
   "Hinführen" drücken. Leuchtende Pfeile auf dem Boden zeigen dann den Weg über die Straßen.
@@ -121,9 +133,10 @@ Studio. Eigene Bauten in Studio außerhalb des Ordners `Welt` bleiben erhalten.
 | Taste | Aktion |
 | --- | --- |
 | WASD / Leertaste | Laufen / Springen |
-| E | Job annehmen, Paket abliefern oder aufheben, Kiste nehmen, abladen oder aufheben, Beeren pflücken und abgeben, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
+| E | Job annehmen, Paket abliefern oder aufheben, Kiste nehmen, abladen oder aufheben, Beeren pflücken und abgeben, Zeitungen holen und aufheben, Axt nehmen oder zurückhängen, Baum hacken, Stamm tragen, abladen oder aufheben, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
 | Auf ein Fähren-Deck laufen | In der Lobby einsteigen (wieder herunterlaufen = aussteigen) |
 | Knopf "Jetzt ablegen" | Nur für den Kapitän (wer zuerst an Bord war): sofort losfahren |
+| F (Controller: R2, Touch: Knopf "Werfen") | Zeitung werfen (nur in der Zeitungsrunde) |
 | R (Controller: Y, Touch: Plumps-Knopf) | Umplumpsen |
 | M | Große Karte auf und zu (Esc schließt) |
 | Klick (Touch: Tippen) auf der großen Karte | Job, Ort oder freie Stelle auswählen, dann "🧭 Hinführen" |
@@ -135,8 +148,9 @@ verdecken würde.
 
 ## Karte und Navigation
 
-- **Jobs auf der Karte:** Bauch-Kurier (📦 an der Post), Kisten-Schicht (🚚 in den Wabbel-Werken) und
-  Beeren-Ernte (🧺 am Hofladen des Beerenhofs) haben große orange-goldene Abzeichen, die sanft
+- **Jobs auf der Karte:** Bauch-Kurier (📦 an der Post), Kisten-Schicht (🚚 in den Wabbel-Werken),
+  Beeren-Ernte (🧺 am Hofladen des Beerenhofs), Zeitungsrunde (📰 am Kiosk in Wackelhausen) und
+  Holzfäller (🪓 im Holzfäller-Lager im Wackelwald) haben große orange-goldene Abzeichen, die sanft
   leuchten. Auf der großen Karte stehen "JOB" und der Name daneben. Läuft ein Job gerade, hat sein
   Abzeichen einen grünen Haken ✓. In der Liste rechts (Legende) stehen die Jobs ganz oben unter
   "💼 Jobs", darunter die Orte. Auf schmalen Bildschirmen gibt es dafür Job-Knöpfe in der Titelzeile.
@@ -235,6 +249,7 @@ src/
   shared/Weltkarte.luau         Bauplan der ganzen Welt: Höhen, Straßen, Bach, Orte
   shared/Fahrzeugmodelle.luau   Autos aus Grundformen (Kleinwagen, Kombi, Pickup, Bus, Traktor ...)
   shared/Spielmodus.luau        Welche Art Server: Lobby, Spiel oder Studio
+  shared/Zeitungswurf.luau      Flugbahn und Zielhilfe der Zeitungsrunde (Server und Client)
   server/Main.server.luau       Startpunkt auf dem Server
   server/LobbyBau.luau          Baut die Lobby "Wackelkai" mit den Fähren und den Rückfahrt-Anleger
   server/Lobby.luau             Einsteigen, Countdown, Fahrt ins eigene Spiel, Rückfahrt, 5-Spieler-Grenze
@@ -255,6 +270,10 @@ src/
   server/CourierJob.luau        Job Bauch-Kurier
   server/KistenJob.luau         Job Kisten-Schicht (Wabbel-Werke)
   server/BeerenJob.luau         Job Beeren-Ernte (Beerenhof)
+  server/ZeitungJob.luau        Job Zeitungsrunde (Wackelhausen)
+  server/ZeitungPlan.luau       Zeitungsrunde: welche Häuser, in welcher Reihenfolge
+  server/HolzJob.luau           Job Holzfäller (Wackelwald)
+  server/Zonen/Holzlager.luau   Holzfäller-Lager mit Hütte, Holzplatz und Baumplätzen
   client/Main.client.luau       Startpunkt auf dem Client, Tasten, harte Landung
   client/Hud.luau               Anzeige: Perlen, Job-Hinweis, Meldungen, Zielmarkierung
   client/ShopUi.luau            Shop-Fenster
@@ -268,6 +287,8 @@ src/
   client/Stimmung.luau          Farben und Licht auf dem Client
   client/Leben.luau             Möwen, schaukelnde Boote, Leuchtturm-Licht, Sprechblasen
   client/Drehteile.luau         Riesenrad, Karussells, Windmühle und Zahnräder drehen sich
+  client/ZeitungUi.luau         Zeitungsrunde: Werfen, Zielring, Ziel-Schilder, fliegende Zeitungen
+  client/Holzfaeller.luau       Holzfäller: Fall der Bäume, Arm-Schwung, Splitter
   client/LobbyUi.luau           Lobby-Anzeige: Willkommen, Plätze und Countdown an Bord, Fahrt-Bildschirm
   first/Ankunft.client.luau     Zeigt den Fahrt-Bildschirm nach der Fahrt weiter, bis das Spiel geladen ist
 ```

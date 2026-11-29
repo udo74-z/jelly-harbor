@@ -19,6 +19,7 @@ local Bewohner = require(script.Parent.Bewohner)
 local CourierJob = require(script.Parent.CourierJob)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
 local Glibb = require(script.Parent.Glibb)
+local HolzJob = require(script.Parent.HolzJob)
 local KistenJob = require(script.Parent.KistenJob)
 local Lobby = require(script.Parent.Lobby)
 local LobbyBau = require(script.Parent.LobbyBau)
@@ -26,6 +27,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Shop = require(script.Parent.Shop)
 local WorldBuilder = require(script.Parent.WorldBuilder)
+local ZeitungJob = require(script.Parent.ZeitungJob)
 
 local LOBBY_BEWOHNER = 4 -- so viele Glibbs bummeln über den Wackelkai
 
@@ -41,10 +43,21 @@ end
 local modus = Spielmodus.festlegen()
 
 -- Kommunikation zwischen Server und Client ("Klang": Job-Geräusche für einen Spieler, siehe Jobs.klang)
+local REMOTE_NAMEN = {
+	"Ragdoll",
+	"RagdollAnfrage",
+	"Meldung",
+	"ShopAktion",
+	"ShopOeffnen",
+	"Lobby",
+	"Klang",
+	"ZeitungWurf", -- Zeitungsrunde: Client wirft (ZeitungUi.luau -> ZeitungJob.luau)
+	"ZeitungFlug", -- Zeitungsrunde: alle Clients zeigen die fliegende Zeitung
+}
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
 local remotes = {}
-for _, name in { "Ragdoll", "RagdollAnfrage", "Meldung", "ShopAktion", "ShopOeffnen", "Lobby", "Klang" } do
+for _, name in REMOTE_NAMEN do
 	local r = Instance.new("RemoteEvent")
 	r.Name = name
 	r.Parent = ordner
@@ -95,18 +108,25 @@ if welt then
 	starte("CourierJob", function()
 		CourierJob.init(welt, remotes, Glibb)
 	end)
-	-- Die beiden Festland-Jobs warten selbst auf ihre Stellen (das Festland kommt erst später)
+	-- Die Festland-Jobs warten selbst auf ihre Stellen (das Festland kommt erst später)
 	starte("KistenJob", function()
 		KistenJob.init(welt, remotes, Glibb)
 	end)
 	starte("BeerenJob", function()
 		BeerenJob.init(welt, remotes, Glibb)
 	end)
+	starte("HolzJob", function()
+		HolzJob.init(welt, remotes, Glibb)
+	end)
 	starte("Shop", function()
 		Shop.init(welt, remotes)
 	end)
 	starte("Bewohner", function()
 		Bewohner.init(welt, Glibb, Ragdoll)
+	end)
+	-- Die Zeitungsrunde bekommt das Bewohner-Modul (eine Zeitung kann einen Nachbarn umplumpsen lassen)
+	starte("ZeitungJob", function()
+		ZeitungJob.init(welt, remotes, Glibb, Bewohner)
 	end)
 end
 if lobby then

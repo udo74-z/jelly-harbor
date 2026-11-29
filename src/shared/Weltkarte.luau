@@ -310,8 +310,12 @@ Weltkarte.Zonen = {
 		z = -690,
 		r = 250,
 		farbe = Color3.fromRGB(150, 205, 150),
-		-- Lichtung des Baumhausdorfs am Teich
-		bauflaechen = { { x0 = -640, z0 = -760, x1 = -500, z1 = -600 } },
+		-- Lichtung des Baumhausdorfs am Teich, dazu das Holzfäller-Lager (Zonen/Holzlager.luau)
+		bauflaechen = {
+			{ x0 = -640, z0 = -760, x1 = -500, z1 = -600 },
+			{ x0 = -474, z0 = -636, x1 = -404, z1 = -562 }, -- Holzfäller-Lager: Fällgebiet, Hütte, Holzplatz
+			{ x0 = -446, z0 = -562, x1 = -432, z1 = -548 }, -- Holzfäller-Lager: Zugang mit Tor
+		},
 	},
 	{
 		id = "Puddingvulkan",
@@ -1404,10 +1408,15 @@ do
 		{ id = "Baumhausdorf", name = "Baumhausdorf", x = -575, z = -665, symbol = "🌲" },
 		{ id = "WabbelWerke", name = "Wabbel-Werke", x = 770, z = -95, symbol = "🏭" },
 		{ id = "Beerenhof", name = "Beerenhof", x = -725, z = -95, symbol = "🍓" },
-		-- Startplätze der Festland-Jobs (KistenJob.luau, BeerenJob.luau). job = Wert des Spieler-Attributs
-		-- JobArt, solange dieser Job läuft (die Karte zeigt solche Orte als Job-Abzeichen).
+		-- Startplätze der Festland-Jobs (KistenJob.luau, BeerenJob.luau, ZeitungJob.luau, HolzJob.luau).
+		-- job = Wert des Spieler-Attributs JobArt, solange dieser Job läuft (die Karte zeigt solche Orte als
+		-- Job-Abzeichen).
 		{ id = "KistenSchicht", name = "Kisten-Schicht", x = 855.6, z = -72, symbol = "🚚", job = "Kisten" },
 		{ id = "BeerenErnte", name = "Beeren-Ernte", x = -616, z = 16.8, symbol = "🧺", job = "Beeren" },
+		-- Zeitungsrunde: Punkt auf dem Kiosk-Vorplatz vor dem Zeitungsständer
+		{ id = "Zeitungsrunde", name = "Zeitungsrunde", x = 378.8, z = -591, symbol = "📰", job = "Zeitung" },
+		-- Holzfäller: auf dem Lagerplatz, 4,5 Studs vor dem Hackklotz (Richtung Weg)
+		{ id = "HolzLager", name = "Holzfäller-Lager", x = -436, z = -611.5, symbol = "🪓", job = "Holz" },
 		{ id = "Perlenbucht", name = "Perlenbucht", x = -640, z = 268, symbol = "🎡" },
 		{ id = "Muschelinsel", name = "Muschelinsel", x = 360, z = 560, symbol = "🐚" },
 		{ id = "Palmeninsel", name = "Palmeninsel", x = -250, z = 640, symbol = "🌴" },
@@ -1540,6 +1549,15 @@ do
 		table.insert(feuerRunde, Vector3.new(x, Weltkarte.hoehe(x, z) + 0.12, z))
 	end
 	Weltkarte.Wege = {
+		-- Kiosk-Vorplatz (ZeitungJob.luau): vom Zeitungsständer auf den Gehweg, damit die Navi-Linie
+		-- zu den Briefkästen nicht quer über Kiosk und Spielplatz zeigt
+		{
+			id = "Kioskvorplatz",
+			name = "Vorplatz am Kiosk",
+			breite = 4,
+			anschluss = false,
+			punkte = { Vector3.new(378.8, 14.35, -591), Vector3.new(377.9, 14.35, -582) },
+		},
 		-- Wabbel-Werke
 		{
 			id = "Werkhof",
@@ -1802,6 +1820,15 @@ do
 				amBoden(-609, -700, -600, -725, 0.12),
 				amBoden(-600, -725, -579, -744, 0.12)
 			),
+		},
+		-- Holzfäller-Lager (Zonen/Holzlager.luau): von der Mitte der Waldstraße (Fahrbahn-Oberkante
+		-- gemessen 10,748 … 10,77) durch das Tor bis auf den Lagerplatz (endet 11,5 Studs neben dem Hackklotz)
+		{
+			id = "Holzweg",
+			name = "Weg ins Holzfäller-Lager",
+			breite = 4,
+			fang = 8,
+			punkte = verbinde({ Vector3.new(-439.5, 10.75, -531) }, amBoden(-439.5, -540, -440, -604, 0)),
 		},
 	}
 

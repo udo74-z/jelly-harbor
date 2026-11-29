@@ -2415,12 +2415,34 @@ local function kiosk(parent: Instance, cf: CFrame, ergebnis)
 		Material = Enum.Material.Glass,
 		Transparency = 0.3,
 	}, m)
-	teil({
+	local zeitungen = teil({
 		Name = "Zeitungen",
 		Size = Vector3.new(2.4, 3.6, 1),
 		CFrame = kcf * CFrame.new(6.8, 1.6, -T / 2 - 1.2),
 		Color = Color3.fromRGB(110, 150, 210),
 	}, m)
+	-- Startpunkt der Zeitungsrunde (ZeitungJob.luau wartet auf diesen Tag)
+	markiere(zeitungen, "ZeitungsStand")
+	-- Ein Stapel Zeitungen oben drauf und ein gelbes Schild vorne: so erkennt man den Ständer
+	deko({
+		Name = "Zeitungsstapel",
+		Size = Vector3.new(2.0, 0.5, 0.7),
+		CFrame = kcf * CFrame.new(6.8, 3.65, -T / 2 - 1.25),
+		Color = Color3.fromRGB(244, 240, 228),
+	}, m)
+	deko({
+		Name = "Zeitungsstapel",
+		Size = Vector3.new(2.0, 0.08, 0.72),
+		CFrame = kcf * CFrame.new(6.8, 3.55, -T / 2 - 1.25),
+		Color = Color3.fromRGB(150, 156, 170),
+	}, m)
+	local zeitungsschild = deko({
+		Name = "Zeitungsschild",
+		Size = Vector3.new(2.2, 0.8, 0.12),
+		CFrame = kcf * CFrame.new(6.8, 2.6, -T / 2 - 1.76),
+		Color = Color3.fromRGB(255, 230, 120),
+	}, m)
+	schrift(zeitungsschild, "ZEITUNG", Color3.fromRGB(60, 70, 110))
 	-- Bistrotische mit Schirm auf dem Vorplatz
 	for i, x in { -11, 11 } do
 		local tisch = cf * CFrame.new(x, 0.32, 4.5)

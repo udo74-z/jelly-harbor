@@ -1,5 +1,6 @@
 -- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
--- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren) und Umfallen.
+-- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
+-- Holzfäller-Effekte und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Spielmodus = require(Shared:WaitForChild("Spielmodus"))
 local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
+local Holzfaeller = require(script.Parent.Holzfaeller)
 local Hud = require(script.Parent.Hud)
 local Kamera = require(script.Parent.Kamera)
 local Klaenge = require(script.Parent.Klaenge)
@@ -21,6 +23,7 @@ local Navi = require(script.Parent.Navi)
 local ShopUi = require(script.Parent.ShopUi)
 local Stimmung = require(script.Parent.Stimmung)
 local Wackeln = require(script.Parent.Wackeln)
+local ZeitungUi = require(script.Parent.ZeitungUi)
 
 local spieler = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -48,6 +51,9 @@ local SYSTEME = {
 	{ "Stimmung", Stimmung },
 	{ "Leben", Leben },
 	{ "Drehteile", Drehteile },
+	-- Die beiden Festland-Jobs mit eigenem Client-Teil (nicht im Lobby-Server, dort gibt es keine Welt)
+	{ "ZeitungUi", if inLobbyServer then nil else ZeitungUi },
+	{ "Holzfaeller", if inLobbyServer then nil else Holzfaeller },
 	{ "Navi", if inLobbyServer then nil else Navi },
 	{ "Karte", if inLobbyServer then nil else Karte },
 }

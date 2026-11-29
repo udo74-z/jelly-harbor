@@ -217,6 +217,101 @@ REZEPTE.Nein = {
 	folge = { { nach = 0, tempo = 1 }, { nach = 0.13, tempo = 0.84 } },
 }
 
+------------------------------------------------ Zeitungsrunde (ZeitungJob.luau, ZeitungUi.luau)
+-- Alle schickt der Server; ZeitungLand spielt ZeitungUi auch selbst, wenn eine fremde Zeitung in der Nähe landet.
+-- Zeitung geworfen (helles, kurzes Wusch)
+REZEPTE.ZeitungWurf = { datei = "swoosh.wav", laut = 0.22, tempo = { 1.7, 1.85 }, abstand = 0.15, ort = "Figur" }
+-- Zeitung landet am Boden oder bei einem Bewohner (weiches Papier-Flapp)
+REZEPTE.ZeitungLand = { datei = "woodgrass.mp3", laut = 0.22, tempo = { 1.3, 1.45 }, abstand = 0.15, ort = "Figur" }
+-- Zugestellt: Briefkasten-Klappe und ein Ping, der mit jedem Haus der Runde höher wird (wert = 1 bis 6)
+REZEPTE.ZeitungRein = {
+	datei = "switch3.wav",
+	laut = 0.24,
+	tempo = { 1.15, 1.2 },
+	abstand = 0.2,
+	ort = "Oberflaeche",
+	proWert = 0.04,
+	wertMax = 6,
+	folge = {
+		{ nach = 0, tempo = 1 },
+		{ nach = 0.07, tempo = 1.1, laut = 0.6, datei = "electronicpingshort.wav" },
+	},
+}
+-- Volltreffer: "Klong" auf dem Blech und drei schnelle Töne nach oben
+REZEPTE.ZeitungVoll = {
+	datei = "metal2.mp3",
+	laut = 0.2,
+	tempo = { 1.5, 1.6 },
+	abstand = 0.3,
+	ort = "Oberflaeche",
+	folge = {
+		{ nach = 0, tempo = 1 },
+		{ nach = 0.06, tempo = 0.8, laut = 1.1, datei = "electronicpingshort.wav" },
+		{ nach = 0.14, tempo = 1.0, laut = 1.1, datei = "electronicpingshort.wav" },
+		{ nach = 0.22, tempo = 1.2, laut = 1.0, datei = "electronicpingshort.wav" },
+	},
+}
+-- Zeitung aufgehoben: kurzes Papier-Rascheln (anderes Gras-Geräusch als ZeitungLand)
+REZEPTE.ZeitungAuf = { datei = "woodgrass2.mp3", laut = 0.16, tempo = { 1.9, 2.05 }, abstand = 0.15, ort = "Figur" }
+
+------------------------------------------------ Holzfäller (HolzJob.luau, Holzfaeller.luau)
+-- StammAuf, StammPlumps, StammAb und AxtAuf schickt der Server; HolzHieb, HolzKnarz und HolzRumms spielt
+-- Holzfaeller.luau selbst, wenn ein Baum in der Nähe gehackt wird oder fällt (auch bei anderen Spielern).
+-- Axt-Hieb: trockenes "Tock" mit Holzknacken, wird mit jedem Hieb etwas höher (wert = 1 bis 6)
+REZEPTE.HolzHieb = {
+	datei = "hit.wav",
+	laut = 0.3,
+	tempo = { 0.72, 0.8 },
+	abstand = 0.15,
+	ort = "Figur",
+	proWert = 0.04,
+	wertMax = 6,
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.03, tempo = 1.3, laut = 0.7, datei = "woodgrass.mp3" } },
+}
+-- Baum kippt: tiefes, gedehntes Knarzen und ein Rauschen
+REZEPTE.HolzKnarz = {
+	datei = "rubber band.mp3",
+	laut = 0.26,
+	tempo = { 0.45, 0.5 },
+	abstand = 0.5,
+	ort = "Figur",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.35, tempo = 1, laut = 0.6, datei = "swordlunge.wav" } },
+	dauer = 4,
+}
+-- Baum schlägt auf: dumpfer Rumms
+REZEPTE.HolzRumms = {
+	datei = "impact_bodyfall.mp3",
+	laut = 0.42,
+	tempo = { 0.55, 0.6 },
+	abstand = 0.3,
+	ort = "Figur",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.05, tempo = 1, laut = 0.6, datei = "collide.wav" } },
+}
+-- Stamm auf die Schulter: Holz und ein Gummi-Schnalzen
+REZEPTE.StammAuf = {
+	datei = "woodgrass.mp3",
+	laut = 0.26,
+	tempo = { 1, 1.08 },
+	abstand = 0.3,
+	ort = "Figur",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.06, tempo = 1.6, laut = 0.6, datei = "rubber band.mp3" } },
+}
+-- Stamm von der Schulter gerollt
+REZEPTE.StammPlumps = { datei = "impact_bodyfall.mp3", laut = 0.3, tempo = { 0.8, 0.9 }, abstand = 0.4, ort = "Figur" }
+-- Stamm abgeladen: Holz auf Holz und ein Ping, der mit jedem Stamm des Auftrags höher wird
+REZEPTE.StammAb = {
+	datei = "woodgrass2.mp3",
+	laut = 0.3,
+	tempo = { 0.95, 1.02 },
+	abstand = 0.2,
+	ort = "Figur",
+	proWert = 0.05,
+	wertMax = 6,
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.1, tempo = 1.2, laut = 0.6, datei = "electronicpingshort.wav" } },
+}
+-- Axt zurückgehängt: kurzes Metall-Klirren
+REZEPTE.AxtAuf = { datei = "metal2.mp3", laut = 0.2, tempo = { 1.35, 1.45 }, abstand = 0.4, ort = "Figur" }
+
 ------------------------------------------------ Navigation (große Karte und Navi.luau)
 -- Ziel auf der großen Karte angeklickt: weicher, kurzer Klick
 REZEPTE.NaviAuswahl = {
@@ -274,6 +369,17 @@ local SERVER_KLAENGE = {
 	Bonus = true,
 	Nein = true,
 	Gekauft = true, -- vom Shop (Shop.luau), Ablehnungen dort kommen als "Nein"
+	-- Zeitungsrunde (ZeitungJob.luau)
+	ZeitungWurf = true,
+	ZeitungLand = true,
+	ZeitungRein = true,
+	ZeitungVoll = true,
+	ZeitungAuf = true,
+	-- Holzfäller (HolzJob.luau); HolzHieb, HolzKnarz und HolzRumms spielt Holzfaeller.luau selbst
+	StammAuf = true,
+	StammPlumps = true,
+	StammAb = true,
+	AxtAuf = true,
 }
 
 -- Standard-Klänge der Figuren (Roblox-Skript "RbxCharacterSounds"), weich und wabbelig umgestimmt.

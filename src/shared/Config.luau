@@ -65,6 +65,50 @@ Config.Beeren = {
 	MaxAbstand = 12, -- Studs: so nah muss man beim Pflücken und Abgeben an der Stelle stehen
 }
 
+-- Job: Zeitungsrunde in Wackelhausen (ZeitungJob.luau)
+-- Am Zeitungsständer des Kiosks anfangen, Zeitungen im Bogen in die Briefkästen von 6 Häusern werfen.
+-- Eine Runde dauert etwa 30 bis 45 Sekunden (mit dem Rückweg zum Kiosk).
+Config.Zeitung = {
+	Ziele = 6, -- so viele Häuser bekommen in einer Runde eine Zeitung
+	Zeitungen = 8, -- so viele Zeitungen sind in der Tasche (2 zum Danebenwerfen)
+	LohnProZeitung = 6, -- Perlen pro zugestellter Zeitung
+	VolltrefferBonus = 3, -- Extra-Perlen, wenn die Zeitung den Briefkasten selbst trifft
+	RundenBonus = 12, -- Extra-Perlen, wenn alle Häuser ihre Zeitung haben
+	MaxWeite = 32, -- Studs: bis zu dieser Entfernung hilft das Zielen (die Zeitung fliegt genau so weit)
+	FreiWeite = 16, -- Studs: so weit fliegt eine Zeitung, wenn kein Briefkasten im Blick ist
+	ZielKegel = 35, -- Grad: so weit neben der Blickrichtung findet die Zielhilfe noch einen Briefkasten
+	NahRadius = 8, -- Studs: so nah an einem Briefkasten findet die Zielhilfe ihn in jeder Blickrichtung
+	Zielhilfe = 0.6, -- 0 bis 1: so stark zieht die Zielhilfe die Zeitung zur Mitte des Briefkastens
+	LieferRadius = 4.5, -- Studs: so nah am Briefkasten zählt eine gelandete Zeitung als zugestellt
+	VolltrefferMinWeite = 5, -- Studs: aus dieser Entfernung muss man mindestens werfen für einen Volltreffer
+	WurfPause = 0.5, -- Sekunden: so lange dauert es mindestens bis zum nächsten Wurf
+	Verlust = 2, -- so viele Zeitungen fallen beim Umplumpsen höchstens aus der Tasche
+	Liegezeit = 40, -- Sekunden: so lange bleibt eine Zeitung am Boden liegen
+	SteckZeit = 25, -- Sekunden: so lange steckt eine zugestellte Zeitung im Briefkasten
+	MaxAbstand = 12, -- Studs: so nah muss man beim Holen am Zeitungsständer stehen
+}
+
+-- Job: Holzfäller im Wackelwald (HolzJob.luau, Holzfäller-Lager in Zonen/Holzlager.luau)
+-- Am Hackklotz die Axt nehmen, den markierten Baum umhacken und den Stamm zum Holzplatz tragen.
+-- Ein Auftrag hat "Auftrag" Stämme, danach gibt es den Auftrags-Bonus und der Job ist fertig.
+-- Gefällte Bäume wachsen nach.
+Config.Holz = {
+	LohnProStamm = 10, -- Perlen pro abgeladenem Stamm
+	Auftrag = 3, -- so viele Stämme hat ein Auftrag
+	AuftragBonus = 20, -- Extra-Perlen, wenn der ganze Auftrag geschafft ist
+	Hiebe = 6, -- so viele Hiebe braucht ein Baum
+	HiebPause = 0.22, -- Sekunden: schnellere Hiebe zählen nicht (der Client schwingt nur alle 0,3 s)
+	HackAbstand = 9, -- Studs: so nah muss man beim Hacken am Stamm stehen
+	MaxAbstand = 12, -- Studs: so nah muss man beim Axt-Nehmen, Aufheben und Abladen sein
+	BaumAbstandMin = 25, -- Studs: neue Bäume am liebsten so weit vom Holzplatz weg ...
+	BaumAbstandMax = 55, -- ... und höchstens so weit
+	FallDauer = 1.4, -- Sekunden, bis der Baum am Boden liegt
+	Liegezeit = 45, -- Sekunden: so lange bleibt ein heruntergefallener Stamm liegen
+	MinZeit = 1, -- Sekunden: so lange dauert ein Weg mindestens (Schutz vor Teleport-Tricks)
+	StumpfZeit = 6, -- Sekunden: so lange steht nur der Stumpf
+	WachsZeit = 15, -- Sekunden: so lange wächst das Bäumchen zum großen Baum (3 Stufen)
+}
+
 -- Umfallen (Ragdoll)
 Config.Ragdoll = {
 	Dauer = 2.5, -- Sekunden am Boden

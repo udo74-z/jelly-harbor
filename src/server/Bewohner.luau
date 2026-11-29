@@ -17,6 +17,7 @@
 --       (welt.BewohnerAnzahl und welt.BewohnerGruppe sind optional, z. B. für die Lobby)
 --   Bewohner.weitereGruppe(wegpunkte, anzahl, gruppenName?, rundweg?)
 --       weitere Bewohner auf eigenen Wegpunkten (rundweg = true: der Reihe nach laufen)
+--   Bewohner.anstossen(model, stoss)                         Bewohner plumpst um (z. B. von einer Zeitung)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -899,6 +900,25 @@ beruehrt = function(npc: Npc, anderes: BasePart)
 		npc.zustand = "liegt"
 		animationenAus(npc)
 	end
+end
+
+-- Von außen anstoßen (z. B. eine Zeitung der Zeitungsrunde): Der Bewohner plumpst um.
+-- Nur Bewohner, nie Spieler. true = er liegt jetzt.
+function Bewohner.anstossen(model: Model, stoss: Vector3): boolean
+	local npc = npcVonModel[model]
+	if not npc or npc.weg or npc.zustand == "liegt" or typeof(stoss) ~= "Vector3" then
+		return false
+	end
+	if not (RagdollModul and type(RagdollModul.umfallen) == "function") then
+		return false
+	end
+	local ok, geklappt = pcall(RagdollModul.umfallen, npc.model, UMFALL_DAUER, stoss)
+	if ok and geklappt then
+		npc.zustand = "liegt"
+		animationenAus(npc)
+		return true
+	end
+	return false
 end
 
 ----------------------------------------------------------------------

@@ -35,7 +35,8 @@ export type Ergebnis = {
 }
 
 -- Die Orte in Bau-Reihenfolge (Name = Dateiname in src/server/Zonen)
-local ORTE = { "Wackelhausen", "Puddingvulkan", "Wackelwald", "WabbelWerke", "Beerenhof", "Perlenbucht", "Inseln" }
+local ORTE =
+	{ "Wackelhausen", "Puddingvulkan", "Wackelwald", "Holzlager", "WabbelWerke", "Beerenhof", "Perlenbucht", "Inseln" }
 
 -- So viele Bewohner gehen in diesen Orten spazieren (die Stadt hat ihre eigenen)
 local BEWOHNER = { Wackelhausen = 6, Perlenbucht = 4, Wackelwald = 3 }

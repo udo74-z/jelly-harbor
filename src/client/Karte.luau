@@ -169,6 +169,18 @@ local JOB_INFO = {
 		text = "Reife Beeren pflücken und im Hofladen abgeben",
 		lohn = nil :: string?,
 	},
+	Zeitung = {
+		titel = "Zeitungsrunde",
+		kurz = "Zeitung",
+		text = "Zeitungen am Kiosk holen und in die Briefkästen werfen",
+		lohn = nil :: string?,
+	},
+	Holz = {
+		titel = "Holzfäller",
+		kurz = "Holz",
+		text = "Bäume fällen und die Stämme zum Holzplatz tragen",
+		lohn = nil :: string?,
+	},
 }
 
 -- Lohn-Zeilen aus ReplicatedStorage.Shared.Config lesen (geschützt: fehlt etwas, bleibt lohn leer)
@@ -200,6 +212,16 @@ local function ladeJobLohn()
 	if beere then
 		local bonus = if zahl(C.Beeren, "VollBonus") then " + Bonus" else ""
 		JOB_INFO.Beeren.lohn = string.format("%d Perlen pro Beere%s", beere, bonus)
+	end
+	local zeitung = zahl(C.Zeitung, "LohnProZeitung")
+	if zeitung then
+		local bonus = if zahl(C.Zeitung, "VolltrefferBonus") then " + Volltreffer-Bonus" else ""
+		JOB_INFO.Zeitung.lohn = string.format("%d Perlen pro Zeitung%s", zeitung, bonus)
+	end
+	local stamm = zahl(C.Holz, "LohnProStamm")
+	if stamm then
+		local bonus = if zahl(C.Holz, "AuftragBonus") then " + Auftrags-Bonus" else ""
+		JOB_INFO.Holz.lohn = string.format("%d Perlen pro Stamm%s", stamm, bonus)
 	end
 end
 
@@ -2251,6 +2273,10 @@ local function baueGrosseKarte(gui: ScreenGui, schliessen: () -> ())
 			Visible = false,
 			ZIndex = 3,
 		}, p)
+		-- Langer und kurzer Text: Passen nicht alle Knöpfe mit Text, zeigen alle nur ihr Symbol (ordneGrosseKarteAn)
+		chip:SetAttribute("TextLang", text)
+		chip:SetAttribute("BreiteLang", math.floor(textBreite(text, 15) + 22))
+		chip:SetAttribute("TextKurz", ort.symbol)
 		rund(chip)
 		kontur(chip, rgb(255, 255, 255), 2, 0, true)
 		chip.Activated:Connect(function()
@@ -2313,11 +2339,26 @@ local function ordneGrosseKarteAn()
 		h.TextScaled = textBreite(h.Text, 14) > platz
 	end
 
-	-- Job-Knöpfe in der Titelzeile, nur ohne Legende und wenn rechts vom Titel genug Platz ist
+	-- Job-Knöpfe in der Titelzeile, nur ohne Legende und wenn rechts vom Titel genug Platz ist.
+	-- Passen nicht alle mit Text, zeigen alle nur ihr Symbol (34 x 34).
 	local x = 214
 	local rechts = vp.X - 36 - 64
+	local function breite(chip: TextButton): number
+		local b = chip:GetAttribute("BreiteLang")
+		return if type(b) == "number" then b else chip.Size.X.Offset
+	end
+	local summe = 0
 	for _, chip in jobKnoepfe do
-		local b = chip.Size.X.Offset
+		summe += breite(chip) + 6
+	end
+	local kurz = x + summe - 6 > rechts
+	for _, chip in jobKnoepfe do
+		local b = if kurz then 34 else breite(chip)
+		local text = chip:GetAttribute(if kurz then "TextKurz" else "TextLang")
+		if type(text) == "string" then
+			chip.Text = text
+		end
+		chip.Size = UDim2.fromOffset(b, 34)
 		chip.Position = UDim2.fromOffset(x, 13)
 		chip.Visible = not breit and x + b <= rechts
 		x += b + 6
@@ -3996,6 +4037,11 @@ end
 
 Karte.oeffnen = oeffnen
 Karte.schliessen = schliessen
+
+-- Ist die große Karte gerade offen? (z. B. wirft F in der Zeitungsrunde dann keine Zeitung)
+function Karte.istOffen(): boolean
+	return grossOffen
+end
 oeffneGrosseKarte = oeffnen
 
 -- Eingaben: M (öffnen/schließen), Escape (schließen), Ziehen, Pinch. WASD, Leertaste, R, B usw.
