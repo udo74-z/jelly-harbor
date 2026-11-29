@@ -42,7 +42,10 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`).
 - **Fähigkeiten**: Tempo, Sprungkraft und Gummi-Körper in je 5 Stufen, mit Perlen oder Robux.
   Dazu der Speed-Booster (10 Minuten schneller) und der Game Pass "Turbo-Glibb".
-- **Karte**: Minikarte und große Karte mit allen Orten, den Job-Startplätzen und dem aktuellen Job-Ziel.
+- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die drei Jobs
+  haben eigene orange-goldene Abzeichen (siehe *Karte und Navigation*).
+- **Navigation**: Auf der großen Karte einen Job, einen Ort oder irgendeine Stelle anklicken und
+  "Hinführen" drücken. Leuchtende Pfeile auf dem Boden zeigen dann den Weg über die Straßen.
 - **Stimmung**: Tag-Nacht-Wechsel mit Abendrot, Laternen und Fensterlicht, Möwen, schaukelnde Boote,
   Staub, Spritzer und Plopp-Effekte.
 - **Klänge**: leise, wabbelige Soundeffekte aus den eingebauten Roblox-Klängen: Boing beim Springen,
@@ -123,10 +126,42 @@ Studio. Eigene Bauten in Studio außerhalb des Ordners `Welt` bleiben erhalten.
 | Knopf "Jetzt ablegen" | Nur für den Kapitän (wer zuerst an Bord war): sofort losfahren |
 | R (Controller: Y, Touch: Plumps-Knopf) | Umplumpsen |
 | M | Große Karte auf und zu (Esc schließt) |
+| Klick (Touch: Tippen) auf der großen Karte | Job, Ort oder freie Stelle auswählen, dann "🧭 Hinführen" |
+| ✕ neben der Navi-Anzeige an der Minikarte | Navigation beenden |
 | Knopf oben rechts | Shop mit den Fähigkeiten (Esc oder Controller-B schließt) |
 
 Die Perlen stehen oben links. Die Roblox-Spielerliste ist abgeschaltet, weil sie sonst den Shop-Knopf
 verdecken würde.
+
+## Karte und Navigation
+
+- **Jobs auf der Karte:** Bauch-Kurier (📦 an der Post), Kisten-Schicht (🚚 in den Wabbel-Werken) und
+  Beeren-Ernte (🧺 am Hofladen des Beerenhofs) haben große orange-goldene Abzeichen, die sanft
+  leuchten. Auf der großen Karte stehen "JOB" und der Name daneben. Läuft ein Job gerade, hat sein
+  Abzeichen einen grünen Haken ✓. In der Liste rechts (Legende) stehen die Jobs ganz oben unter
+  "💼 Jobs", darunter die Orte. Auf schmalen Bildschirmen gibt es dafür Job-Knöpfe in der Titelzeile.
+- **Ziel wählen:** Mit **M** die große Karte öffnen und einen Job, einen Ort, den Job-Stern oder
+  einfach eine freie Stelle anklicken (am Handy antippen); auch "JOB" und der Name neben einem
+  Job-Abzeichen wählen den Job. Es erscheint eine kleine Infokarte mit
+  Name, Lohn bzw. Gebiet und Entfernung. Ziehen verschiebt die Karte wie bisher, ein Klick auf einen
+  Eintrag der Legende fliegt hin und wählt ihn aus.
+- **Hinführen:** Auf der Infokarte **🧭 Hinführen** drücken. Die große Karte zeigt dann dich, das Ziel
+  und den Weg dazwischen; die Infokarte rückt dafür, wenn nötig, nach oben, nach unten oder an den
+  linken Rand. Die Route erscheint als Minz-Linie auf beiden Karten (über Wasser hellblau: dort muss
+  man schwimmen). Karte schließen und den **leuchtenden
+  Pfeilen** auf dem Boden folgen. Am Ziel steht eine hohe Leuchtsäule mit Schild, und ist das Ziel
+  nicht im Bild, zeigt ein Minz-Pfeil am Bildschirmrand die Richtung. Neben der Minikarte steht
+  "🧭 Ziel · Entfernung". Wer vom Weg abkommt, bekommt nach kurzer Zeit eine neue Route.
+- **Wohin die Route führt:** über Straßen und Gehwege (Werkhof, Hofweg, Stege im Hafen, auch die
+  Gehwege auf den Brücken). Steile Hänge meidet sie: zum Puddingvulkan geht es die Spirale hinauf bis
+  zum Parkplatz an der Treppe. Der Hafen liegt auf dem Hauptsteg, dorthin führt die Route über den
+  Steg. Zu den Inseln muss man schwimmen; zur Palmeninsel geht es aus der Stadt am Fischmarkt vorbei
+  über den Strand ins Wasser, Ziel ist der Nordstrand der Insel.
+- **Ankommen und beenden:** Am Ziel kommt "🧭 Angekommen: ...!", dann ist alles wieder weg. Vorher
+  beenden: das **✕** neben der Navi-Anzeige drücken, oder auf der Karte "Navigation beenden".
+  Ein Klick auf die Navi-Anzeige öffnet die große Karte beim Ziel.
+- Es gibt immer nur **ein** Ziel. Ein neues Ziel ersetzt das alte. In der Lobby ist alles versteckt
+  und geht nach der Fähre weiter.
 
 ## Lobby und eigene Spiele
 
@@ -223,7 +258,9 @@ src/
   client/Main.client.luau       Startpunkt auf dem Client, Tasten, harte Landung
   client/Hud.luau               Anzeige: Perlen, Job-Hinweis, Meldungen, Zielmarkierung
   client/ShopUi.luau            Shop-Fenster
-  client/Karte.luau             Minikarte und große Karte
+  client/Karte.luau             Minikarte und große Karte, Job-Abzeichen, Ziel wählen, Route zeichnen
+  client/Navi.luau              Navigation: Leuchtpfeile, Zielsäule, Zielschild, Randpfeil, Ankunft
+  client/Wegfinder.luau         Sucht den Weg über Straßen und Gehwege (ohne Roblox, reine Rechnung)
   client/Wackeln.luau           Gelee-Wackeln, Platt-Quetschen, Gesicht
   client/Effekte.luau           Staub, Spritzer, Plopp, Booster-Spur
   client/Klaenge.luau           Soundeffekte: Rezepte, Server-Klänge, Figuren-Klänge umstimmen

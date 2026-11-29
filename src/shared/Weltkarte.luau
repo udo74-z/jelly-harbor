@@ -1392,7 +1392,8 @@ do
 	local V = Weltkarte.Vulkan
 	Weltkarte.Orte = {
 		{ id = "Marktplatz", name = "Marktplatz", x = 0, z = 0, symbol = "⛲" },
-		{ id = "Post", name = "Post", x = -60.1, z = -60.1, symbol = "📦" },
+		-- Post: Punkt vor dem Postschalter (dort startet der Bauch-Kurier), nicht die Gebäudemitte
+		{ id = "Post", name = "Post", x = -49.9, z = -49.9, symbol = "📦", job = "Kurier" },
 		{ id = "Werkstatt", name = "Wabbel-Werkstatt", x = -27, z = 90, symbol = "⚡" },
 		{ id = "Autohaus", name = "Autohaus", x = -166.3, z = 96, symbol = "🚗" },
 		{ id = "Leuchtturm", name = "Leuchtturm", x = 119, z = 206, symbol = "🗼" },
@@ -1403,14 +1404,481 @@ do
 		{ id = "Baumhausdorf", name = "Baumhausdorf", x = -575, z = -665, symbol = "🌲" },
 		{ id = "WabbelWerke", name = "Wabbel-Werke", x = 770, z = -95, symbol = "🏭" },
 		{ id = "Beerenhof", name = "Beerenhof", x = -725, z = -95, symbol = "🍓" },
-		-- Startplätze der Festland-Jobs (KistenJob.luau, BeerenJob.luau)
-		{ id = "KistenSchicht", name = "Kisten-Schicht", x = 855.6, z = -72, symbol = "🚚" },
-		{ id = "BeerenErnte", name = "Beeren-Ernte", x = -616, z = 16.8, symbol = "🧺" },
+		-- Startplätze der Festland-Jobs (KistenJob.luau, BeerenJob.luau). job = Wert des Spieler-Attributs
+		-- JobArt, solange dieser Job läuft (die Karte zeigt solche Orte als Job-Abzeichen).
+		{ id = "KistenSchicht", name = "Kisten-Schicht", x = 855.6, z = -72, symbol = "🚚", job = "Kisten" },
+		{ id = "BeerenErnte", name = "Beeren-Ernte", x = -616, z = 16.8, symbol = "🧺", job = "Beeren" },
 		{ id = "Perlenbucht", name = "Perlenbucht", x = -640, z = 268, symbol = "🎡" },
 		{ id = "Muschelinsel", name = "Muschelinsel", x = 360, z = 560, symbol = "🐚" },
 		{ id = "Palmeninsel", name = "Palmeninsel", x = -250, z = 640, symbol = "🌴" },
 		{ id = "Schatzinsel", name = "Schatzinsel", x = 90, z = 790, symbol = "💎" },
 	}
+end
+
+----------------------------------------------------------------------
+-- Gehwege für die Navigation (nur für Wegfinder und Navi, keine Instanzen, nicht auf der Karte)
+----------------------------------------------------------------------
+-- Die Straßen oben enden an den Toren der Zonen, am Hafenplatz und an den Stadtstraßen. Dahinter
+-- liegen echte begehbare Flächen, die die Zonen und WorldBuilder selbst bauen: die Werkstraße im
+-- Hof der Wabbel-Werke, Hofweg, Hofplatz und Feldweg auf dem Beerenhof, die Holzstege im
+-- Stadthafen, der Pflasterring am Marktplatz, die Wege zu Post, Werkstatt, Autohaus, Fischmarkt
+-- und Leuchtturm, der Scheibenweg ins Baumhausdorf. Ohne diese Linien zeigt die Navigation die
+-- letzten Meter schnurgerade durch Gebäude, Zäune oder übers Wasser unter dem Steg.
+-- Der Wegfinder behandelt jeden Weg wie eine Straße.
+--
+-- Jeder Weg:
+--   id, name
+--   breite  so breit ist die begehbare Fläche (für naechsterWeg: wer darauf steht, ist "auf dem Weg")
+--   fang    (wahlweise) Start und Ziel bis zu diesem Abstand vom Weg gehören zu diesem Weg: Die Route
+--           beginnt bzw. endet dann über diesen Weg und nicht quer durch die Umgebung (Beispiel: die
+--           Theke vor dem Weg, der Tisch am Ende des Förderbands). Ohne Angabe: breite / 2.
+--   flaeche (wahlweise) Rechteck { x0, z0, x1, z1 }: Start und Ziel darin gehören zu diesem Weg
+--           (eingezäuntes Werksgelände, eingezäuntes Beerenfeld).
+--   anschluss = false (wahlweise): Von außerhalb (nicht auf dem Weg, nicht im Fang oder Rechteck)
+--           darf niemand querfeldein an diesen Weg anschließen. Für Stege hoch über dem Wasser, Wege
+--           hinter Zäunen und Wege, die vor einer Tür enden (sonst ginge es durch die Wand).
+--   gerade = true (wahlweise): Die Fläche endet gerade abgeschnitten am ersten und letzten Punkt
+--           (wie ein Steg aus Brettern), nicht rund. Sonst zählt naechsterWeg noch breite / 2 hinter
+--           dem Ende als Weg, und ein Punkt im Wasser hinter dem Stegende gälte als trockener Steg.
+--   ueberstand (wahlweise, nur mit gerade): So viele Studs reicht die Fläche über den letzten Punkt
+--           hinaus, ohne dass der Weg dort weitergeht (Anleger: Die Planken gehen bis hinter den
+--           Fährschalter, die Route endet davor).
+--   punkte  Liste von Vector3. y ist die Oberkante der Fläche, wie sie gebaut ist (Hof, Steg,
+--           Treppenstufe, Pflaster); zwischen zwei Punkten verläuft die Höhe gleichmäßig.
+-- Nachgeprüft im Gesamtsim mit der gebauten Welt (S/navi/wege/pruef.luau): alle 2 Studs steht nichts
+-- in einer 2 x 4 x 2 großen Kiste auf dem Punkt, und der Boden darunter liegt höchstens 1 Stud von y.
+do
+	-- Punkt in der Stadt: Winkel (Grad, wie polar) und Abstand zur Mitte
+	local function stadtPunkt(grad: number, r: number, y: number): Vector3
+		local x, z = polar(grad, r)
+		return Vector3.new(x, y, z)
+	end
+	local function winkelVon(x: number, z: number): number
+		return math.deg(math.atan2(z, x))
+	end
+	-- Linie über das Gelände von a nach b (x, z): alle 4 Studs ein Punkt, y = Boden + ueber
+	local function amBoden(ax: number, az: number, bx: number, bz: number, ueber: number): { Vector3 }
+		local laenge = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+		local n = math.max(1, math.ceil(laenge / 4))
+		local liste = {}
+		for k = 0, n do
+			local x, z = ax + (bx - ax) * k / n, az + (bz - az) * k / n
+			table.insert(liste, Vector3.new(x, Weltkarte.hoehe(x, z) + ueber, z))
+		end
+		return liste
+	end
+	local function verbinde(...): { Vector3 }
+		local alle = {}
+		for _, teil in { ... } do
+			for _, p in teil do
+				local letzter = alle[#alle]
+				if not letzter or (letzter - p).Magnitude > 0.01 then
+					table.insert(alle, p)
+				end
+			end
+		end
+		return alle
+	end
+
+	-- Wabbel-Werke (WabbelWerke.luau): Werkstraße x 600..905, z -109..-91. Rampe x 600..624
+	-- (11 -> 11,35), dann Hof-Oberkante 11,35. Förderband-Ende mit Kistenausgabe bei (855,6, -72),
+	-- Laderampe 2 (x 828..864, z -137..-130, Oberkante 14,6) mit vier Stufen am Ostende.
+	local HOF = 11.35
+	local STUFE = (14.6 - HOF) / 4
+	-- Beerenhof (Beerenhof.luau): Torplatz am Hoftor (Oberkante 11,95), Hofweg x -704..-592 und
+	-- z -7..7 (12,3), Hofplatz x -800..-700, z -58..12 (12,28), Feldweg x -725..-715 bis z -232
+	-- (12,26). Hofladen mit Theke bei (-616, 16,8), davor Wiese (12). Beerenfelder mit Ackerboden
+	-- (12,2): Erdbeeren x -704..-618, z -214..-132 und Heidelbeeren x -800..-738, z -214..-146 mit
+	-- Zäunen zum Feldweg und nach Süden (nach Norden offen), Himbeeren x -850..-772, z 18..36.
+	local ACKER = 12.2
+	-- Stadt (WorldBuilder.luau): Pflasterring des Marktplatzes (Oberkante 8,83), Stadtstraßen 8,76,
+	-- Ring 8,7, Gehwege am Ring 8,95 (r 161 .. 162,8), Vorplätze und Zufahrten 8,38 .. 8,87.
+	local RING, GEHWEG, PLATZ = 8.7, 8.95, 8.83
+	-- Stadthafen (WorldBuilder.luau, LobbyBau.luau): Hafenplatz z 236..258 (8,45), Hauptsteg
+	-- x -8..8 bis z 345, Querstege bei z 300 und z 338 (8,1), Rückfahrt-Anleger x 22..36.
+	local STEG = 8.1
+
+	-- Wege ins Haus: vom Ring über den Gehweg zum Vorplatz (Winkel, Ende, Höhe des Vorplatzes)
+	local function vomRing(grad: number, rEnde: number, yVorplatz: number): { Vector3 }
+		return {
+			stadtPunkt(grad, 150, RING),
+			stadtPunkt(grad, 160.5, RING),
+			stadtPunkt(grad, 161.3, GEHWEG),
+			stadtPunkt(grad, 162.6, GEHWEG),
+			stadtPunkt(grad, 163.4, yVorplatz),
+			stadtPunkt(grad, rEnde, yVorplatz),
+		}
+	end
+	-- Pflasterring um den Brunnen. Bei 45, 135, 225 und 315 Grad stehen am Platzrand (r 30,5)
+	-- Laternen: dort kein Eckpunkt, sonst führen Querfeldein-Anschlüsse genau an ihnen vorbei.
+	local ringPunkte = {}
+	for i = 0, 24 do
+		if i % 6 ~= 3 then
+			table.insert(ringPunkte, stadtPunkt(i * 15, 26.5, PLATZ))
+		end
+	end
+	local LEUCHTTURM = winkelVon(119, 206)
+	local FISCHMARKT = winkelVon(-86, 186)
+	-- Punkt am Fischmarkt (WorldBuilder.baueFischmarkt: Mitte (-86, 186), Front zur Stadtmitte) in dessen
+	-- eigenen Maßen: seitlich (nach Osten positiv) und tiefe (nach außen positiv, Front bei -8).
+	-- Laternen an den vorderen Ecken (±12,4, -9,4), Fässer und Kisten an den Seiten (±14,6).
+	local function marktPunkt(seitlich: number, tiefe: number, y: number): Vector3
+		local l = math.sqrt(86 * 86 + 186 * 186)
+		local ax, az = 86 / l, -186 / l -- Blick zur Stadtmitte
+		return Vector3.new(-86 - az * seitlich - ax * tiefe, y, 186 + ax * seitlich - az * tiefe)
+	end
+	-- Baumhausdorf (Wackelwald.luau): Weg aus Holzscheiben vom Knoten Dorf Richtung Lagerfeuer
+	-- (-600, -672), endet 8 Studs davor. Torbogen am Anfang, Laternen 3,2 Studs neben der Mitte.
+	local dorf = Weltkarte.Knoten.Dorf
+	local fx, fz = -600, -672
+	local dl = math.sqrt((fx - dorf.x) ^ 2 + (fz - dorf.z) ^ 2)
+	local dorfEndeX, dorfEndeZ = fx - (fx - dorf.x) / dl * 8, fz - (fz - dorf.z) / dl * 8
+	local feuerRunde = {}
+	for i = 0, 24 do
+		local w = math.rad(i * 15)
+		local x, z = fx + math.cos(w) * 9.5, fz + math.sin(w) * 9.5
+		table.insert(feuerRunde, Vector3.new(x, Weltkarte.hoehe(x, z) + 0.12, z))
+	end
+	Weltkarte.Wege = {
+		-- Wabbel-Werke
+		{
+			id = "Werkhof",
+			name = "Werkstraße der Wabbel-Werke",
+			breite = 18,
+			-- innerhalb des Zauns (Tor nur im Westen bei z -114 .. -86)
+			flaeche = { x0 = 606, z0 = -244, x1 = 934, z1 = 54 },
+			anschluss = false,
+			punkte = { Vector3.new(600, 11, -100), Vector3.new(624, HOF, -100), Vector3.new(900, HOF, -100) },
+		},
+		{
+			id = "Bandende",
+			name = "Weg zur Kistenausgabe am Förderband",
+			breite = 4,
+			fang = 8,
+			anschluss = false,
+			punkte = { Vector3.new(855, HOF, -100), Vector3.new(855, HOF, -77) },
+		},
+		{
+			id = "Laderampe",
+			name = "Treppe auf Laderampe 2",
+			breite = 4,
+			fang = 4,
+			anschluss = false,
+			punkte = {
+				Vector3.new(871.5, HOF, -100),
+				Vector3.new(871.5, HOF, -132.2),
+				Vector3.new(870.2, HOF, -132.2),
+				Vector3.new(868.9, HOF + STUFE, -132.2),
+				Vector3.new(867.5, HOF + 2 * STUFE, -132.2),
+				Vector3.new(866.1, HOF + 3 * STUFE, -132.2),
+				Vector3.new(864.7, 14.6, -132.2),
+				Vector3.new(848, 14.6, -132.4),
+			},
+		},
+		-- Beerenhof
+		{
+			id = "Hofweg",
+			name = "Hofweg und Feldweg des Beerenhofs",
+			breite = 10,
+			punkte = {
+				Vector3.new(-590, 12, 0),
+				Vector3.new(-604, 12.3, 0),
+				Vector3.new(-708, 12.3, 0),
+				Vector3.new(-720, 12.28, -12),
+				Vector3.new(-720, 12.28, -58),
+				Vector3.new(-720, 12.26, -230),
+			},
+		},
+		{
+			id = "Hofladen",
+			name = "Weg zur Theke des Hofladens",
+			breite = 4,
+			fang = 6,
+			anschluss = false,
+			punkte = { Vector3.new(-616, 12.3, 0), Vector3.new(-616, 12.3, 7), Vector3.new(-616, 12, 12.5) },
+		},
+		{
+			id = "Erdbeerfeld",
+			name = "Weg ins Erdbeerfeld",
+			breite = 4,
+			-- Zäune im Westen, Osten und Süden: hinein nur von Norden
+			flaeche = { x0 = -706, z0 = -214, x1 = -616, z1 = -130 },
+			anschluss = false,
+			punkte = { Vector3.new(-720, 12.26, -220), Vector3.new(-661, 12, -220), Vector3.new(-661, ACKER, -136) },
+		},
+		{
+			id = "Heidelbeerfeld",
+			name = "Weg ins Heidelbeerfeld",
+			breite = 4,
+			-- Zäune im Osten und Süden, nach Westen und Norden offen
+			flaeche = { x0 = -800, z0 = -214, x1 = -736, z1 = -144 },
+			punkte = { Vector3.new(-720, 12.26, -220), Vector3.new(-769, 12, -220), Vector3.new(-769, ACKER, -150) },
+		},
+		{
+			id = "Himbeerfeld",
+			name = "Weg am Himbeerfeld",
+			breite = 4,
+			fang = 24,
+			punkte = {
+				Vector3.new(-700, 12.3, 0),
+				Vector3.new(-716, 12.28, 10),
+				Vector3.new(-770, 12, 14),
+				Vector3.new(-846, 12, 14),
+			},
+		},
+		-- Stadt
+		{
+			id = "Marktplatz",
+			name = "Pflasterring am Marktplatz",
+			breite = 4,
+			fang = 27,
+			punkte = ringPunkte,
+		},
+		{
+			id = "Postweg",
+			name = "Postweg vom Marktplatz zum Postschalter",
+			breite = 5,
+			fang = 5,
+			anschluss = false,
+			-- vom Ring bei 210 Grad schräg auf den Postweg: bei 225 Grad steht am Platzrand eine Laterne.
+			-- Der Knick liegt bei r 37, damit er mehr als 9 Studs vom Ringknoten bei 225 Grad entfernt ist
+			-- (sonst entsteht eine Nah-Kante, die doch an der Laterne vorbeiführt).
+			punkte = {
+				stadtPunkt(210, 26.5, PLATZ),
+				stadtPunkt(225, 37, 8.46),
+				stadtPunkt(225, 62.6, 8.46),
+				stadtPunkt(225, 63.4, 8.5),
+				stadtPunkt(225, 67, 8.5),
+			},
+		},
+		{
+			id = "Werkstattweg",
+			name = "Weg von der Hafenstraße zur Wabbel-Werkstatt",
+			breite = 4,
+			fang = 4,
+			anschluss = false,
+			punkte = {
+				Vector3.new(0, 8.76, 90),
+				Vector3.new(-8.6, 8.76, 90),
+				Vector3.new(-9.4, 9.01, 90),
+				Vector3.new(-11.8, 9.01, 90),
+				Vector3.new(-12.6, 8.87, 90),
+				Vector3.new(-14.6, 8.87, 90),
+			},
+		},
+		{
+			id = "Autohausweg",
+			name = "Zufahrt zum Autohaus",
+			breite = 6,
+			anschluss = false,
+			punkte = vomRing(150, 179, 8.38),
+		},
+		{
+			id = "Fischmarktweg",
+			name = "Marktweg zum Fischmarkt",
+			breite = 4,
+			anschluss = false,
+			punkte = vomRing(FISCHMARKT, 194, 8.38),
+		},
+		-- Vom Ende des Marktwegs westlich um den Fischmarkt herum (zwischen Laterne und Fässern und
+		-- dem Gebüsch weiter westlich hindurch) und über den Strand bis ans Wasser. Hier gehen die
+		-- Routen zur Palmeninsel ins Wasser, statt querfeldein durch den Markt (Laterne, Kiste, Fass).
+		-- Der Strand fällt in zwei Stufen ab (r 262: 8 -> 5,5, r 274: 5,5 -> 3), das Wasser beginnt
+		-- bei r 285. Anschließen darf man nur am letzten Stück am Wasser (Badestelle): Sonst wäre ein
+		-- Anschluss weiter oben (quer über den Strand oder durch den Markt) fast gleich teuer, und
+		-- welcher gewinnt, hinge an den Wasserproben.
+		{
+			id = "Fischmarktstrand",
+			name = "Strand hinter dem Fischmarkt",
+			breite = 4,
+			anschluss = false,
+			punkte = {
+				stadtPunkt(FISCHMARKT, 194, 8.38),
+				marktPunkt(-19, -13, Weltkarte.STADT.boden),
+				marktPunkt(-19, 9, Weltkarte.STADT.boden),
+				stadtPunkt(114, 261.8, Weltkarte.STADT.boden),
+				stadtPunkt(114, 262.2, 5.5),
+				stadtPunkt(113.5, 273.8, 5.5),
+				stadtPunkt(113.5, 274.2, 3),
+			},
+		},
+		{
+			id = "Badestelle",
+			name = "Badestelle hinter dem Fischmarkt",
+			breite = 4,
+			punkte = { stadtPunkt(113.5, 274.2, 3), stadtPunkt(113, 283, 3) },
+		},
+		{
+			id = "Leuchtturmweg",
+			name = "Wiese vom Ring zum Leuchtturm",
+			breite = 4,
+			anschluss = false,
+			punkte = verbinde(
+				{ stadtPunkt(LEUCHTTURM, 150, RING), stadtPunkt(LEUCHTTURM, 160.5, RING) },
+				{ stadtPunkt(LEUCHTTURM, 161.3, GEHWEG), stadtPunkt(LEUCHTTURM, 162.6, GEHWEG) },
+				{ stadtPunkt(LEUCHTTURM, 163.4, Weltkarte.STADT.boden) },
+				{ stadtPunkt(LEUCHTTURM, 222, Weltkarte.STADT.boden) }
+			),
+		},
+		-- Perlenbucht (Zonen/Perlenbucht.luau): vom Straßenende "Bucht" (-640, 240, Fahrbahn 6) über den
+		-- Strandparkplatz (5,98), die Treppe x -676..-664 hinunter (6 Stufen bis z 262) und auf der
+		-- Holzpromenade (3) zum Ort. So nimmt die Route die Treppe statt der Böschung neben dem Parkplatz.
+		{
+			id = "Buchttreppe",
+			name = "Treppe vom Strandparkplatz zur Promenade",
+			breite = 4,
+			punkte = {
+				Vector3.new(-640, 6, 240),
+				Vector3.new(-670, 5.98, 245),
+				Vector3.new(-670, 5.98, 250),
+				Vector3.new(-670, 3, 262),
+				Vector3.new(-670, 3, 267),
+				Vector3.new(-640, 3, 267),
+			},
+		},
+		-- Stadthafen
+		{
+			id = "Hafensteg",
+			name = "Hauptsteg im Stadthafen",
+			breite = 16,
+			anschluss = false,
+			gerade = true,
+			punkte = {
+				Vector3.new(0, 8.45, 245),
+				Vector3.new(0, 8.45, 257),
+				Vector3.new(0, STEG, 259),
+				Vector3.new(0, STEG, 345),
+			},
+		},
+		{
+			id = "Quersteg300",
+			name = "Quersteg bei z 300",
+			breite = 10,
+			anschluss = false,
+			gerade = true,
+			punkte = { Vector3.new(-32, STEG, 300), Vector3.new(32, STEG, 300) },
+		},
+		-- Der Rückfahrt-Anleger (LobbyBau.rueckfahrt) verlängert den Quersteg nach Osten bis x 36,1; ab
+		-- etwa x 33 steht darauf der Fährschalter, darum endet der Weg bei x 32. Die Planken daneben
+		-- (dort stellen sich die Kinder an den Schalter) sind trotzdem Steg: ueberstand für die
+		-- Fläche, flaeche, damit Start und Ziel dort zu diesem Weg gehören. Nach Westen (bis x -36)
+		-- baut LobbyBau ihn nur, wenn der Platz im Osten belegt ist; das kommt in der heutigen Welt
+		-- nicht vor, darum endet der Weg im Westen am gebauten Quersteg (x -22).
+		{
+			id = "Quersteg338",
+			name = "Quersteg bei z 338 mit Fähranleger",
+			breite = 10,
+			anschluss = false,
+			gerade = true,
+			ueberstand = 4.1,
+			flaeche = { x0 = 32, z0 = 333, x1 = 36.1, z1 = 343 },
+			punkte = { Vector3.new(-22, STEG, 338), Vector3.new(32, STEG, 338) },
+		},
+		-- Wackelwald
+		{
+			id = "Dorfweg",
+			name = "Scheibenweg ins Baumhausdorf",
+			breite = 3,
+			fang = 6,
+			punkte = amBoden(dorf.x, dorf.z, dorfEndeX, dorfEndeZ, 0.12),
+		},
+		{
+			id = "Feuerrunde",
+			name = "Runde um das Lagerfeuer",
+			breite = 3,
+			-- Feuerschutz (unsichtbar, r 3,6) und Sitzstämme (bis r 7,2) liegen innen: so führen die
+			-- Wege zu den Baumhäusern um die Feuerstelle herum statt hindurch
+			punkte = feuerRunde,
+		},
+		{
+			id = "Moosnestpfad",
+			name = "Pfad vom Lagerfeuer zum Moosnest",
+			breite = 3,
+			fang = 10,
+			-- zwischen Buchenhaus und Teichblick hindurch (deren Leitern zeigen zum Feuer), dann
+			-- östlich am Eichenhaus vorbei bis vor den Briefkasten am Moosnest
+			punkte = verbinde(
+				amBoden(fx + math.cos(math.rad(240)) * 9.5, fz + math.sin(math.rad(240)) * 9.5, -609, -700, 0.12),
+				amBoden(-609, -700, -600, -725, 0.12),
+				amBoden(-600, -725, -579, -744, 0.12)
+			),
+		},
+	}
+
+	-- Eigene Navi-Ziele (Feld `navi`, liest Navi.luau): vor der Tür statt in der Gebäudemitte
+	local naviPunkt = {
+		-- Brunnen, Bänke und Beete stehen in der Platzmitte: Ziel ist der Pflasterring an der Hafenstraße
+		Marktplatz = { x = 0, z = 26.5 },
+		Werkstatt = { x = -14.6, z = 90 },
+		Autohaus = { x = (stadtPunkt(150, 179, 0)).X, z = (stadtPunkt(150, 179, 0)).Z },
+		Fischmarkt = { x = (stadtPunkt(FISCHMARKT, 194, 0)).X, z = (stadtPunkt(FISCHMARKT, 194, 0)).Z },
+		Leuchtturm = { x = (stadtPunkt(LEUCHTTURM, 222, 0)).X, z = (stadtPunkt(LEUCHTTURM, 222, 0)).Z },
+		-- Das Baumhausdorf steht in Orte mitten im Teich: Ziel ist das Ende des Scheibenwegs
+		Baumhausdorf = { x = dorfEndeX, z = dorfEndeZ },
+		-- Die Mitte der Palmeninsel liegt an der Rückwand der Strandbar, und vor der Bar stehen Palmen:
+		-- Ziel ist der Nordstrand (zur Stadt hin), etwa 20 Studs hinter der Wasserlinie
+		Palmeninsel = { x = -249, z = 605 },
+	}
+	for _, ort in Weltkarte.Orte do
+		if naviPunkt[ort.id] and ort.navi == nil then
+			ort.navi = naviPunkt[ort.id]
+		end
+	end
+
+	-- Für schnelle Abfragen: Rechteck um jeden Weg (mit dem größeren von halber Breite und Fang als Rand)
+	for _, weg in Weltkarte.Wege do
+		local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+		for _, p in weg.punkte do
+			x0, z0 = math.min(x0, p.X), math.min(z0, p.Z)
+			x1, z1 = math.max(x1, p.X), math.max(z1, p.Z)
+		end
+		local rand = math.max(weg.breite / 2, weg.fang or 0, weg.ueberstand or 0)
+		weg.huelle = { x0 = x0 - rand, z0 = z0 - rand, x1 = x1 + rand, z1 = z1 + rand }
+	end
+end
+
+-- Nächster Weg aus Weltkarte.Wege, auf dessen Fläche (x, z) liegt (Abstand zur Mittellinie
+-- höchstens breite / 2, oder höchstens maxAbstand, wenn angegeben). Liefert Weg, Abstand und
+-- die Höhe der Fläche an der nächsten Stelle der Mittellinie, oder nil.
+function Weltkarte.naechsterWeg(x: number, z: number, maxAbstand: number?)
+	local best, bestD, bestY = nil, math.huge, nil
+	for _, weg in Weltkarte.Wege do
+		local h = weg.huelle
+		local rand = if maxAbstand then maxAbstand - weg.breite / 2 else 0
+		if x >= h.x0 - rand and x <= h.x1 + rand and z >= h.z0 - rand and z <= h.z1 + rand then
+			local grenze = maxAbstand or weg.breite / 2
+			-- gerade Enden: hinter dem ersten und dem letzten Punkt ist kein Weg mehr (nur für die Fläche)
+			local gerade = weg.gerade == true and maxAbstand == nil
+			local p = weg.punkte
+			for i = 1, #p - 1 do
+				local a, b = p[i], p[i + 1]
+				local bx, bz = b.X, b.Z
+				-- Überstand: Die Fläche des letzten Stücks geht gerade weiter bis über das Ende hinaus
+				local ueber = weg.ueberstand
+				if gerade and i == #p - 1 and type(ueber) == "number" and ueber > 0 then
+					local l = math.sqrt((bx - a.X) ^ 2 + (bz - a.Z) ^ 2)
+					if l > 1e-6 then
+						bx, bz = bx + (bx - a.X) / l * ueber, bz + (bz - a.Z) / l * ueber
+					end
+				end
+				local d2, t = streckenAbstand2(x, z, a.X, a.Z, bx, bz)
+				local d = math.sqrt(d2)
+				local hinterEnde = false
+				if gerade then
+					local laengs = (x - a.X) * (bx - a.X) + (z - a.Z) * (bz - a.Z)
+					local l2 = (bx - a.X) ^ 2 + (bz - a.Z) ^ 2
+					hinterEnde = (i == 1 and laengs < 0) or (i == #p - 1 and laengs > l2)
+				end
+				if d <= grenze and d < bestD and not hinterEnde then
+					best, bestD, bestY = weg, d, mische(a.Y, b.Y, t)
+				end
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	return best, bestD, bestY
 end
 
 ----------------------------------------------------------------------

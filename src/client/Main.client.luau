@@ -1,5 +1,5 @@
--- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Karte, Wackeln, Effekte, Kamera, Stimmung, Leben,
--- drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren) und Umfallen.
+-- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
+-- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren) und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +17,7 @@ local Klaenge = require(script.Parent.Klaenge)
 local Karte = require(script.Parent.Karte)
 local Leben = require(script.Parent.Leben)
 local LobbyUi = require(script.Parent.LobbyUi)
+local Navi = require(script.Parent.Navi)
 local ShopUi = require(script.Parent.ShopUi)
 local Stimmung = require(script.Parent.Stimmung)
 local Wackeln = require(script.Parent.Wackeln)
@@ -35,6 +36,7 @@ local inLobbyServer = Spielmodus.get() == "Lobby"
 -- Ein Fehler in einem Teil soll die anderen nicht aufhalten.
 -- Die Klänge kommen vor den Fenstern, damit Shop, Lobby und Karte gleich Töne machen können.
 -- Die Karte kommt zuletzt: Sie zeichnet sich über viele Bilder hinweg und würde die anderen aufhalten.
+-- Die Navigation startet direkt davor (die Karte zeigt ihre Route); ihr Straßennetz baut sie im Hintergrund.
 local SYSTEME = {
 	{ "Klaenge", Klaenge },
 	{ "Hud", Hud },
@@ -46,6 +48,7 @@ local SYSTEME = {
 	{ "Stimmung", Stimmung },
 	{ "Leben", Leben },
 	{ "Drehteile", Drehteile },
+	{ "Navi", if inLobbyServer then nil else Navi },
 	{ "Karte", if inLobbyServer then nil else Karte },
 }
 for _, eintrag in SYSTEME do

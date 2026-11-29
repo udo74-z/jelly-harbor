@@ -217,6 +217,51 @@ REZEPTE.Nein = {
 	folge = { { nach = 0, tempo = 1 }, { nach = 0.13, tempo = 0.84 } },
 }
 
+------------------------------------------------ Navigation (große Karte und Navi.luau)
+-- Ziel auf der großen Karte angeklickt: weicher, kurzer Klick
+REZEPTE.NaviAuswahl = {
+	datei = "button.wav",
+	laut = 0.18,
+	tempo = { 1.38, 1.46 },
+	abstand = 0.1,
+	ort = "Oberflaeche",
+}
+-- Navigation gestartet ("Hinführen"): zwei helle Töne nach oben, höher und weiter als beim JobStart
+REZEPTE.NaviStart = {
+	datei = "electronicpingshort.wav",
+	laut = 0.18,
+	tempo = { 1.34, 1.34 },
+	abstand = 0.4,
+	ort = "Oberflaeche",
+	folge = {
+		{ nach = 0, tempo = 0.75, laut = 0.7, datei = "switch3.wav" },
+		{ nach = 0.03, tempo = 1 },
+		{ nach = 0.14, tempo = 1.5 },
+	},
+}
+-- Navigation beendet: dieselben zwei Töne nach unten
+REZEPTE.NaviEnde = {
+	datei = "electronicpingshort.wav",
+	laut = 0.15,
+	tempo = { 1.34, 1.34 },
+	abstand = 0.4,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1.5 }, { nach = 0.12, tempo = 1 } },
+}
+-- Am Ziel angekommen: kleines Glockenspiel aus drei Tönen (Dur-Dreiklang nach oben)
+REZEPTE.NaviAngekommen = {
+	datei = "electronicpingshort.wav",
+	laut = 0.2,
+	tempo = { 1.12, 1.12 },
+	abstand = 1,
+	ort = "Oberflaeche",
+	folge = {
+		{ nach = 0, tempo = 1 },
+		{ nach = 0.13, tempo = 1.26 },
+		{ nach = 0.26, tempo = 1.5, laut = 0.9 },
+	},
+}
+
 -- Nur diese Namen darf der Server über das Remote "Klang" schicken (alle anderen werden ignoriert)
 local SERVER_KLAENGE = {
 	JobStart = true,
