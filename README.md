@@ -29,11 +29,27 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
 - **Job Bauch-Kurier**: An der Post annehmen, das Paket wird verschluckt (man sieht es durch den
   Gelee-Bauch). Zur angezeigten Adresse bringen (Stadt oder Festland, weitere Wege bringen mehr
   Perlen). Wer umplumpst, verliert das Paket: mit E wieder aufheben oder an der Post ein neues holen.
+- **Job Kisten-Schicht** (Wabbel-Werke): Am Ende des Förderbands "Kiste nehmen". Der Glibb trägt eine
+  Gelee-Kiste vor dem Bauch zur Laderampe der großen Halle ("Annahme") und lädt sie dort ab. Eine
+  Schicht hat 5 Kisten, für jede gibt es Perlen und am Ende einen Schicht-Bonus. Wer umplumpst, lässt
+  die Kiste fallen und kann sie wieder aufheben.
+- **Job Beeren-Ernte** (Beerenhof): Am Hofladen "Beeren pflücken". In einem Beerenfeld leuchten dann
+  8 reife Beeren nur für dich. Pflück sie in den Bauch (man sieht sie durch das Gelee) und gib sie
+  am Hofladen ab. Mit vollem Bauch gibt es einen Bonus. Beim Umplumpsen fliegen ein paar Beeren
+  heraus, dafür werden im Feld neue reif.
+- **Ein Job auf einmal**: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst eine
+  Warnung. Innerhalb von 6 Sekunden nochmal drücken wechselt den Job. Alle Löhne stehen in
+  `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`).
 - **Fähigkeiten**: Tempo, Sprungkraft und Gummi-Körper in je 5 Stufen, mit Perlen oder Robux.
   Dazu der Speed-Booster (10 Minuten schneller) und der Game Pass "Turbo-Glibb".
-- **Karte**: Minikarte und große Karte mit allen Orten und dem Kurier-Ziel.
+- **Karte**: Minikarte und große Karte mit allen Orten, den Job-Startplätzen und dem aktuellen Job-Ziel.
 - **Stimmung**: Tag-Nacht-Wechsel mit Abendrot, Laternen und Fensterlicht, Möwen, schaukelnde Boote,
   Staub, Spritzer und Plopp-Effekte.
+- **Klänge**: leise, wabbelige Soundeffekte aus den eingebauten Roblox-Klängen: Boing beim Springen,
+  Platsch beim Landen, Klick bei E, Wusch für Shop und Karte, Perlen-Glöckchen, Fähren-Glocke und
+  -Horn, Countdown-Ticken, Job-Klänge und Kauf-Klänge (die schickt der Server über das Remote `Klang`).
+  Damit Sprung und Landung umgestimmt werden können, stellt `default.project.json` die Roblox-Figurenklänge
+  auf die klassischen Sound-Objekte (`SoundService.CharacterSoundsUseNewApi` = `Disabled`).
 
 ## Einrichtung (einmalig)
 
@@ -102,7 +118,7 @@ Studio. Eigene Bauten in Studio außerhalb des Ordners `Welt` bleiben erhalten.
 | Taste | Aktion |
 | --- | --- |
 | WASD / Leertaste | Laufen / Springen |
-| E | Job annehmen, Paket abliefern oder aufheben, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
+| E | Job annehmen, Paket abliefern oder aufheben, Kiste nehmen, abladen oder aufheben, Beeren pflücken und abgeben, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
 | Auf ein Fähren-Deck laufen | In der Lobby einsteigen (wieder herunterlaufen = aussteigen) |
 | Knopf "Jetzt ablegen" | Nur für den Kapitän (wer zuerst an Bord war): sofort losfahren |
 | R (Controller: Y, Touch: Plumps-Knopf) | Umplumpsen |
@@ -164,6 +180,10 @@ anlegen und die Nummern (IDs) in `Config.Robux` eintragen:
   Explorer *Lighting* auswählen und `ClockTime` ändern: 18 = Abendrot, 23 = Nacht. Ein ganzer Tag
   dauert sonst 20 Minuten (`Config.TagLaenge`).
 - **Kein hohes Gras zu sehen?** Im Explorer *Workspace* → *Terrain* auswählen und `Decoration` anhaken.
+- **Klänge einstellen:** Oben in `src/client/Klaenge.luau` steht die Tabelle `REZEPTE`: je Klang
+  Datei, Lautstärke (`laut`), Tonhöhe (`tempo`) und Mindestabstand (`abstand`). Alles auf einmal
+  leiser oder lauter geht mit `GRUPPEN`. Während *Play* kannst du im Explorer unter *SoundService*
+  die SoundGroups `JellyOberflaeche` und `JellyEffekte` anklicken und `Volume` ausprobieren.
 - **Fehler finden:** Das Fenster *Output* (Reiter *Ansicht*) zeigt rote Fehler und orange Warnungen.
   Ein Foto davon hilft beim Beheben.
 - **Speichern in Studio:** Perlen und Fähigkeiten werden in Studio nur gespeichert, wenn der Ort
@@ -196,13 +216,17 @@ src/
   server/PlayerData.luau        Perlen und Fähigkeiten speichern und laden
   server/Faehigkeiten.luau      Tempo, Sprungkraft, Gummi-Körper, Booster, Turbo
   server/Shop.luau              Käufe mit Perlen und Robux
+  server/Jobs.luau              Gemeinsame Job-Helfer: ein Job pro Spieler, Ziel, Meldungen, Klang-Signale
   server/CourierJob.luau        Job Bauch-Kurier
+  server/KistenJob.luau         Job Kisten-Schicht (Wabbel-Werke)
+  server/BeerenJob.luau         Job Beeren-Ernte (Beerenhof)
   client/Main.client.luau       Startpunkt auf dem Client, Tasten, harte Landung
   client/Hud.luau               Anzeige: Perlen, Job-Hinweis, Meldungen, Zielmarkierung
   client/ShopUi.luau            Shop-Fenster
   client/Karte.luau             Minikarte und große Karte
   client/Wackeln.luau           Gelee-Wackeln, Platt-Quetschen, Gesicht
   client/Effekte.luau           Staub, Spritzer, Plopp, Booster-Spur
+  client/Klaenge.luau           Soundeffekte: Rezepte, Server-Klänge, Figuren-Klänge umstimmen
   client/Kamera.luau            Weiche Kamera mit Federn bei harten Landungen
   client/Stimmung.luau          Farben und Licht auf dem Client
   client/Leben.luau             Möwen, schaukelnde Boote, Leuchtturm-Licht, Sprechblasen

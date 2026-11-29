@@ -1406,7 +1406,10 @@ end
 -- Beerenfelder, Vogelscheuche
 ----------------------------------------------------------------------
 
--- Feld mit Reihen entlang X. art: { busch = Durchmesser, beere = Farbe, beereD = Größe, abstand = Reihenabstand }
+-- Feld mit Reihen entlang X. art: { busch = Durchmesser, beere = Farbe, beereD = Größe, abstand = Reihenabstand,
+-- name = Beerenart für den Job "Beeren-Ernte" }
+-- Jeder Busch bekommt den Tag "Beerenbusch" und die Attribute Beerenart und BeerenFarbe: dort lässt
+-- BeerenJob.luau die reifen Beeren wachsen.
 local function beerenFeld(m: Instance, r, art, zufall)
 	local laenge = r.x1 - r.x0
 	local mx = (r.x0 + r.x1) / 2
@@ -1435,13 +1438,16 @@ local function beerenFeld(m: Instance, r, art, zufall)
 		walze(m, "Beerenreihe", laenge - 5, d * 0.8, CFrame.new(mx, BODEN + 0.5 + d * 0.32, z), FARBE.Busch, nil, DEKO)
 		for x = r.x0 + 4, r.x1 - 4, 6 do
 			local h = d * zufall:NextNumber(0.9, 1.15)
-			ei(
+			local busch = ei(
 				m,
 				"Beerenbusch",
 				Vector3.new(d * 1.4, h, d * 1.2),
 				CFrame.new(x + zufall:NextNumber(-0.8, 0.8), BODEN + 0.5 + h * 0.42, z),
 				if math.floor(x / 6) % 2 == 0 then FARBE.Laub else FARBE.Busch
 			)
+			busch:SetAttribute("Beerenart", art.name)
+			busch:SetAttribute("BeerenFarbe", art.beere)
+			markiere(busch, "Beerenbusch")
 		end
 		for x = r.x0 + 3.5, r.x1 - 3.5, 4.4 do
 			local seite = if zufall:NextNumber() < 0.5 then -1 else 1
@@ -1509,9 +1515,14 @@ local function baueFelder(ordner: Instance)
 	local m = modell("Felder", ordner)
 	local zufall = Random.new(3011)
 	local E, Hb, Hi = PLAN.Erdbeeren, PLAN.Heidelbeeren, PLAN.Himbeeren
-	beerenFeld(m, E, { busch = 2.2, beere = FARBE.Erdbeere, beereD = 0.75, abstand = 8 }, zufall)
-	beerenFeld(m, Hb, { busch = 3.4, beere = FARBE.Heidelbeere, beereD = 0.6, abstand = 9 }, zufall)
-	beerenFeld(m, Hi, { busch = 3, beere = FARBE.Himbeere, beereD = 0.7, abstand = 8 }, zufall)
+	beerenFeld(m, E, { busch = 2.2, beere = FARBE.Erdbeere, beereD = 0.75, abstand = 8, name = "Erdbeere" }, zufall)
+	beerenFeld(
+		m,
+		Hb,
+		{ busch = 3.4, beere = FARBE.Heidelbeere, beereD = 0.6, abstand = 9, name = "Heidelbeere" },
+		zufall
+	)
+	beerenFeld(m, Hi, { busch = 3, beere = FARBE.Himbeere, beereD = 0.7, abstand = 8, name = "Himbeere" }, zufall)
 	-- Zäune an den Seiten zum Feldweg und zum Hof
 	holzzaun(m, E.x0 - 1.5, E.z1 + 1.5, E.x1 + 1.5, E.z1 + 1.5)
 	holzzaun(m, E.x0 - 1.5, E.z0, E.x0 - 1.5, E.z1 + 1.5)
@@ -1785,7 +1796,16 @@ local function baueHofladen(ordner: Instance)
 	local y = boden(x, z)
 	-- Blick des Stands nach Norden zum Hofweg (-Z)
 	block(m, "Ladenboden", Vector3.new(13, 0.8, 8), CFrame.new(x, y + 0.1, z), FARBE.HolzHell, Enum.Material.WoodPlanks)
-	block(m, "Theke", Vector3.new(11, 3.2, 2.4), CFrame.new(x, y + 2, z - 2.2), FARBE.Creme, Enum.Material.WoodPlanks)
+	local theke = block(
+		m,
+		"Theke",
+		Vector3.new(11, 3.2, 2.4),
+		CFrame.new(x, y + 2, z - 2.2),
+		FARBE.Creme,
+		Enum.Material.WoodPlanks
+	)
+	-- An der Theke beginnt und endet die Beeren-Ernte (Prompts setzt BeerenJob.luau)
+	markiere(theke, "BeerenTheke")
 	block(
 		m,
 		"Thekenplatte",
@@ -1847,7 +1867,7 @@ local function baueHofladen(ordner: Instance)
 		nil,
 		DEKO
 	)
-	schrift(tafel, "Frische Beeren\n5 Perlen", FARBE.Weiss)
+	schrift(tafel, "Erntehelfer\ngesucht!", FARBE.Weiss)
 	-- Körbe mit Beeren auf der Theke
 	for i, farbe in { FARBE.Erdbeere, FARBE.Heidelbeere, FARBE.Himbeere } do
 		kiste(m, CFrame.new(x - 4 + (i - 1) * 4, y + 4.7, z - 2.2), farbe)

@@ -26,7 +26,7 @@ local Effekte = {}
 local TEX_RAUCH = "rbxasset://textures/particles/smoke_main.dds"
 local TEX_GLITZER = "rbxasset://textures/particles/sparkles_main.dds"
 local TON_PLATSCH = "rbxasset://sounds/impact_water.mp3"
-local TON_PLOPP = "rbxasset://sounds/action_jump.mp3"
+local TON_PLOPP = "rbxasset://sounds/splat.wav" -- saftiges Gelee-Platsch beim Umplumpsen
 
 local STAUB_AB = 26 -- Fallgeschwindigkeit (Studs/s), ab der beim Landen Staub aufwirbelt
 local STAUB_VOLL = 90 -- ab hier volle Staubwolke
@@ -116,11 +116,34 @@ local function sender(parent: Instance, eigenschaften: { [string]: any }): Parti
 	return e
 end
 
+-- Klänge laufen über die SoundGroup "JellyEffekte" aus Klaenge.luau (gleiche Lautstärke wie die
+-- anderen Effekt-Klänge). Fehlt das Modul, klingt es trotzdem, nur ohne Gruppe.
+local Klaenge: any = nil
+do
+	local ok, ergebnis = pcall(function()
+		local modul = script.Parent:FindFirstChild("Klaenge")
+		return if modul and modul:IsA("ModuleScript") then require(modul) else nil
+	end)
+	if ok and typeof(ergebnis) == "table" then
+		Klaenge = ergebnis
+	end
+end
+local function effektGruppe(): SoundGroup?
+	local k = Klaenge
+	if not (k and typeof(k.gruppe) == "function") then
+		return nil
+	end
+	local ok, g = pcall(k.gruppe, "JellyEffekte")
+	return if ok and typeof(g) == "Instance" and g:IsA("SoundGroup") then g else nil
+end
+
 local function ton(parent: Instance, id: string, lautstaerke: number, tempo: number)
 	local s = Instance.new("Sound")
+	s.Name = "EffektKlang"
 	s.SoundId = id
 	s.Volume = lautstaerke
 	s.PlaybackSpeed = tempo
+	setzeSicher(s, "SoundGroup", effektGruppe())
 	setzeSicher(s, "RollOffMinDistance", 8)
 	setzeSicher(s, "RollOffMaxDistance", 90)
 	s.Parent = parent
@@ -469,7 +492,7 @@ local function ploppAn(pos: Vector3, farbe: Color3, ignorieren: { Instance }, na
 		Drag = 4,
 		LightInfluence = 0.6,
 	}):Emit(5)
-	ton(quelle, TON_PLOPP, 0.3 + 0.25 * naehe, 0.55 + math.random() * 0.12)
+	ton(quelle, TON_PLOPP, 0.22 + 0.2 * naehe, 0.85 + math.random() * 0.3)
 end
 
 ---------------------------------------------------------------- Platsch (Wasser)
@@ -509,7 +532,7 @@ local function platsch(pos: Vector3, staerke: number)
 	task.delay(0.14, function()
 		neuerRing(pos + Vector3.new(0, 0.07, 0), WEISS, 1, 4.5 + 3 * staerke, 0.55, 0.5)
 	end)
-	ton(quelle, TON_PLATSCH, 0.25 + 0.4 * staerke, 0.95 + math.random() * 0.15)
+	ton(quelle, TON_PLATSCH, 0.2 + 0.3 * staerke, 0.95 + math.random() * 0.15)
 end
 
 ---------------------------------------------------------------- Glitzer-Spur

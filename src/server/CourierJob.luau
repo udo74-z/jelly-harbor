@@ -8,6 +8,7 @@
 --    mehr Zeit für den Tempo-Bonus.
 --
 -- Spieler-Attribute: JobHinweis (Text), JobZiel (HausNr), JobZielPos (Vector3 des Briefkastens).
+-- Gemeinsame Helfer (ein Job pro Spieler, Meldungen, Ziel, Bauch-Fenster, Klang) stehen in Jobs.luau.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Jobs = require(script.Parent.Jobs)
 local PlayerData = require(script.Parent.PlayerData)
 
 local CourierJob = {}
@@ -35,7 +37,8 @@ local geliefert: { [Player]: number } = {} -- Lieferungen in dieser Sitzung
 local kaesten: { BasePart } = {} -- alle bekannten Briefkästen (Stadt und Festland)
 local bekannt: { [BasePart]: boolean } = {}
 local welt
-local remotes
+
+local ART = "Kurier" -- Name dieses Jobs für Jobs.luau (Spieler-Attribut JobArt)
 
 -- Tags für den Client (Hud.luau): Briefkästen schnell finden, fremde Paket-Prompts ausblenden
 local TAG_KASTEN = "Briefkasten"
@@ -44,25 +47,8 @@ local TAG_PAKET_PROMPT = "PaketPrompt"
 local MIN_LIEFERZEIT = 4 -- Sekunden, schützt vor Teleport-Tricks
 -- Lage des Pakets im Bauch (an LowerTorso): tief und vorne, ohne aus der Gelee-Hülle zu ragen
 local PAKET_VERSATZ = CFrame.new(0, -0.2, -0.3) * CFrame.Angles(0.1, 0.3, 0.1)
--- Solange ein Paket im Bauch steckt, werden Bauch- und Brust-Hülle so durchsichtig, damit man es sieht
-local BAUCH_FENSTER = 0.45
--- Schnellstes ehrliches Lauftempo in Studs/s: Grundtempo, alle Tempo-Stufen, Turbo und Booster, dazu
--- 20 % Luft (etwa 45). Schneller kann niemand liefern; wer es doch tut, hat seine Figur versetzt.
--- Wichtig: Kommen später fahrbare Fahrzeuge dazu, muss dieser Wert mit nach oben (z. B. auf deren Höchsttempo).
-local function hoechstesTempo(): number
-	local tempo = Config.Basis.Tempo
-	for _, f in Config.Faehigkeiten do
-		if f.id == "Tempo" then
-			tempo += f.maxStufe * f.proStufe
-		end
-	end
-	local robux = (Config :: any).Robux
-	if type(robux) == "table" then
-		tempo += (tonumber(robux.TurboBonus) or 0) + (tonumber(robux.BoosterBonus) or 0)
-	end
-	return tempo * 1.2
-end
-local MAX_TEMPO = hoechstesTempo()
+-- Schnellstes ehrliches Lauftempo (Studs/s), siehe Jobs.hoechstesTempo
+local MAX_TEMPO = Jobs.MAX_TEMPO
 local MAX_ABSTAND = 14 -- Studs zum Briefkasten beim Abliefern
 local STADT_LIEFERUNGEN = 3 -- die ersten Lieferungen einer Sitzung gehen in die Stadt
 
@@ -79,13 +65,11 @@ local ORTE = {
 }
 
 local function meldung(player: Player, text: string)
-	if remotes and remotes.Meldung then
-		remotes.Meldung:FireClient(player, text)
-	end
+	Jobs.meldung(player, text)
 end
 
 local function hinweis(player: Player, text: string?)
-	player:SetAttribute("JobHinweis", text)
+	Jobs.hinweis(player, text)
 end
 
 local function nummer(kasten: BasePart): number
@@ -130,24 +114,9 @@ local function adresse(nr: number): string
 	return string.format("Haus Nr. %d", nr)
 end
 
--- Bauch- und Brust-Hülle der Glibb-Figur durchsichtiger machen (offen = true) oder zurückstellen.
--- Die ursprüngliche Durchsichtigkeit merkt sich das Teil im Attribut BasisTransparenz.
+-- Bauch- und Brust-Hülle durchsichtiger machen, damit man das Paket sieht (siehe Jobs.luau)
 local function bauchFenster(character: Model?, offen: boolean)
-	local koerper = character and character:FindFirstChild("GlibbKoerper")
-	if not koerper then
-		return
-	end
-	for _, name in { "Bauch", "Brust" } do
-		local teil = koerper:FindFirstChild(name)
-		if teil and teil:IsA("BasePart") then
-			local basis = teil:GetAttribute("BasisTransparenz")
-			if typeof(basis) ~= "number" then
-				basis = teil.Transparency
-				teil:SetAttribute("BasisTransparenz", basis)
-			end
-			teil.Transparency = if offen then math.max(basis :: number, BAUCH_FENSTER) else basis :: number
-		end
-	end
+	Jobs.bauchFenster(character, offen)
 end
 
 local function beenden(player: Player)
@@ -160,9 +129,8 @@ local function beenden(player: Player)
 		job.paket:Destroy()
 	end
 	jobs[player] = nil
-	hinweis(player, nil)
-	player:SetAttribute("JobZiel", nil)
-	player:SetAttribute("JobZielPos", nil)
+	Jobs.anzeigeLoeschen(player) -- Hinweis und Ziel weg
+	Jobs.beenden(player, ART) -- JobArt löschen (nur wenn noch der Kurier eingetragen ist)
 end
 
 -- Abschnitt: Paket ------------------------------------------------------------------------------
@@ -227,6 +195,7 @@ local function verlieren(player: Player, job: Job)
 		meldung(player, "Gummi-Bauch hält das Paket!")
 		return
 	end
+	Jobs.klang(player, "Plopp")
 
 	job.verloren = true
 	bauchFenster(player.Character, false)
@@ -249,12 +218,12 @@ local function verlieren(player: Player, job: Job)
 	prompt.MaxActivationDistance = 9
 	prompt.RequiresLineOfSight = false
 	-- Nur der Besitzer soll den Prompt sehen: Hud.luau blendet Prompts mit fremdem Besitzer aus
-	prompt:SetAttribute("Besitzer", player.UserId)
-	CollectionService:AddTag(prompt, TAG_PAKET_PROMPT)
+	Jobs.besitzerPrompt(prompt, player, TAG_PAKET_PROMPT)
 	prompt.Parent = p
 	prompt.Triggered:Connect(function(wer)
 		if wer == player and jobs[player] == job and job.verloren then
 			verschlucken(player, job)
+			Jobs.klang(player, "Schlupp")
 			meldung(player, "Schlupp! Paket wieder im Bauch.")
 		end
 	end)
@@ -365,6 +334,7 @@ local function starten(player: Player)
 	if alt then
 		if not alt.verloren then
 			meldung(player, "Du hast schon ein Paket im Bauch!")
+			Jobs.klang(player, "Nein")
 			return
 		end
 		-- Das alte Paket ist herausgeflutscht: wegräumen (Paket, Prompt, Attribute) und ein neues geben
@@ -376,10 +346,16 @@ local function starten(player: Player)
 	if not humanoid or humanoid.Health <= 0 then
 		return
 	end
+	-- Ein Job pro Spieler: läuft ein anderer, gibt es zuerst nur eine Warnung (siehe Jobs.luau)
+	if not Jobs.beginnen(player, ART) then
+		return
+	end
 
 	local ziel = waehleZiel(player)
 	if not ziel then
 		meldung(player, "Gerade gibt es keine Pakete. Schau gleich nochmal vorbei!")
+		Jobs.klang(player, "Nein")
+		Jobs.beenden(player, ART)
 		return
 	end
 	letztesZiel[player] = ziel
@@ -396,8 +372,7 @@ local function starten(player: Player)
 		bonusZeit = k.BonusZeit + (k.SekundenProStud or 0) * entfernung,
 	}
 	jobs[player] = job
-	player:SetAttribute("JobZiel", nummer(ziel))
-	player:SetAttribute("JobZielPos", ziel.Position)
+	Jobs.zielSetzen(player, { nr = nummer(ziel), pos = ziel.Position })
 	verschlucken(player, job)
 
 	if job.paket == nil or job.paket.Parent ~= character then
@@ -405,6 +380,8 @@ local function starten(player: Player)
 		beenden(player)
 		return
 	end
+	Jobs.klang(player, "JobStart")
+	Jobs.klang(player, "Schlupp")
 
 	local wohin = wohinVon(nummer(ziel))
 	if ersetzt then
@@ -423,14 +400,17 @@ abliefern = function(player: Player, kasten: BasePart)
 	local job = jobs[player]
 	if not job then
 		meldung(player, "Du hast gerade kein Paket. Hol dir einen Job an der Post!")
+		Jobs.klang(player, "Nein")
 		return
 	end
 	if kasten ~= job.ziel then
 		meldung(player, string.format("Falsche Adresse! Gesucht ist %s.", adresse(zielNr(job))))
+		Jobs.klang(player, "Nein")
 		return
 	end
 	if job.verloren then
 		meldung(player, "Dein Paket liegt noch irgendwo herum. Heb es zuerst auf!")
+		Jobs.klang(player, "Nein")
 		return
 	end
 
@@ -450,6 +430,10 @@ abliefern = function(player: Player, kasten: BasePart)
 	PlayerData.addPerlen(player, lohn + bonus)
 	beenden(player)
 	geliefert[player] = (geliefert[player] or 0) + 1
+	Jobs.klang(player, "Abgeliefert", lohn + bonus)
+	if bonus > 0 then
+		Jobs.klang(player, "Bonus", bonus)
+	end
 
 	if bonus > 0 then
 		meldung(
@@ -485,7 +469,16 @@ end
 
 function CourierJob.init(w, r, Glibb)
 	welt = w
-	remotes = r
+	Jobs.init(r)
+	-- Bei Jobs.luau anmelden: wechselt der Spieler zu einem anderen Job, wird das Paket weggeräumt
+	Jobs.registrieren(ART, {
+		name = "Bauch-Kurier",
+		bei = "als Bauch-Kurier",
+		wechsel = "zum Bauch-Kurier",
+		abbrechen = function(player: Player)
+			beenden(player)
+		end,
+	})
 
 	-- Job annehmen an der Post
 	local start = Instance.new("ProximityPrompt")

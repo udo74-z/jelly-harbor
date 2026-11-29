@@ -26,6 +26,26 @@ local LobbyUi = {}
 
 local spieler = Players.LocalPlayer
 
+-- Klänge (Klaenge.luau): Fehlt das Modul oder geht dort etwas schief, bleibt die Lobby einfach still.
+local Klaenge: any = nil
+do
+	local ok, ergebnis = pcall(function()
+		local modul = script.Parent:FindFirstChild("Klaenge")
+		return if modul and modul:IsA("ModuleScript") then require(modul) else nil
+	end)
+	if ok and typeof(ergebnis) == "table" then
+		Klaenge = ergebnis
+	end
+end
+local function klang(name: string, wert: number?)
+	local k = Klaenge
+	if k and typeof(k.spiele) == "function" then
+		pcall(k.spiele, name, wert)
+	end
+end
+local klangAnBord = false -- für den Ein- und Aussteige-Klang: waren wir eben noch an Bord?
+local klangAbfahrtZeit = -math.huge -- wann der Abfahrts-Klang kam (danach kein Aussteige-Klang)
+
 ----------------------------------------------------------------------
 -- Einstellungen (fehlt etwas in Config.Lobby, gilt der Wert hier)
 ----------------------------------------------------------------------
@@ -1279,6 +1299,10 @@ local function aktualisiereBord()
 		if rest >= 1 and rest <= 5 and rest ~= letzteSekunde then
 			b.countdownSkala.Scale = 1.18
 			tween(b.countdownSkala, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+			-- die letzten drei Sekunden: leises Ticken (3, 2, 1)
+			if rest <= 3 then
+				klang("Countdown", rest)
+			end
 		end
 		b.countdown.TextColor3 = if rest >= 1 and rest <= 5 then rgb(214, 84, 132) else FARBE.Tinte
 	end
@@ -1753,6 +1777,8 @@ end
 
 local function beiLobbyEreignis(art: any, daten: any)
 	if art == "Abfahrt" then
+		klang("Abfahrt") -- Schiffsglocke und Horn
+		klangAbfahrtZeit = os.clock()
 		zeigeFahrt(if typeof(daten) == "table" then daten else {})
 	elseif art == "Ankunft" then
 		-- nachgespielt (Studio): wir stehen schon am Ziel
@@ -1760,9 +1786,11 @@ local function beiLobbyEreignis(art: any, daten: any)
 		task.delay(0.8, function()
 			if fahrtNummer == nummer then
 				verbergeFahrt(false)
+				klang("Ankunft")
 			end
 		end)
 	elseif art == "Fehler" then
+		klang("Nein")
 		verbergeFahrt(true)
 		eigeneFaehre = nil -- wir sind doch noch hier: unsere Fähre ist mit den anderen unterwegs
 		pruefeAnimation()
@@ -1837,6 +1865,14 @@ end
 
 local function aktualisiereFaehre()
 	local n = spieler:GetAttribute("Faehre")
+	-- Klang beim Einsteigen und beim Heruntergehen (nicht, wenn die Fähre gerade abgelegt hat)
+	local anBord = typeof(n) == "number" and n >= 1
+	if anBord and not klangAnBord then
+		klang("Einsteigen")
+	elseif not anBord and klangAnBord and not fahrtSichtbar and os.clock() - klangAbfahrtZeit > 20 then
+		klang("Aussteigen")
+	end
+	klangAnBord = anBord
 	if typeof(n) == "number" and n >= 1 then
 		letzteFaehre = n
 		setzeBordFaehre(n)

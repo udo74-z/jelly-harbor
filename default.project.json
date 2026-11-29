@@ -11,6 +11,11 @@
         "ShadowSoftness": 0.3
       }
     },
+    "SoundService": {
+      "$properties": {
+        "CharacterSoundsUseNewApi": "Disabled"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

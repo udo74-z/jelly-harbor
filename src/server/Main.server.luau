@@ -14,10 +14,12 @@ local Workspace = game:GetService("Workspace")
 local Spielmodus = require(ReplicatedStorage.Shared.Spielmodus)
 
 local Atmosphaere = require(script.Parent.Atmosphaere)
+local BeerenJob = require(script.Parent.BeerenJob)
 local Bewohner = require(script.Parent.Bewohner)
 local CourierJob = require(script.Parent.CourierJob)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
 local Glibb = require(script.Parent.Glibb)
+local KistenJob = require(script.Parent.KistenJob)
 local Lobby = require(script.Parent.Lobby)
 local LobbyBau = require(script.Parent.LobbyBau)
 local PlayerData = require(script.Parent.PlayerData)
@@ -38,11 +40,11 @@ end
 -- Welcher Modus? Muss ganz am Anfang feststehen, die Clients richten sich danach.
 local modus = Spielmodus.festlegen()
 
--- Kommunikation zwischen Server und Client
+-- Kommunikation zwischen Server und Client ("Klang": Job-Geräusche für einen Spieler, siehe Jobs.klang)
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
 local remotes = {}
-for _, name in { "Ragdoll", "RagdollAnfrage", "Meldung", "ShopAktion", "ShopOeffnen", "Lobby" } do
+for _, name in { "Ragdoll", "RagdollAnfrage", "Meldung", "ShopAktion", "ShopOeffnen", "Lobby", "Klang" } do
 	local r = Instance.new("RemoteEvent")
 	r.Name = name
 	r.Parent = ordner
@@ -92,6 +94,13 @@ end)
 if welt then
 	starte("CourierJob", function()
 		CourierJob.init(welt, remotes, Glibb)
+	end)
+	-- Die beiden Festland-Jobs warten selbst auf ihre Stellen (das Festland kommt erst später)
+	starte("KistenJob", function()
+		KistenJob.init(welt, remotes, Glibb)
+	end)
+	starte("BeerenJob", function()
+		BeerenJob.init(welt, remotes, Glibb)
 	end)
 	starte("Shop", function()
 		Shop.init(welt, remotes)

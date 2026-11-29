@@ -2269,6 +2269,130 @@ local function baueLagerDeko(ordner: Instance)
 end
 
 ----------------------------------------------------------------------
+-- Kisten-Schicht (Job, siehe KistenJob.luau): Kistenausgabe am Ende des Förderbands und
+-- Kistenannahme auf Laderampe 2 der großen Halle. Je ein Teil trägt den Tag, an dem der Job
+-- seinen Prompt anbringt ("KistenAusgabe" bzw. "KistenAnnahme").
+----------------------------------------------------------------------
+
+local KISTE = Vector3.new(1.7, 1.25, 1.35) -- Größe einer Gelee-Kiste (gleich wie in KistenJob.luau)
+local KISTE_HOLZ = Color3.fromRGB(250, 228, 196)
+local KISTE_BAND = Color3.fromRGB(255, 150, 190)
+local KISTE_GELEE = Color3.fromRGB(255, 120, 165)
+
+-- Gelee-Kiste als Deko: helles Holz, rosa Klebeband rundherum, vorne ein Fenster mit Gelee.
+-- cf = Mitte der Kiste, das Fenster zeigt zur Vorderseite von cf.
+local function geleeKiste(m: Instance, cf: CFrame)
+	block(m, "GeleeKiste", KISTE, cf, KISTE_HOLZ, Enum.Material.WoodPlanks, DEKO)
+	block(m, "Klebeband", Vector3.new(0.42, KISTE.Y + 0.04, KISTE.Z + 0.04), cf, KISTE_BAND, nil, DEKO)
+	block(
+		m,
+		"Geleefenster",
+		Vector3.new(0.5, 0.55, 0.06),
+		cf * CFrame.new(-0.5, 0.05, -KISTE.Z / 2 - 0.02),
+		KISTE_GELEE,
+		Enum.Material.Glass,
+		{ CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 0.25 }
+	)
+end
+
+-- Tisch mit kleiner Rutsche am Ostende des Förderbands, darauf ein Kistenstapel und ein Schild.
+-- Liegt zwischen den beiden Paletten (z -75 .. -69), blockiert weder Band noch Staplerplätze.
+local function baueKistenausgabe(ordner: Instance)
+	local m = modell("Kistenausgabe", ordner)
+	local z = BAND_Z
+	local tischOben = BAND_OBEN - 0.6 -- etwas tiefer als das Band, die Kisten rutschen herunter
+	local tx = 855.6 -- Tischmitte
+	-- Rutsche vom Band auf den Tisch
+	local a = Vector3.new(BAND_X1 + 0.15, BAND_OBEN - 0.08, z)
+	local b = Vector3.new(853.1, tischOben + 0.08, z)
+	local neigung = math.atan2(b.Y - a.Y, b.X - a.X)
+	block(
+		m,
+		"Rutsche",
+		Vector3.new((b - a).Magnitude, 0.15, 3.2),
+		CFrame.new((a + b) / 2) * CFrame.Angles(0, 0, neigung),
+		FARBE.MetallHell,
+		Enum.Material.Metal,
+		DEKO
+	)
+	-- Tischplatte: an ihr hängt der Prompt "Kiste nehmen"
+	local platte =
+		block(m, "Ausgabetisch", Vector3.new(5, 0.3, 3.8), CFrame.new(tx, tischOben - 0.15, z), FARBE.Lavendel)
+	markiere(platte, "KistenAusgabe")
+	local beinH = tischOben - 0.3 - OBEN
+	for _, dx in { -2.15, 2.15 } do
+		for _, dz in { -1.6, 1.6 } do
+			block(
+				m,
+				"Tischbein",
+				Vector3.new(0.35, beinH, 0.35),
+				CFrame.new(tx + dx, OBEN + beinH / 2, z + dz),
+				FARBE.FliederDunkel,
+				nil,
+				DEKO
+			)
+		end
+	end
+	for _, dz in { -1.95, 1.95 } do
+		block(
+			m,
+			"Kante",
+			Vector3.new(5, 0.35, 0.12),
+			CFrame.new(tx, tischOben + 0.17, z + dz),
+			FARBE.MetallHell,
+			nil,
+			DEKO
+		)
+	end
+	block(m, "Anschlag", Vector3.new(0.12, 0.5, 3.8), CFrame.new(tx + 2.56, tischOben + 0.25, z), FARBE.Rosa, nil, DEKO)
+	-- Kistenstapel auf dem Tisch (Fenster nach Norden zur Werkstraße)
+	local unten = tischOben + KISTE.Y / 2
+	geleeKiste(m, CFrame.new(tx - 0.6, unten, z) * CFrame.Angles(0, math.rad(4), 0))
+	geleeKiste(m, CFrame.new(tx + 1.25, unten, z) * CFrame.Angles(0, math.rad(-3), 0))
+	geleeKiste(m, CFrame.new(tx + 0.3, unten + KISTE.Y, z) * CFrame.Angles(0, math.rad(6), 0))
+	-- Schild "Gelee-Kisten" auf zwei Pfosten, nach Norden lesbar
+	local sz = z - 2.5
+	for _, dx in { -2.2, 2.2 } do
+		block(
+			m,
+			"Schildpfosten",
+			Vector3.new(0.3, 6.6, 0.3),
+			CFrame.new(tx + dx, OBEN + 3.3, sz),
+			FARBE.Weiss,
+			nil,
+			DEKO
+		)
+	end
+	local sp = Vector3.new(tx, OBEN + 6, sz - 0.25)
+	local schild =
+		block(m, "Schild", Vector3.new(4.8, 1.3, 0.2), CFrame.lookAt(sp, sp - Vector3.zAxis), FARBE.Weiss, nil, DEKO)
+	schrift(schild, "Gelee-Kisten", FARBE.SchildBlau)
+end
+
+-- Annahme auf Laderampe 2 (x 828..864): markierte Fläche mit Palette vor dem Pfeiler zwischen
+-- den beiden Toren, darüber ein Schild am Pfeiler. Abgeladene Kisten stapelt KistenJob auf der Palette.
+local function baueKistenannahme(ordner: Instance)
+	local m = modell("Kistenannahme", ordner)
+	local x, z = 846, -133.2
+	block(m, "Markierung", Vector3.new(5.4, 0.05, 4.6), CFrame.new(x, RAMPE_OBEN + 0.025, z), FARBE.Warngelb, nil, DEKO)
+	local palette = block(
+		m,
+		"Annahmepalette",
+		Vector3.new(4.2, 0.5, 4.2),
+		CFrame.new(x, RAMPE_OBEN + 0.25, z),
+		FARBE.Holz,
+		Enum.Material.WoodPlanks
+	)
+	markiere(palette, "KistenAnnahme")
+	-- Schild am Pfeiler (Vorderseite des Pfeilers bei z -135.7), nach Süden lesbar
+	local sp = Vector3.new(x, RAMPE_OBEN + 5.4, -135.55)
+	local schild =
+		block(m, "Schild", Vector3.new(4.4, 1.4, 0.2), CFrame.lookAt(sp, sp + Vector3.zAxis), FARBE.Weiss, nil, DEKO)
+	schrift(schild, "Annahme", FARBE.SchildBlau)
+	block(m, "Schildrand", Vector3.new(4.6, 0.2, 0.22), CFrame.new(x, RAMPE_OBEN + 4.6, -135.56), KISTE_BAND, nil, DEKO)
+end
+
+----------------------------------------------------------------------
 -- Bauen
 ----------------------------------------------------------------------
 
@@ -2322,6 +2446,12 @@ function WabbelWerke.bauen(ordner: Folder)
 	end)
 	sicher("Lagerdeko", function()
 		baueLagerDeko(zone)
+	end)
+	sicher("Kistenausgabe", function()
+		baueKistenausgabe(zone)
+	end)
+	sicher("Kistenannahme", function()
+		baueKistenannahme(zone)
 	end)
 
 	print(string.format("[WabbelWerke] %d Teile, %d Lichter", zaehler.teile, zaehler.lichter))

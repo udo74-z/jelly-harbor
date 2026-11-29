@@ -1,5 +1,5 @@
 -- Bildschirmanzeige: Perlen, Job-Hinweis, Booster, Shop-Knopf, Plumps-Knopf (Touch), Meldungen
--- und die Zielanzeige des Kurier-Jobs (Highlight am Briefkasten, Zielmarke im Raum, Randpfeil).
+-- und die Zielanzeige der Jobs (Highlight am Briefkasten, Zielmarke im Raum, Randpfeil).
 --
 -- Platz für die Minikarte (Karte.luau) bleibt frei:
 --   * PC/Konsole: unten links ein Kreis von ~196 px (Unterkante 62 px über dem Bildschirmrand).
@@ -965,8 +965,10 @@ local function baueHilfe()
 end
 
 ----------------------------------------------------------------------
--- Ziel des Kurier-Jobs
+-- Ziel der Jobs (Kurier, Kisten-Schicht, Beeren-Ernte)
 --   * JobZiel (HausNr) und JobZielPos (Vector3) kommen als Spieler-Attribute vom Server.
+--   * JobZielName (Text auf der Marke, z. B. "Laderampe") und JobSymbol (Emoji, z. B. "📦") setzen
+--     die anderen Jobs. Fehlen sie, zeigt die Marke wie beim Kurier "Haus N" und "📮".
 --   * Der Server markiert jeden Briefkasten mit dem Tag "Briefkasten". Beim Zielwechsel schauen wir
 --     nur diese Liste durch (etwa 45 Stück) und danach bei GetInstanceAddedSignal (Streaming lädt
 --     ihn eventuell erst später).
@@ -976,6 +978,10 @@ end
 
 local zielNr: number? = nil
 local zielPosAttr: Vector3? = nil
+local zielName: string? = nil -- JobZielName vom Server
+local zielSymbol = "📮" -- JobSymbol vom Server (Standard: Briefkasten des Kuriers)
+local markeSymbol: TextLabel? = nil
+local pfeilSymbol: TextLabel? = nil
 local zielSeit = 0 -- os.clock() beim letzten Zielwechsel (für die Einblend-Animation)
 local kasten: BasePart? = nil
 local TAG_KASTEN = "Briefkasten" -- setzt CourierJob.luau auf dem Server
@@ -1049,9 +1055,11 @@ end
 --   Ein verlorenes Paket hat einen Prompt "Paket aufheben" (Tag "PaketPrompt", Attribut Besitzer =
 --   UserId). Nur der Besitzer kann ihn benutzen, also schalten wir fremde Prompts auf diesem
 --   Bildschirm aus. Das wirkt nur hier, der Server und die anderen Spieler merken nichts davon.
+--   Genauso alle anderen Prompts mit dem Tag "BesitzerPrompt" (Kiste aufheben, reife Beeren).
 ----------------------------------------------------------------------
 
 local TAG_PAKET_PROMPT = "PaketPrompt"
+local TAG_BESITZER_PROMPT = "BesitzerPrompt"
 local paketPromptVerbindungen: { [Instance]: { RBXScriptConnection } } = {}
 
 local function pruefePaketPrompt(prompt: Instance)
@@ -1060,8 +1068,15 @@ local function pruefePaketPrompt(prompt: Instance)
 	end
 	local besitzer = prompt:GetAttribute("Besitzer")
 	-- Ohne Besitzer-Attribut (kommt evtl. noch) erst einmal nichts ändern
-	if typeof(besitzer) == "number" and besitzer ~= spieler.UserId and prompt.Enabled then
-		prompt.Enabled = false
+	if typeof(besitzer) == "number" and besitzer ~= spieler.UserId then
+		if prompt.Enabled then
+			prompt.Enabled = false
+		end
+		-- Manche Teile sind nur für ihren Besitzer da (z. B. reife Beeren): hier unsichtbar machen
+		local teil = prompt.Parent
+		if teil and teil:IsA("BasePart") and teil:GetAttribute("NurFuerBesitzer") == true then
+			sicher(teil, "LocalTransparencyModifier", 1)
+		end
 	end
 end
 
@@ -1083,6 +1098,16 @@ local function neuerPaketPrompt(prompt: Instance)
 end
 
 local function paketPromptWeg(prompt: Instance)
+	-- Hat der Prompt noch den anderen der beiden Tags, bleibt er beobachtet. Das gilt nur, solange er noch
+	-- in der Welt ist: Verlässt er sie (Destroy, Herausstreamen), behält er seine Tags, wird aber aufgeräumt.
+	if
+		prompt:IsDescendantOf(game)
+		and (
+			CollectionService:HasTag(prompt, TAG_PAKET_PROMPT) or CollectionService:HasTag(prompt, TAG_BESITZER_PROMPT)
+		)
+	then
+		return
+	end
 	local liste = paketPromptVerbindungen[prompt]
 	if liste then
 		for _, v in liste do
@@ -1094,10 +1119,83 @@ end
 
 local function beobachtePaketPrompts()
 	-- GetInstanceAddedSignal greift auch, wenn ein Paket erst später hereingestreamt wird
-	CollectionService:GetInstanceAddedSignal(TAG_PAKET_PROMPT):Connect(neuerPaketPrompt)
-	CollectionService:GetInstanceRemovedSignal(TAG_PAKET_PROMPT):Connect(paketPromptWeg)
-	for _, prompt in CollectionService:GetTagged(TAG_PAKET_PROMPT) do
-		neuerPaketPrompt(prompt)
+	for _, tag in { TAG_PAKET_PROMPT, TAG_BESITZER_PROMPT } do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(neuerPaketPrompt)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(paketPromptWeg)
+		for _, prompt in CollectionService:GetTagged(tag) do
+			neuerPaketPrompt(prompt)
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- Job-Prompts je nach laufendem Job zeigen
+--   An der Theke des Beerenhofs hängen "Beeren pflücken" und "Beeren abgeben" am selben Teil. Roblox
+--   zeigt pro Taste nur einen Prompt, darum blenden wir hier den unpassenden aus: Prompts mit dem Tag
+--   "JobStatusPrompt" haben das Attribut NurBeiJob (nur zeigen, solange dieser Job läuft) oder
+--   NichtBeiJob (nur zeigen, solange er nicht läuft). Der laufende Job steht im Attribut JobArt.
+--   Auch das wirkt nur auf diesem Bildschirm, der Server prüft jede Aktion selbst.
+----------------------------------------------------------------------
+
+local TAG_JOB_PROMPT = "JobStatusPrompt"
+local jobPromptVerbindungen: { [Instance]: { RBXScriptConnection } } = {}
+
+local function pruefeJobPrompt(prompt: Instance)
+	if not prompt:IsA("ProximityPrompt") then
+		return
+	end
+	local art = spieler:GetAttribute("JobArt")
+	local nurBei = prompt:GetAttribute("NurBeiJob")
+	local nichtBei = prompt:GetAttribute("NichtBeiJob")
+	local zeigen = true
+	if typeof(nurBei) == "string" and nurBei ~= "" then
+		zeigen = art == nurBei
+	end
+	if typeof(nichtBei) == "string" and nichtBei ~= "" and art == nichtBei then
+		zeigen = false
+	end
+	if prompt.Enabled ~= zeigen then
+		prompt.Enabled = zeigen
+	end
+end
+
+local function pruefeAlleJobPrompts()
+	for prompt in jobPromptVerbindungen do
+		pruefeJobPrompt(prompt)
+	end
+end
+
+local function neuerJobPrompt(prompt: Instance)
+	if jobPromptVerbindungen[prompt] or not prompt:IsA("ProximityPrompt") then
+		return
+	end
+	jobPromptVerbindungen[prompt] = {
+		-- Attribute können wegen Deferred Events erst nach dem Tag ankommen
+		prompt:GetAttributeChangedSignal("NurBeiJob"):Connect(function()
+			pruefeJobPrompt(prompt)
+		end),
+		prompt:GetAttributeChangedSignal("NichtBeiJob"):Connect(function()
+			pruefeJobPrompt(prompt)
+		end),
+	}
+	pruefeJobPrompt(prompt)
+end
+
+local function jobPromptWeg(prompt: Instance)
+	local liste = jobPromptVerbindungen[prompt]
+	if liste then
+		for _, v in liste do
+			v:Disconnect()
+		end
+		jobPromptVerbindungen[prompt] = nil
+	end
+end
+
+local function beobachteJobPrompts()
+	CollectionService:GetInstanceAddedSignal(TAG_JOB_PROMPT):Connect(neuerJobPrompt)
+	CollectionService:GetInstanceRemovedSignal(TAG_JOB_PROMPT):Connect(jobPromptWeg)
+	for _, prompt in CollectionService:GetTagged(TAG_JOB_PROMPT) do
+		neuerJobPrompt(prompt)
 	end
 end
 
@@ -1110,6 +1208,9 @@ local function meterText(studs: number): string
 end
 
 local function zielTitel(): string
+	if zielName ~= nil then
+		return zielName
+	end
 	if zielNr ~= nil then
 		return "Haus " .. tostring(zielNr)
 	end
@@ -1194,11 +1295,12 @@ local function baueMarke(teil: Part)
 	ecken(kreis)
 	verlauf(kreis, FARBE.RosaHell, FARBE.Pfirsich)
 	kontur(kreis, FARBE.Weiss, 3)
-	schrift(kreis, {
+	markeSymbol = schrift(kreis, {
+		Name = "Symbol",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.6, 0.6),
-		Text = "📮",
+		Text = zielSymbol,
 		ZIndex = 4,
 	})
 
@@ -1271,11 +1373,39 @@ local function sichereLeuchten(): Highlight?
 	return l
 end
 
+local ZIEL_SPRUNG = 3 -- springt JobZielPos weiter als das (Studs), poppt die Marke neu auf
+
 local function aktualisiereZiel()
 	local nr = spieler:GetAttribute("JobZiel")
 	local pos = spieler:GetAttribute("JobZielPos")
+	local name = spieler:GetAttribute("JobZielName")
+	local symbol = spieler:GetAttribute("JobSymbol")
 	local neueNr: number? = if typeof(nr) == "number" then nr else nil
+	local altePos = zielPosAttr
 	zielPosAttr = if typeof(pos) == "Vector3" then pos else nil
+	-- Neues Ziel an einer anderen Stelle (z. B. nächste Beere, zurück zum Förderband): Einblenden neu
+	local neuePos = zielPosAttr
+	if neuePos and (altePos == nil or (neuePos - altePos).Magnitude > ZIEL_SPRUNG) then
+		zielSeit = os.clock()
+		letzteMeter = -1
+		pfeilMeter = -1
+	end
+	-- Text und Symbol der Marke (ohne Angaben wie beim Kurier: "Haus N" bzw. "Ziel" und "📮")
+	local neuerName: string? = if typeof(name) == "string" and name ~= "" then name else nil
+	if neuerName ~= zielName then
+		zielName = neuerName
+		letzteMeter = -1
+	end
+	local neuesSymbol = if typeof(symbol) == "string" and symbol ~= "" then symbol else "📮"
+	if neuesSymbol ~= zielSymbol then
+		zielSymbol = neuesSymbol
+		if markeSymbol then
+			markeSymbol.Text = neuesSymbol
+		end
+		if pfeilSymbol then
+			pfeilSymbol.Text = neuesSymbol
+		end
+	end
 	if neueNr ~= zielNr then
 		zielNr = neueNr
 		kasten = nil
@@ -1331,12 +1461,12 @@ local function bauePfeil()
 	ecken(kreis)
 	verlauf(kreis, FARBE.RosaHell, FARBE.Pfirsich)
 	kontur(kreis, FARBE.Weiss, 3)
-	schrift(kreis, {
+	pfeilSymbol = schrift(kreis, {
 		Name = "Symbol",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 7),
 		Size = UDim2.fromOffset(24, 22),
-		Text = "📮",
+		Text = zielSymbol,
 		ZIndex = 4,
 	})
 	pfeilText = schrift(kreis, {
@@ -1659,6 +1789,7 @@ function Hud.start()
 	-- Briefkästen und Paket-Prompts über ihre Tags beobachten (auch beim Hereinstreamen)
 	beobachteKaesten()
 	beobachtePaketPrompts()
+	beobachteJobPrompts()
 
 	aktualisierePerlen()
 	aktualisiereHinweis()
@@ -1675,6 +1806,15 @@ function Hud.start()
 	end)
 	spieler:GetAttributeChangedSignal("JobZielPos"):Connect(function()
 		geschuetzt("Ziel", aktualisiereZiel)
+	end)
+	spieler:GetAttributeChangedSignal("JobZielName"):Connect(function()
+		geschuetzt("Ziel", aktualisiereZiel)
+	end)
+	spieler:GetAttributeChangedSignal("JobSymbol"):Connect(function()
+		geschuetzt("Ziel", aktualisiereZiel)
+	end)
+	spieler:GetAttributeChangedSignal("JobArt"):Connect(function()
+		geschuetzt("JobPrompts", pruefeAlleJobPrompts)
 	end)
 	spieler:GetAttributeChangedSignal("TurboPass"):Connect(function()
 		geschuetzt("Turbo", aktualisiereTurbo)

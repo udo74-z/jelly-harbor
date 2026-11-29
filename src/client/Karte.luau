@@ -22,6 +22,24 @@ local Workspace = game:GetService("Workspace")
 
 local Karte = {}
 
+-- Klänge (Klaenge.luau): Fehlt das Modul oder geht dort etwas schief, bleibt die Karte einfach still.
+local Klaenge: any = nil
+do
+	local ok, ergebnis = pcall(function()
+		local modul = script.Parent:FindFirstChild("Klaenge")
+		return if modul and modul:IsA("ModuleScript") then require(modul) else nil
+	end)
+	if ok and typeof(ergebnis) == "table" then
+		Klaenge = ergebnis
+	end
+end
+local function klang(name: string)
+	local k = Klaenge
+	if k and typeof(k.spiele) == "function" then
+		pcall(k.spiele, name)
+	end
+end
+
 ----------------------------------------------------------------------
 -- Einstellungen und Farben
 ----------------------------------------------------------------------
@@ -1667,6 +1685,7 @@ local function oeffnen()
 	grossOffen = true
 	wechselNummer += 1
 	ziehen = nil
+	klang("KarteAuf") -- Papier-Rascheln
 	dunkel.Visible = true
 	if miniHalter then
 		miniHalter.Visible = false
@@ -1711,6 +1730,7 @@ local function schliessen()
 	wechselNummer += 1
 	local nummer = wechselNummer
 	ziehen = nil
+	klang("KarteZu")
 	pcall(function()
 		ContextActionService:UnbindAction("KarteMausrad")
 	end)

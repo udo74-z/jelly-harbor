@@ -34,6 +34,29 @@ local function meldung(player: Player, text: string)
 	end
 end
 
+-- Klang-Signal an den Client (Remote "Klang", siehe Klaenge.luau). Fehlt das Remote, bleibt es still.
+local function klang(player: Player, name: string)
+	local r = remotes and remotes.Klang
+	if not r then
+		return
+	end
+	pcall(function()
+		r:FireClient(player, name)
+	end)
+end
+
+-- Kauf geklappt: Meldung und fröhlicher Klang "Gekauft" (genau einmal je Kauf)
+local function gekauft(player: Player, text: string)
+	meldung(player, text)
+	klang(player, "Gekauft")
+end
+
+-- Kauf abgelehnt: Meldung und leises "Nein" (genau einmal je Ablehnung)
+local function abgelehnt(player: Player, text: string)
+	meldung(player, text)
+	klang(player, "Nein")
+end
+
 local function faehigkeitName(id: string): string
 	for _, f in Config.Faehigkeiten do
 		if f.id == id then
@@ -95,12 +118,12 @@ local function robuxProdukt(player: Player, produktId: any, gewaehren: (Player) 
 	if not idGesetzt(produktId) then
 		if istStudio() then
 			if not PlayerData.get(player) then
-				meldung(player, "Einen Moment, deine Daten werden noch geladen.")
+				abgelehnt(player, "Einen Moment, deine Daten werden noch geladen.")
 				return
 			end
-			meldung(player, "(Studio-Test) " .. gewaehren(player))
+			gekauft(player, "(Studio-Test) " .. gewaehren(player))
 		else
-			meldung(player, "Dieser Artikel ist noch nicht eingerichtet.")
+			abgelehnt(player, "Dieser Artikel ist noch nicht eingerichtet.")
 		end
 		return
 	end
@@ -109,21 +132,21 @@ local function robuxProdukt(player: Player, produktId: any, gewaehren: (Player) 
 	end)
 	if not ok then
 		warn("[Shop] Kaufdialog fehlgeschlagen: " .. tostring(fehler))
-		meldung(player, "Der Kauf klappt gerade nicht. Versuch es gleich nochmal.")
+		abgelehnt(player, "Der Kauf klappt gerade nicht. Versuch es gleich nochmal.")
 	end
 end
 
 local function turboKaufen(player: Player)
 	if Faehigkeiten.hatTurbo(player) then
-		meldung(player, "Du hast Turbo-Glibb schon!")
+		abgelehnt(player, "Du hast Turbo-Glibb schon!")
 		return
 	end
 	local passId = Config.Robux.TurboPassId
 	if not idGesetzt(passId) then
 		if istStudio() then
-			meldung(player, "(Studio-Test) " .. gewaehreTurbo(player))
+			gekauft(player, "(Studio-Test) " .. gewaehreTurbo(player))
 		else
-			meldung(player, "Dieser Artikel ist noch nicht eingerichtet.")
+			abgelehnt(player, "Dieser Artikel ist noch nicht eingerichtet.")
 		end
 		return
 	end
@@ -132,7 +155,7 @@ local function turboKaufen(player: Player)
 	end)
 	if not ok then
 		warn("[Shop] Game-Pass-Dialog fehlgeschlagen: " .. tostring(fehler))
-		meldung(player, "Der Kauf klappt gerade nicht. Versuch es gleich nochmal.")
+		abgelehnt(player, "Der Kauf klappt gerade nicht. Versuch es gleich nochmal.")
 	end
 end
 
@@ -142,7 +165,7 @@ local function upgradeMitPerlen(player: Player, id: string)
 	local stufe = Faehigkeiten.stufe(player, id)
 	local max = Faehigkeiten.maxStufe(id)
 	if stufe >= max then
-		meldung(player, faehigkeitName(id) .. " ist schon auf Maximalstufe!")
+		abgelehnt(player, faehigkeitName(id) .. " ist schon auf Maximalstufe!")
 		return
 	end
 	local preis = Config.UpgradePreise[stufe + 1]
@@ -151,11 +174,11 @@ local function upgradeMitPerlen(player: Player, id: string)
 	end
 	if not PlayerData.ausgeben(player, preis) then
 		local fehlt = preis - PlayerData.getPerlen(player)
-		meldung(player, string.format("Dir fehlen noch %d Perlen für %s.", fehlt, faehigkeitName(id)))
+		abgelehnt(player, string.format("Dir fehlen noch %d Perlen für %s.", fehlt, faehigkeitName(id)))
 		return
 	end
 	if Faehigkeiten.erhoehen(player, id) then
-		meldung(player, string.format("%s verbessert! Jetzt Stufe %d von %d.", faehigkeitName(id), stufe + 1, max))
+		gekauft(player, string.format("%s verbessert! Jetzt Stufe %d von %d.", faehigkeitName(id), stufe + 1, max))
 	else
 		PlayerData.addPerlen(player, preis) -- sollte nicht passieren: zurückgeben
 	end
@@ -163,7 +186,7 @@ end
 
 local function upgradeMitRobux(player: Player, id: string)
 	if Faehigkeiten.stufe(player, id) >= Faehigkeiten.maxStufe(id) then
-		meldung(player, faehigkeitName(id) .. " ist schon auf Maximalstufe!")
+		abgelehnt(player, faehigkeitName(id) .. " ist schon auf Maximalstufe!")
 		return
 	end
 	local ids = Config.Robux.UpgradeProduktIds
@@ -194,7 +217,7 @@ local function aktion(player: Player, a: any)
 			return
 		end
 		if not PlayerData.get(player) then
-			meldung(player, "Einen Moment, deine Daten werden noch geladen.")
+			abgelehnt(player, "Einen Moment, deine Daten werden noch geladen.")
 			return
 		end
 		if mit == "Perlen" then
@@ -257,7 +280,7 @@ local function verarbeite(info: any): Enum.ProductPurchaseDecision
 		return NICHT
 	end
 	PlayerData.merkeKauf(player, kaufId)
-	meldung(player, "Danke für deinen Kauf! " .. tostring(text))
+	gekauft(player, "Danke für deinen Kauf! " .. tostring(text))
 
 	return if sichern(player) then Enum.ProductPurchaseDecision.PurchaseGranted else NICHT
 end
@@ -308,8 +331,8 @@ function Shop.init(welt, r)
 	MarketplaceService.ProcessReceipt = processReceipt
 
 	-- Game Pass "Turbo-Glibb"
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, gekauft)
-		if gekauft ~= true or not idGesetzt(Config.Robux.TurboPassId) or passId ~= Config.Robux.TurboPassId then
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, wurdeGekauft)
+		if wurdeGekauft ~= true or not idGesetzt(Config.Robux.TurboPassId) or passId ~= Config.Robux.TurboPassId then
 			return
 		end
 		if typeof(player) ~= "Instance" or not player:IsA("Player") or not player.Parent then
@@ -325,7 +348,7 @@ function Shop.init(welt, r)
 		if Faehigkeiten.hatTurbo(player) then
 			return
 		end
-		meldung(player, "Danke für deinen Kauf! " .. gewaehreTurbo(player))
+		gekauft(player, "Danke für deinen Kauf! " .. gewaehreTurbo(player))
 	end)
 
 	-- Laden-Theke: Shop-Fenster öffnen

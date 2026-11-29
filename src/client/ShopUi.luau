@@ -20,6 +20,24 @@ local ShopUi = {}
 
 local spieler = Players.LocalPlayer
 
+-- Klänge (Klaenge.luau): Fehlt das Modul oder geht dort etwas schief, bleibt der Shop einfach still.
+local Klaenge: any = nil
+do
+	local ok, ergebnis = pcall(function()
+		local modul = script.Parent:FindFirstChild("Klaenge")
+		return if modul and modul:IsA("ModuleScript") then require(modul) else nil
+	end)
+	if ok and typeof(ergebnis) == "table" then
+		Klaenge = ergebnis
+	end
+end
+local function klang(name: string)
+	local k = Klaenge
+	if k and typeof(k.spiele) == "function" then
+		pcall(k.spiele, name)
+	end
+end
+
 ----------------------------------------------------------------------
 -- Farben und Maße
 ----------------------------------------------------------------------
@@ -1040,6 +1058,7 @@ local function robuxText(schluessel: string, produktId: number, vorne: string): 
 end
 
 local function stufeGestiegen(k: FaehigkeitKarte, von: number, bis: number)
+	-- (Den Kauf-Klang "Gekauft" schickt der Server, siehe Shop.luau)
 	for i = math.max(1, von + 1), math.min(bis, #k.punktSkalen) do
 		local s = k.punktSkalen[i]
 		s.Scale = 1.7
@@ -1186,6 +1205,7 @@ function ShopUi.oeffnen()
 	end
 	offen = true
 	zuNummer += 1
+	klang("FensterAuf")
 	berechnePassend()
 	aktualisiere()
 	holeAllePreise()
@@ -1209,6 +1229,7 @@ function ShopUi.schliessen()
 	end
 	offen = false
 	zuNummer += 1
+	klang("FensterZu")
 	local nummer = zuNummer
 	local wert = animObjekt
 	if wert then

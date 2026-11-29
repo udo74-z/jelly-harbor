@@ -1,4 +1,4 @@
--- Startpunkt auf dem Client: Anzeige, Shop, Karte, Wackeln, Effekte, Kamera, Stimmung, Leben,
+-- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Karte, Wackeln, Effekte, Kamera, Stimmung, Leben,
 -- drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren) und Umfallen.
 
 local Players = game:GetService("Players")
@@ -13,6 +13,7 @@ local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
 local Hud = require(script.Parent.Hud)
 local Kamera = require(script.Parent.Kamera)
+local Klaenge = require(script.Parent.Klaenge)
 local Karte = require(script.Parent.Karte)
 local Leben = require(script.Parent.Leben)
 local LobbyUi = require(script.Parent.LobbyUi)
@@ -30,10 +31,12 @@ local meldungEvent = remotes:WaitForChild("Meldung") :: RemoteEvent
 -- In Studio gibt es beides: Dort schaltet LobbyUi die Karte je nach Aufenthaltsort an und aus.
 local inLobbyServer = Spielmodus.get() == "Lobby"
 
--- Jedes System einzeln starten (in dieser Reihenfolge, die Anzeige zuerst):
+-- Jedes System einzeln starten (in dieser Reihenfolge, Klänge und Anzeige zuerst):
 -- Ein Fehler in einem Teil soll die anderen nicht aufhalten.
+-- Die Klänge kommen vor den Fenstern, damit Shop, Lobby und Karte gleich Töne machen können.
 -- Die Karte kommt zuletzt: Sie zeichnet sich über viele Bilder hinweg und würde die anderen aufhalten.
 local SYSTEME = {
+	{ "Klaenge", Klaenge },
 	{ "Hud", Hud },
 	{ "ShopUi", ShopUi },
 	{ "LobbyUi", LobbyUi },

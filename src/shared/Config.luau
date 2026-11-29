@@ -42,6 +42,29 @@ Config.Kurier = {
 	SekundenProStud = 0.09, -- Extra-Bonuszeit pro Stud Luftlinie
 }
 
+-- Job: Kisten-Schicht in den Wabbel-Werken
+-- Am Förderband eine Gelee-Kiste holen und zur Laderampe der großen Halle tragen. Eine Schicht hat
+-- "Schicht" Kisten, danach gibt es den Schicht-Bonus. Ein Weg dauert etwa 6 bis 8 Sekunden.
+Config.Kisten = {
+	LohnProKiste = 15, -- Perlen pro abgeladener Kiste
+	Schicht = 5, -- so viele Kisten hat eine Schicht
+	SchichtBonus = 25, -- Extra-Perlen, wenn die ganze Schicht geschafft ist
+	MaxAbstand = 12, -- Studs: so nah muss man beim Nehmen und Abladen an der Stelle stehen
+	Liegezeit = 45, -- Sekunden: so lange bleibt eine heruntergefallene Kiste liegen
+	MinZeit = 1, -- Sekunden: so lange dauert ein Weg mindestens (Schutz vor Teleport-Tricks)
+}
+
+-- Job: Beeren-Ernte am Beerenhof
+-- Am Hofladen anfangen, im Beerenfeld die leuchtenden reifen Beeren in den Bauch pflücken und am
+-- Hofladen abgeben. Wer umplumpst, verliert ein paar Beeren (im Feld werden dafür neue reif).
+Config.Beeren = {
+	Ziel = 8, -- so viele Beeren passen in den Bauch
+	LohnProBeere = 6, -- Perlen pro abgegebener Beere
+	VollBonus = 20, -- Extra-Perlen für einen vollen Bauch
+	Verlust = 3, -- höchstens so viele Beeren fliegen beim Umplumpsen heraus
+	MaxAbstand = 12, -- Studs: so nah muss man beim Pflücken und Abgeben an der Stelle stehen
+}
+
 -- Umfallen (Ragdoll)
 Config.Ragdoll = {
 	Dauer = 2.5, -- Sekunden am Boden
