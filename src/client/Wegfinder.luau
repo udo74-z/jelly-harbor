@@ -10,11 +10,16 @@
 --       W     = das Weltkarte-Modul
 --       pause = Funktion oder nil. Sie wird beim Aufbau ab und zu aufgerufen und darf warten
 --               (zum Beispiel task.wait()), damit das Spiel beim Rechnen nicht ruckelt.
---   local route = netz:route(ax, az, bx, bz, pause)
+--   local route = netz:route(ax, az, bx, bz, pause, ay, by)
 --       Route vom Punkt (ax, az) zum Punkt (bx, bz), oder nil bei ungültigen Zahlen.
 --       pause = Funktion oder nil (wie bei Wegfinder.neu): wird während der Suche ab und zu
 --               aufgerufen, damit eine Neu-Rechnung im Spiel über mehrere Bilder verteilt läuft.
---       route.punkte = { { x = number, y = number, z = number, art = string }, ... }
+--       ay, by = Höhe von Start und Ziel oder nil (unbekannt). Nur fürs Bergwerk (Weltkarte.imBerg,
+--               Weltkarte.wegGilt): Wer auf dem Hang über dem Stollen steht, steht nicht im Stollen,
+--               und zwischen Stollen und Hang geht es nur durchs Mundloch, nicht durch den Fels.
+--               Fehlt nur eine, gilt dort das Gelände (über Tage). Ohne beide Höhen gilt jeder Weg
+--               (nur x und z zählen), wie früher.
+--       route.punkte = { { x = number, y = number, z = number, art = string, tief = boolean? }, ... }
 --       route.laenge = Länge der Route in Studs (waagrecht gemessen)
 --
 -- Was in route.punkte steht:
@@ -27,6 +32,7 @@
 --     Der letzte Punkt bekommt die Art des letzten Stücks.
 --   * Liegt ein Punkt auf einer Straße, Brücke oder einem Steg, ist y deren Oberkante (nicht das
 --     Wasser darunter).
+--   * `tief` (nur mit Höhen): true = der Punkt liegt im Berg (Weltkarte.imBerg), false = über Tage.
 --
 -- Für Tests: netz.knotenZahl, netz.statistik (Zähler der Verknüpfungen), Wegfinder._intern.
 --
@@ -37,13 +43,15 @@
 --      gemeinsamen Knoten, Straßenenden werden an die nächste andere Straße angeschlossen
 --      (bis 16 Studs) und sehr nahe Knoten verschiedener Straßen verbunden (bis 9 Studs).
 --      Sackgassen, die nahe beieinander enden (wie die vier Stadtstraßen am Marktplatz),
---      werden über den Platz verbunden.
+--      werden über den Platz verbunden. Freie Punkte (Weltkarte.Freipunkte, neben dem Vorbau am
+--      Bergwerk) werden Knoten ohne Straße, querfeldein verbunden.
 --   2. Suche (je Route): Steht Start oder Ziel auf einem Gehweg oder in dessen Fangbereich (zum
 --      Beispiel im eingezäunten Beerenfeld, auf dem Steg, vor der Theke), wird er nur an Knoten
 --      dieses Gehwegs angeschlossen, und es gibt keinen direkten Weg zu einem anderen Ort.
 --      Sonst werden Start und Ziel querfeldein an bis zu 8 Knoten im Umkreis von
 --      220 Studs angeschlossen (je Straße der nächste, dann gut verteilte weitere; ist nichts im
 --      Umkreis, an die 3 nächsten Straßen; Knoten weit über oder unter dem Punkt nur zur Not).
+--      Mit Höhe über Tage kommen die freien Punkte bis FreiFang dazu.
 --      Querfeldein kostet auf Land 1,7-mal die Länge, über Wasser 6-mal, und steile Hänge kosten
 --      je Höhen-Stud extra. Dazu kommt der direkte Weg Start -> Ziel (ist er länger als 220 Studs, nur
 --      wenn er trocken bleibt, damit niemand neben einer Brücke durch den Kanal geschickt wird).
@@ -88,6 +96,13 @@ local EINSTELLUNG = {
 	Stueck = 10, -- so lang sind die Teile eines Querfeldein-Stücks in der Ausgabe
 	Vereinfachen = 1.5, -- erlaubte seitliche Abweichung beim Vereinfachen
 	HoehenToleranz = 1, -- erlaubte Abweichung in der Höhe beim Vereinfachen
+	-- Querfeldein zwischen dem Berg (Bergwerk) und über Tage nur bei so wenig Höhenunterschied: am
+	-- Mundloch (Hof 12, Bohlen 12,25). Vom Hang in den Stollen ginge es sonst durch den Fels.
+	StollenStufe = 4,
+	-- Freie Punkte (Weltkarte.Freipunkte): untereinander und mit dem nächsten Knoten über Tage bis so weit
+	-- verbunden; Start und Ziel mit Höhe über Tage schließen bis FreiFang an sie an
+	FreiVerbinden = 30,
+	FreiFang = 40,
 }
 Wegfinder.EINSTELLUNG = EINSTELLUNG
 
@@ -215,11 +230,58 @@ local function gelaendeAn(W, x: number, z: number): (number, string)
 	return h, "Gelaende"
 end
 
--- Höhe und Art des Bodens an (x, z): auf einer Straße (oder Brücke) die Fahrbahn, auf dem Gehweg
--- neben der Fahrbahn (gehweg = true, z. B. auf den Kanalbrücken) dessen Oberkante, auf einem Gehweg
--- aus Weltkarte.Wege (Hof, Steg) dessen Oberkante, sonst das Gelände.
--- Liefert (y, art) mit art = "Strasse" | "Gelaende" | "Wasser".
-local function bodenAn(W, x: number, z: number): (number, string)
+-- Gilt ein Weg an (x, z) für wen in der Höhe hoehe? (Weltkarte.wegGilt: Wege unter Tage nicht auf dem
+-- Hang darüber; fehlt die Funktion, etwa in einer Test-Welt, gilt jeder Weg)
+local function wegGilt(W, weg, wegY: number, x: number, z: number, hoehe: number?): boolean
+	if hoehe == nil or type(W.wegGilt) ~= "function" then
+		return true
+	end
+	return W.wegGilt(weg, wegY, x, z, hoehe) == true
+end
+
+-- Liegt (x, y, z) im Berg (Weltkarte.imBerg)? Liefert den Hohlraum oder nil.
+local function imBerg(W, x: number, y: number, z: number): any
+	if type(W.imBerg) ~= "function" then
+		return nil
+	end
+	return W.imBerg(x, y, z)
+end
+
+-- Berührt die Strecke a-b (ihr Rechteck) den Grundriss eines Hohlraums (Weltkarte.Hohlraeume)? Nur
+-- dort kann ein Punkt im Berg liegen.
+local function nahAmBerg(W, ax: number, az: number, bx: number, bz: number): boolean
+	local liste = W.Hohlraeume
+	if type(liste) ~= "table" then
+		return false
+	end
+	local x0, x1, z0, z1 = math.min(ax, bx), math.max(ax, bx), math.min(az, bz), math.max(az, bz)
+	for _, k in liste do
+		if x1 >= k.x0 and x0 <= k.x1 and z1 >= k.z0 and z0 <= k.z1 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Mit dieser Höhe fragen die Proben eines Querfeldein-Stücks nach dem Boden: Liegt ein Ende im Berg,
+-- bleibt man unten (Stollen, Vorbau), sonst über Tage (Hang, auch über dem Vorbau). Ohne Höhen nil.
+local UNTEN, OBEN = -math.huge, math.huge
+local function frageHoehe(tiefA: boolean?, tiefB: boolean?): number?
+	if tiefA == nil and tiefB == nil then
+		return nil
+	end
+	return if tiefA or tiefB then UNTEN else OBEN
+end
+
+-- Ein Schritt zwischen zwei Proben, der zwischen Berg und über Tage wechselt und dabei mehr als
+-- StollenStufe hoch oder tief geht, führt durch den Fels (oder durch das Vorbau-Dach).
+local function durchFels(tiefA: boolean?, tiefB: boolean?, dy: number): boolean
+	return (tiefA == true) ~= (tiefB == true) and math.abs(dy) > EINSTELLUNG.StollenStufe
+end
+
+-- Boden über Tage an (x, z) (siehe bodenAn): Straße, Gehweg (Wege unter Tage nur, wo sie für hoehe
+-- gelten) oder Gelände. Liefert (y, art).
+local function bodenUeberTage(W, x: number, z: number, hoehe: number?): (number, string)
 	if type(W.naechsteStrasse) == "function" then
 		local strasse, d, y = W.naechsteStrasse(x, z, 30)
 		if strasse and d and y then
@@ -238,7 +300,7 @@ local function bodenAn(W, x: number, z: number): (number, string)
 	end
 	-- Gehwege (Weltkarte.Wege: Werkhof, Hofweg, Stege ...) zählen wie Straßen
 	if type(W.naechsterWeg) == "function" then
-		local weg, _, y = W.naechsterWeg(x, z)
+		local weg, _, y = W.naechsterWeg(x, z, nil, hoehe)
 		if weg and y then
 			return y, "Strasse"
 		end
@@ -246,14 +308,38 @@ local function bodenAn(W, x: number, z: number): (number, string)
 	return gelaendeAn(W, x, z)
 end
 
+-- Höhe und Art des Bodens an (x, z): auf einer Straße (oder Brücke) die Fahrbahn, auf dem Gehweg
+-- neben der Fahrbahn (gehweg = true, z. B. auf den Kanalbrücken) dessen Oberkante, auf einem Gehweg
+-- aus Weltkarte.Wege (Hof, Steg) dessen Oberkante, sonst das Gelände.
+-- hoehe (wahlweise): so hoch ist man ungefähr (oder UNTEN/OBEN, siehe frageHoehe). Im Berg
+-- (Weltkarte.imBerg) gilt dann der Weg unter Tage oder der Boden des Hohlraums, sonst zählt ein Weg
+-- unter Tage nur, wo er offen liegt (Weltkarte.wegGilt). Ohne hoehe zählt jeder Weg.
+-- Liefert (y, art, tief) mit art = "Strasse" | "Gelaende" | "Wasser" und tief = im Berg (nur mit
+-- hoehe, sonst nil).
+local function bodenAn(W, x: number, z: number, hoehe: number?): (number, string, boolean?)
+	if hoehe ~= nil then
+		local hohlraum = imBerg(W, x, hoehe, z)
+		if hohlraum then
+			local weg, _, y = W.naechsterWeg(x, z, nil, hoehe)
+			if weg and y then
+				return y, "Strasse", true
+			end
+			return hohlraum.boden, "Gelaende", true
+		end
+	end
+	local y, art = bodenUeberTage(W, x, z, hoehe)
+	return y, art, if hoehe ~= nil then false else nil
+end
+
 -- Art eines kurzen Querfeldein-Teils von a nach b: "Strasse" nur, wenn es ganz auf einer Straße
 -- liegt (Anfang, Mitte und Ende), sonst entscheidet das Gelände in der Mitte.
-local function teilArt(W, ax: number, az: number, bx: number, bz: number): string
+-- hoehe (wahlweise): Frage-Höhe des Stücks (siehe frageHoehe und bodenAn).
+local function teilArt(W, ax: number, az: number, bx: number, bz: number, hoehe: number?): string
 	local mx, mz = (ax + bx) / 2, (az + bz) / 2
-	local _, art = bodenAn(W, mx, mz)
+	local _, art = bodenAn(W, mx, mz, hoehe)
 	if art == "Strasse" then
-		local _, artA = bodenAn(W, ax, az)
-		local _, artB = bodenAn(W, bx, bz)
+		local _, artA = bodenAn(W, ax, az, hoehe)
+		local _, artB = bodenAn(W, bx, bz, hoehe)
 		if artA == "Strasse" and artB == "Strasse" then
 			return "Strasse"
 		end
@@ -268,6 +354,10 @@ end
 -- jeder Stud Höhe darüber kostet EINSTELLUNG.SteilKosten (bergauf wie bergab). So führt die Route
 -- die Vulkanspirale hinauf statt gerade den Kegel hoch; sanfte Hügel bleiben so billig wie vorher.
 -- ay/by: Höhe an den Enden, wenn bekannt (Knoten einer Straße), sonst wird der Boden gemessen.
+-- tiefA/tiefB (nur mit Höhen, sonst nil): Liegt das Ende im Berg (Weltkarte.imBerg)? Dann fragen alle
+-- Proben mit frageHoehe: Ein Stück mit einem Ende im Stollen bleibt im Berg, eines ohne über Tage.
+-- Ein Schritt durch den Fels (durchFels) macht das Stück unpassierbar (Kosten math.huge): Zwischen
+-- Hang und Stollen geht es nur durchs Mundloch, wo Hof und Bohlen gleich hoch liegen.
 -- Liefert (Kosten, nass) mit nass = true, wenn mindestens eine Probe im Wasser lag.
 local function querfeldeinKosten(
 	W,
@@ -276,7 +366,9 @@ local function querfeldeinKosten(
 	bx: number,
 	bz: number,
 	ay: number?,
-	by: number?
+	by: number?,
+	tiefA: boolean?,
+	tiefB: boolean?
 ): (number, boolean)
 	local laenge = abstand2D(ax, az, bx, bz)
 	if laenge < 1e-6 then
@@ -286,18 +378,48 @@ local function querfeldeinKosten(
 	local stueck = laenge / proben
 	local nass = 0
 	local steil = 0 -- Höhen-Studs, die steiler als EINSTELLUNG.Steil liegen
-	local vorY = ay or (bodenAn(W, ax, az))
+	local frage = frageHoehe(tiefA, tiefB)
+	local vorY = ay or (bodenAn(W, ax, az, frage))
+	local vorTief = tiefA
 	local vorAbstand = stueck / 2 -- vom Anfang bis zur ersten Probe ist es ein halber Abschnitt
 	for i = 1, proben do
 		local t = (i - 0.5) / proben -- Mitte jedes Abschnitts
-		local y, art = bodenAn(W, ax + (bx - ax) * t, az + (bz - az) * t)
+		local x, z = ax + (bx - ax) * t, az + (bz - az) * t
+		local y, art, tief = bodenAn(W, x, z, frage)
 		if art == "Wasser" then
 			nass += 1
 		end
+		if frage and (durchFels(vorTief, tief, y - vorY) or (not tief and imBerg(W, x, y, z))) then
+			return math.huge, nass > 0
+		end
 		steil += math.max(0, math.abs(y - vorY) - EINSTELLUNG.Steil * vorAbstand)
-		vorY, vorAbstand = y, stueck
+		vorY, vorTief, vorAbstand = y, tief, stueck
 	end
-	local endY = by or (bodenAn(W, bx, bz))
+	local endY = by or (bodenAn(W, bx, bz, frage))
+	if frage and durchFels(vorTief, tiefB, endY - vorY) then
+		return math.huge, nass > 0
+	end
+	-- dieselbe Prüfung an den Stellen der Ausgabe (Netz:route schneidet in Teile von EINSTELLUNG.Stueck):
+	-- Die Pfeile sollen nie durch den Fels oder über den Vorbau führen, auch nicht an einer Ecke
+	if frage and nahAmBerg(W, ax, az, bx, bz) then
+		local teile = math.max(1, math.ceil(laenge / EINSTELLUNG.Stueck))
+		local y0, tief0 = ay or (bodenAn(W, ax, az, frage)), tiefA
+		for k = 1, teile do
+			local x, z = ax + (bx - ax) * k / teile, az + (bz - az) * k / teile
+			local y, tief = endY, tiefB
+			if k < teile then
+				local yk, _, tk = bodenAn(W, x, z, frage)
+				y, tief = yk, tk
+				if not tief and imBerg(W, x, y, z) then
+					return math.huge, nass > 0
+				end
+			end
+			if durchFels(tief0, tief, y - y0) then
+				return math.huge, nass > 0
+			end
+			y0, tief0 = y, tief
+		end
+	end
 	steil += math.max(0, math.abs(endY - vorY) - EINSTELLUNG.Steil * stueck / 2)
 	local anteil = nass / proben
 	local preis = laenge * (EINSTELLUNG.Gelaende * (1 - anteil) + EINSTELLUNG.Wasser * anteil)
@@ -423,7 +545,7 @@ function Wegfinder.neu(W, pause: (() -> ())?)
 	end
 
 	-- Zähler für Tests und Fehlersuche
-	local statistik = { kreuzungen = 0, endAnschluesse = 0, nahKanten = 0, platzKanten = 0 }
+	local statistik = { kreuzungen = 0, endAnschluesse = 0, nahKanten = 0, platzKanten = 0, freiKanten = 0 }
 
 	-- 2a. Kreuzungen: wo sich Strecken verschiedener Straßen schneiden, bekommen beide Straßen
 	--     dort einen Punkt (gleiche Lage, also später ein gemeinsamer Knoten).
@@ -656,11 +778,71 @@ function Wegfinder.neu(W, pause: (() -> ())?)
 	end
 	warte()
 
+	-- Knoten im Berg (Bergwerk: Vorbau, Stollen, Erzgang, Kristallhöhle), für Routen mit Höhen
+	local kTief = table.create(knotenZahl, false)
+	for k = 1, knotenZahl do
+		kTief[k] = imBerg(W, kx[k], ky[k], kz[k]) ~= nil
+	end
+
+	-- 6. Freie Punkte (Weltkarte.Freipunkte, Bergwerk: neben dem Vorbau): Knoten ohne Straße, querfeldein
+	--    über Tage verbunden mit den anderen freien Punkten bis FreiVerbinden und mit dem nächsten Knoten über
+	--    Tage in diesem Umkreis (ohne Fels, nicht über den Vorbau). Sie stehen nicht im Knoten-Raster: Nur
+	--    Start und Ziel mit Höhe über Tage schließen an sie an (Netz:anschluesse), sonst bleibt alles gleich.
+	local frei = {}
+	if type(W.Freipunkte) == "table" then
+		for _, f in W.Freipunkte do
+			if istZahl(f.x) and istZahl(f.z) then
+				local k = #kx + 1
+				kx[k], ky[k], kz[k] = f.x, (bodenAn(W, f.x, f.z, OBEN)), f.z
+				kStrassen[k] = {}
+				nachbar[k], kosten[k], kantenArt[k] = {}, {}, {}
+				nurWeg[k], kTief[k] = false, false
+				table.insert(frei, k)
+			end
+		end
+	end
+	knotenZahl = #kx
+	local weit = EINSTELLUNG.FreiVerbinden
+	local function verbindeFrei(a: number, b: number): boolean
+		local preis = querfeldeinKosten(W, kx[a], kz[a], kx[b], kz[b], ky[a], ky[b], false, kTief[b])
+		if preis < math.huge then
+			kante(a, b, preis, KANTE_PLATZ)
+			statistik.freiKanten += 1
+			return true
+		end
+		return false
+	end
+	for i, a in frei do
+		for j = i + 1, #frei do
+			local b = frei[j]
+			if abstand2D(kx[a], kz[a], kx[b], kz[b]) <= weit then
+				verbindeFrei(a, b)
+			end
+		end
+		local nah = {}
+		rasterUmkreis(knotenRaster, kx[a], kz[a], weit, function(k)
+			local d = abstand2D(kx[a], kz[a], kx[k], kz[k])
+			if d <= weit and not nurWeg[k] and not kTief[k] then
+				table.insert(nah, { k, d })
+			end
+		end)
+		table.sort(nah, function(p, q)
+			return p[2] < q[2] or (p[2] == q[2] and p[1] < q[1])
+		end)
+		for _, c in nah do
+			if verbindeFrei(a, c[1]) then
+				break
+			end
+		end
+	end
+	warte()
+
 	local netz = setmetatable({
 		W = W,
 		x = kx,
 		y = ky,
 		z = kz,
+		tief = kTief,
 		strassen = kStrassen,
 		nachbar = nachbar,
 		kosten = kosten,
@@ -670,6 +852,7 @@ function Wegfinder.neu(W, pause: (() -> ())?)
 		linienZahl = #linien,
 		linien = linien,
 		nurWeg = nurWeg,
+		frei = frei,
 		streckenRaster = streckenRaster,
 		sackgassen = sackgassen,
 		statistik = statistik,
@@ -729,7 +912,9 @@ end
 -- Abstand, oder nil. Wer auf einer Straße steht, gehört zu keinem Gehweg. Wer auf der Fläche eines
 -- Gehwegs steht (breite / 2), gehört zu ihm; sonst der Gehweg, in dessen Fangbereich (fang) der
 -- Punkt am tiefsten liegt.
-function Netz:eigenerWeg(px: number, pz: number): (number?, number?)
+-- py (wahlweise): Höhe des Punktes. Ein Weg unter Tage zählt nur, wo er für den Punkt gilt
+-- (Weltkarte.wegGilt, mit der Fläche an der nächsten Stelle der Mittellinie): nicht auf dem Hang.
+function Netz:eigenerWeg(px: number, pz: number, py: number?): (number?, number?)
 	local aufStrasse = false
 	-- (die Strecken stehen nur mit 1 Stud Rand im Raster, darum so weit suchen wie die halbe Breite)
 	rasterUmkreis(self.streckenRaster, px, pz, 12, function(e)
@@ -750,14 +935,19 @@ function Netz:eigenerWeg(px: number, pz: number): (number?, number?)
 	for li, linie in self.linien do
 		local weg = linie.weg
 		if weg then
-			local d = math.huge
+			local d, wegY = math.huge, nil
 			local p = weg.punkte
 			for i = 1, #p - 1 do
-				d = math.min(d, (streckenAbstand(px, pz, p[i].X, p[i].Z, p[i + 1].X, p[i + 1].Z)))
+				local di, t = streckenAbstand(px, pz, p[i].X, p[i].Z, p[i + 1].X, p[i + 1].Z)
+				if di < d then
+					d, wegY = di, p[i].Y + (p[i + 1].Y - p[i].Y) * t
+				end
 			end
 			local f = weg.flaeche
 			local rang, wert = nil, 0
-			if d <= weg.breite / 2 then
+			if wegY and not wegGilt(self.W, weg, wegY, px, pz, py) then
+				rang = nil -- auf dem Hang über dem Stollen: gehört nicht zu diesem Weg im Berg
+			elseif d <= weg.breite / 2 then
 				rang, wert = 1, d / math.max(weg.breite / 2, 1e-6)
 			elseif weg.fang and d <= weg.fang then
 				rang, wert = 2, d / weg.fang
@@ -781,9 +971,32 @@ end
 -- Ist im Umkreis nichts (draußen auf dem Meer, Inseln), die AnschlussNotfall nächsten Straßen.
 -- Knoten, die mehr als HoehenSprung über oder unter dem Boden am Punkt liegen (die untere Windung
 -- der Vulkanspirale, eine Brücke hoch über dem Kanal), werden nur genommen, wenn es sonst keine gibt.
+-- hoehe (wahlweise): Höhe des Punktes (Bergwerk, siehe bodenAn). Dann zählen Knoten auf der anderen
+-- Seite des Fels (im Berg unter dem Hang, auf dem Hang über dem Stollen) gar nicht, auch nicht zur Not.
+-- pause (wahlweise, wie bei Netz:route): wird nach jedem bepreisten Knoten aufgerufen. Am Bergwerk
+-- werden viele Knoten verworfen und dafür weiter entfernte bepreist.
 -- Liefert ({ { knoten, kosten }, ... }, notfall: boolean).
-function Netz:anschluesse(px: number, pz: number, wegLinie: number?, wegAbstand: number?): ({ { number } }, boolean)
-	local py = (bodenAn(self.W, px, pz))
+function Netz:anschluesse(
+	px: number,
+	pz: number,
+	wegLinie: number?,
+	wegAbstand: number?,
+	hoehe: number?,
+	pause: (() -> ())?
+): ({ { number } }, boolean)
+	local py, _, ptief = bodenAn(self.W, px, pz, hoehe)
+	local kTief = if ptief ~= nil then self.tief else nil -- nur mit Höhe
+	local function jenseits(k: number): boolean -- Knoten auf der anderen Seite des Fels
+		return kTief ~= nil and durchFels(ptief, kTief[k], self.y[k] - py)
+	end
+	local function kostenBis(k: number): number
+		local kt = kTief and kTief[k]
+		local preis = querfeldeinKosten(self.W, px, pz, self.x[k], self.z[k], py, self.y[k], ptief, kt)
+		if pause then
+			pause()
+		end
+		return preis
+	end
 	if wegLinie then
 		local liste = {}
 		local radius = (wegAbstand or 0) + EINSTELLUNG.WegAnschluss
@@ -799,7 +1012,7 @@ function Netz:anschluesse(px: number, pz: number, wegLinie: number?, wegAbstand:
 		local ergebnis = {}
 		for i = 1, math.min(#liste, EINSTELLUNG.AnschlussZahl) do
 			local k = liste[i][1]
-			table.insert(ergebnis, { k, (querfeldeinKosten(self.W, px, pz, self.x[k], self.z[k], py, self.y[k])) })
+			table.insert(ergebnis, { k, kostenBis(k) })
 		end
 		if #ergebnis > 0 then
 			return ergebnis, false
@@ -810,7 +1023,7 @@ function Netz:anschluesse(px: number, pz: number, wegLinie: number?, wegAbstand:
 	local zuHochOderTief = {} -- dieselben, aber zu weit über oder unter dem Punkt
 	rasterUmkreis(self.raster, px, pz, r, function(k)
 		local d = abstand2D(px, pz, self.x[k], self.z[k])
-		if d <= r and not self.nurWeg[k] then
+		if d <= r and not self.nurWeg[k] and not jenseits(k) then
 			if math.abs(self.y[k] - py) <= EINSTELLUNG.HoehenSprung then
 				table.insert(kandidaten, { k, d })
 			else
@@ -825,7 +1038,7 @@ function Netz:anschluesse(px: number, pz: number, wegLinie: number?, wegAbstand:
 	local notfall = #kandidaten == 0
 	if notfall then
 		for k = 1, self.knotenZahl do
-			if not self.nurWeg[k] then
+			if not self.nurWeg[k] and not jenseits(k) then
 				table.insert(kandidaten, { k, abstand2D(px, pz, self.x[k], self.z[k]) })
 			end
 		end
@@ -835,80 +1048,107 @@ function Netz:anschluesse(px: number, pz: number, wegLinie: number?, wegAbstand:
 		return a[2] < b[2]
 	end)
 
-	local gewaehlt, schon = {}, {}
+	local gewaehlt, schon = {}, {} -- gewaehlt: { { knoten, kosten }, ... }
 	local proStrasse = {} -- [Linie] = Liste der gewählten Knoten
-	local function waehle(k: number, d: number)
+	local function waehle(k: number)
 		schon[k] = true
-		table.insert(gewaehlt, { k, d })
+		local preis = kostenBis(k)
+		if preis == math.huge then
+			return -- (nur mit Höhe) durch den Fels oder über den Vorbau: kein Anschluss
+		end
+		table.insert(gewaehlt, { k, preis })
 		for li in self.strassen[k] do
 			proStrasse[li] = proStrasse[li] or {}
 			table.insert(proStrasse[li], k)
 		end
 	end
-	-- Runde 1: der nächste Knoten jeder Straße
-	for _, c in kandidaten do
-		if #gewaehlt >= grenze then
-			break
-		end
-		local neueStrasse = false
-		for li in self.strassen[c[1]] do
-			if not proStrasse[li] then
-				neueStrasse = true
-			end
-		end
-		if neueStrasse and not schon[c[1]] then
-			waehle(c[1], c[2])
-		end
-	end
-	-- Runde 2 (nicht im Notfall): weitere, gut verteilte Knoten
-	if not notfall then
-		local streuung = EINSTELLUNG.AnschlussStreuung
-		for _, c in kandidaten do
+	local function runden(liste)
+		-- Runde 1: der nächste Knoten jeder Straße
+		for _, c in liste do
 			if #gewaehlt >= grenze then
 				break
 			end
-			local k = c[1]
-			local frei = not schon[k]
-			if frei then
-				for li in self.strassen[k] do
-					for _, m in proStrasse[li] or {} do
-						if abstand2D(self.x[k], self.z[k], self.x[m], self.z[m]) < streuung then
-							frei = false
-							break
+			local neueStrasse = false
+			for li in self.strassen[c[1]] do
+				if not proStrasse[li] then
+					neueStrasse = true
+				end
+			end
+			if neueStrasse and not schon[c[1]] then
+				waehle(c[1])
+			end
+		end
+		-- Runde 2 (nicht im Notfall): weitere, gut verteilte Knoten
+		if not notfall then
+			local streuung = EINSTELLUNG.AnschlussStreuung
+			for _, c in liste do
+				if #gewaehlt >= grenze then
+					break
+				end
+				local k = c[1]
+				local frei = not schon[k]
+				if frei then
+					for li in self.strassen[k] do
+						for _, m in proStrasse[li] or {} do
+							if abstand2D(self.x[k], self.z[k], self.x[m], self.z[m]) < streuung then
+								frei = false
+								break
+							end
 						end
 					end
 				end
-			end
-			if frei then
-				waehle(k, c[2])
+				if frei then
+					waehle(k)
+				end
 			end
 		end
 	end
-
-	local ergebnis = {}
-	for _, g in gewaehlt do
-		local k = g[1]
-		local preis = querfeldeinKosten(self.W, px, pz, self.x[k], self.z[k], py, self.y[k])
-		table.insert(ergebnis, { k, preis })
+	runden(kandidaten)
+	-- (nur mit Höhe) Ist keiner davon ohne Fels zu erreichen (Hang neben dem Vorbau), dann die Knoten,
+	-- die höher oder tiefer liegen
+	if #gewaehlt == 0 and kandidaten ~= zuHochOderTief and #zuHochOderTief > 0 then
+		table.sort(zuHochOderTief, function(a, b)
+			return a[2] < b[2]
+		end)
+		runden(zuHochOderTief)
 	end
-	return ergebnis, notfall
+	-- (nur mit Höhe, über Tage) dazu die freien Punkte im Umkreis FreiFang, auch weit tiefer oder höher:
+	-- Sie liegen auf dem Gelände, und die Kosten zählen den Hang mit. Vom Hang neben dem Vorbau führen
+	-- sonst alle Linien zum Hof über den Vorbau.
+	if ptief == false then
+		for _, k in self.frei do
+			if not schon[k] and abstand2D(px, pz, self.x[k], self.z[k]) <= EINSTELLUNG.FreiFang then
+				waehle(k)
+			end
+		end
+	end
+	return gewaehlt, notfall
 end
 
 -- A* vom Start (ax, az) zum Ziel (bx, bz). Liefert die Knotenfolge (0 = Start, -1 = Ziel)
 -- und je Schritt die Kantenart (KANTE_STRASSE oder KANTE_PLATZ, 0 = querfeldein).
 -- pause (oder nil) wird ab und zu aufgerufen und darf warten (siehe Netz:route).
-function Netz:suche(ax: number, az: number, bx: number, bz: number, pause: (() -> ())?): ({ number }?, { number }?)
+-- ay, by (wahlweise): Höhe von Start und Ziel (siehe Netz:route).
+function Netz:suche(
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	pause: (() -> ())?,
+	ay: number?,
+	by: number?
+): ({ number }?, { number }?)
 	local function warte()
 		if pause then
 			pause()
 		end
 	end
 	local START, ZIEL = 0, -1
-	local startWeg, startAbstand = self:eigenerWeg(ax, az)
-	local zielWeg, zielAbstand = self:eigenerWeg(bx, bz)
-	local startKanten, startNotfall = self:anschluesse(ax, az, startWeg, startAbstand)
+	local startWeg, startAbstand = self:eigenerWeg(ax, az, ay)
+	local zielWeg, zielAbstand = self:eigenerWeg(bx, bz, by)
+	local startKanten, startNotfall = self:anschluesse(ax, az, startWeg, startAbstand, ay, pause)
 	warte()
-	local zielKanten, zielNotfall = self:anschluesse(bx, bz, zielWeg, zielAbstand)
+	local zielKanten, zielNotfall = self:anschluesse(bx, bz, zielWeg, zielAbstand, by, pause)
 	warte()
 	local zielKosten = {} -- [Knoten] = Kosten vom Knoten zum Ziel
 	for _, a in zielKanten do
@@ -919,7 +1159,14 @@ function Netz:suche(ax: number, az: number, bx: number, bz: number, pause: (() -
 	-- eine lange Luftlinie quer durch den Kanal manchmal billiger als der Weg über die Brücke.
 	local direkt = nil
 	do
-		local preis, nass = querfeldeinKosten(self.W, ax, az, bx, bz)
+		-- mit bekannter Höhe den Boden an den Enden messen wie bei den Anschlüssen (Bergwerk)
+		local startY, zielY, startTief, zielTief = nil, nil, nil, nil
+		if ay and by then
+			local sy, _, st = bodenAn(self.W, ax, az, ay)
+			local zy, _z, zt = bodenAn(self.W, bx, bz, by)
+			startY, zielY, startTief, zielTief = sy, zy, st, zt
+		end
+		local preis, nass = querfeldeinKosten(self.W, ax, az, bx, bz, startY, zielY, startTief, zielTief)
 		local weit = abstand2D(ax, az, bx, bz) > EINSTELLUNG.AnschlussRadius
 		-- Gehört Start oder Ziel zu einem Gehweg, gibt es den direkten Weg nur auf demselben Gehweg
 		local gleicherWeg = startWeg == zielWeg
@@ -1029,15 +1276,29 @@ local function vereinfache(punkte, a: number, e: number, behalten: { boolean })
 	end
 end
 
-function Netz:route(ax: number, az: number, bx: number, bz: number, pause: (() -> ())?)
+function Netz:route(ax: number, az: number, bx: number, bz: number, pause: (() -> ())?, ay: number?, by: number?)
 	if not (istZahl(ax) and istZahl(az) and istZahl(bx) and istZahl(bz)) then
 		return nil
 	end
 	if pause ~= nil and type(pause) ~= "function" then
 		pause = nil
 	end
+	-- Höhen sind wahlweise: Was keine echte Zahl ist, gilt als unbekannt. Ist nur eine bekannt, gilt
+	-- für die andere das Gelände: Ein Punkt ohne Höhe liegt über Tage (auf dem Hang, nicht im Stollen
+	-- darunter; im Vorbau ist der Hang weggeschnitten, dort zählt er zum Vorbau).
+	if not istZahl(ay) then
+		ay = nil
+	end
+	if not istZahl(by) then
+		by = nil
+	end
 	local W = self.W
-	local folge, arten = self:suche(ax, az, bx, bz, pause)
+	if ay and not by then
+		by = (gelaendeAn(W, bx, bz))
+	elseif by and not ay then
+		ay = (gelaendeAn(W, ax, az))
+	end
+	local folge, arten = self:suche(ax, az, bx, bz, pause, ay, by)
 	if not folge or not arten then
 		return nil
 	end
@@ -1052,9 +1313,22 @@ function Netz:route(ax: number, az: number, bx: number, bz: number, pause: (() -
 		return self.x[k], self.y[k], self.z[k]
 	end
 
+	-- Mit Höhen: Boden und tief (im Berg) an Start und Ziel, tief der Knoten
+	local startY, _, startTief = bodenAn(W, ax, az, ay)
+	local zielY, _z, zielTief = bodenAn(W, bx, bz, by)
+	local kTief = if ay then self.tief else nil
+	local function tiefVon(k: number): boolean?
+		if k == 0 then
+			return startTief
+		elseif k == -1 then
+			return zielTief
+		end
+		return kTief and kTief[k]
+	end
+
 	local punkte = {}
 	-- Hängt einen Punkt an. artDavor = Art des Stücks vom vorigen Punkt bis hierher.
-	local function dazu(x: number, y: number, z: number, artDavor: string?)
+	local function dazu(x: number, y: number, z: number, artDavor: string?, tief: boolean?)
 		local letzter = punkte[#punkte]
 		if letzter then
 			letzter.art = artDavor or letzter.art
@@ -1062,42 +1336,45 @@ function Netz:route(ax: number, az: number, bx: number, bz: number, pause: (() -
 				return -- doppelter Punkt
 			end
 		end
-		table.insert(punkte, { x = x, y = y, z = z, art = "Strasse" })
+		table.insert(punkte, { x = x, y = y, z = z, art = "Strasse", tief = tief })
 	end
 
-	local sx, _, sz = lage(folge[1])
-	local sy = bodenAn(W, sx, sz)
-	dazu(sx, sy, sz, nil)
+	local sx, _x, sz = lage(folge[1])
+	dazu(sx, startY, sz, nil, startTief)
 	for i = 2, #folge do
 		if pause and i % 64 == 0 then
 			pause()
 		end
-		local px, _, pz = lage(folge[i - 1])
+		local px, _p, pz = lage(folge[i - 1])
 		local qx, qy, qz = lage(folge[i])
+		local qTief = tiefVon(folge[i])
 		if arten[i - 1] == KANTE_STRASSE then
-			dazu(qx, qy :: number, qz, "Strasse")
+			dazu(qx, qy :: number, qz, "Strasse", qTief)
 		else
-			-- querfeldein in kurze Teile schneiden, Art und Höhe aus dem Boden
+			-- querfeldein in kurze Teile schneiden, Art und Höhe aus dem Boden. Mit Höhen fragen alle
+			-- Teile wie bei den Kosten (frageHoehe): Liegt ein Ende im Berg, bleibt das Stück im Berg,
+			-- sonst über Tage (auch über dem Stollen und dem Vorbau).
+			local frage = frageHoehe(tiefVon(folge[i - 1]), qTief)
 			local laenge = abstand2D(px, pz, qx, qz)
 			local teile = math.max(1, math.ceil(laenge / EINSTELLUNG.Stueck))
 			for t = 1, teile do
 				local f0, f = (t - 1) / teile, t / teile
 				local x, z = px + (qx - px) * f, pz + (qz - pz) * f
-				local art = teilArt(W, px + (qx - px) * f0, pz + (qz - pz) * f0, x, z)
-				local y
+				local art = teilArt(W, px + (qx - px) * f0, pz + (qz - pz) * f0, x, z, frage)
 				if t == teile and qy then
-					y = qy -- Straßenknoten behält seine Höhe
+					dazu(x, qy, z, art, qTief) -- Straßenknoten behält seine Höhe
+				elseif t == teile and folge[i] == -1 then
+					dazu(x, zielY, z, art, zielTief)
 				else
-					y = bodenAn(W, x, z)
+					local y, _a, tief = bodenAn(W, x, z, frage)
+					dazu(x, y, z, art, tief)
 				end
-				dazu(x, y, z, art)
 			end
 		end
 	end
 	if #punkte < 2 then
 		-- Start und Ziel liegen aufeinander: trotzdem zwei Punkte liefern
-		local y = bodenAn(W, bx, bz)
-		table.insert(punkte, { x = bx, y = y, z = bz, art = punkte[1].art })
+		table.insert(punkte, { x = bx, y = zielY, z = bz, art = punkte[1].art, tief = zielTief })
 	end
 	-- Ende genau setzen (dazu() kann einen fast gleichen Punkt verschluckt haben)
 	local letzter = punkte[#punkte]
@@ -1106,11 +1383,12 @@ function Netz:route(ax: number, az: number, bx: number, bz: number, pause: (() -
 		letzter.art = punkte[#punkte - 1].art
 	end
 
-	-- Vereinfachen, nie über einen Wechsel der Art hinweg
+	-- Vereinfachen, nie über einen Wechsel der Art (oder zwischen Berg und über Tage) hinweg
 	local behalten = { [1] = true, [#punkte] = true }
 	local anfang = 1
 	for i = 2, #punkte do
-		if i == #punkte or punkte[i].art ~= punkte[anfang].art then
+		local wechsel = punkte[i].art ~= punkte[anfang].art or punkte[i].tief ~= punkte[anfang].tief
+		if i == #punkte or wechsel then
 			behalten[i] = true
 			vereinfache(punkte, anfang, i, behalten)
 			anfang = i

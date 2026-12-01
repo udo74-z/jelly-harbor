@@ -50,13 +50,19 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   für die nächsten. Wer umplumpst, lässt den Stamm fallen ("Stamm aufheben" nimmt ihn wieder auf die
   Schulter). Gefällte Bäume wachsen nach. Die Axt hat einen roten Griff und eine breite Schneide; beim
   Tragen hängt sie schräg auf dem Rücken.
+- **Job Bergwerk** (Puddingvulkan): Am Südfuß des Vulkans liegt ein Bergwerk. Am Grubenhaus Spitzhacke
+  und Helm nehmen, im Stollen die markierte Erzader hauen (4 Schläge). Der Erzbrocken springt in den
+  Bauch; mit vollem Bauch (3 Brocken) zur Lore am Eingang und abladen. Kupfer, Eisen, Gold und seltene
+  Gelee-Kristalle bringen verschieden viele Perlen. Der letzte Gang einer Schicht führt in die
+  Kristallhöhle, nach 9 Erzen gibt es den Schicht-Bonus. Ist die Lore voll, rollt sie zum Auskippen
+  hinaus. Wer umplumpst, verliert einen Brocken. Leere Adern wachsen nach.
 - **Ein Job auf einmal**: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst eine
   Warnung. Innerhalb von 6 Sekunden nochmal drücken wechselt den Job. Alle Löhne stehen in
   `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`, `Config.Zeitung`,
-  `Config.Holz`).
+  `Config.Holz`, `Config.Erz`).
 - **Fähigkeiten**: Tempo, Sprungkraft und Gummi-Körper in je 5 Stufen, mit Perlen oder Robux.
   Dazu der Speed-Booster (10 Minuten schneller) und der Game Pass "Turbo-Glibb".
-- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die fünf Jobs
+- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die sechs Jobs
   haben eigene orange-goldene Abzeichen (siehe *Karte und Navigation*).
 - **Navigation**: Auf der großen Karte einen Job, einen Ort oder irgendeine Stelle anklicken und
   "Hinführen" drücken. Leuchtende Pfeile auf dem Boden zeigen dann den Weg über die Straßen.
@@ -135,7 +141,7 @@ Studio. Eigene Bauten in Studio außerhalb des Ordners `Welt` bleiben erhalten.
 | Taste | Aktion |
 | --- | --- |
 | WASD / Leertaste | Laufen / Springen |
-| E | Job annehmen, Paket abliefern oder aufheben, Kiste nehmen, abladen oder aufheben, Beeren pflücken und abgeben, Zeitungen holen und aufheben, Axt nehmen oder zurückhängen, Baum hacken, Stamm tragen, abladen oder aufheben, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
+| E | Job annehmen, Paket abliefern oder aufheben, Kiste nehmen, abladen oder aufheben, Beeren pflücken und abgeben, Zeitungen holen und aufheben, Axt nehmen oder zurückhängen, Baum hacken, Stamm tragen, abladen oder aufheben, Spitzhacke nehmen oder zurückhängen, Erz hauen und abladen, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
 | Auf ein Fähren-Deck laufen | In der Lobby einsteigen (wieder herunterlaufen = aussteigen) |
 | Knopf "Jetzt ablegen" | Nur für den Kapitän (wer zuerst an Bord war): sofort losfahren |
 | F (Controller: R2, Touch: Knopf "Werfen") | Zeitung werfen (nur in der Zeitungsrunde) |
@@ -151,11 +157,12 @@ verdecken würde.
 ## Karte und Navigation
 
 - **Jobs auf der Karte:** Bauch-Kurier (📦 an der Post), Kisten-Schicht (🚚 in den Wabbel-Werken),
-  Beeren-Ernte (🧺 am Hofladen des Beerenhofs), Zeitungsrunde (📰 am Kiosk in Wackelhausen) und
-  Holzfäller (🪓 im Holzfäller-Lager im Wackelwald) haben große orange-goldene Abzeichen, die sanft
-  leuchten. Auf der großen Karte stehen "JOB" und der Name daneben. Läuft ein Job gerade, hat sein
-  Abzeichen einen grünen Haken ✓. In der Liste rechts (Legende) stehen die Jobs ganz oben unter
-  "💼 Jobs", darunter die Orte. Auf schmalen Bildschirmen gibt es dafür Job-Knöpfe in der Titelzeile.
+  Beeren-Ernte (🧺 am Hofladen des Beerenhofs), Zeitungsrunde (📰 am Kiosk in Wackelhausen),
+  Holzfäller (🪓 im Holzfäller-Lager im Wackelwald) und Bergwerk (⛏️ am Südfuß des Puddingvulkans) haben
+  große orange-goldene Abzeichen, die sanft leuchten. Auf der großen Karte stehen "JOB" und der Name
+  daneben. Läuft ein Job gerade, hat sein Abzeichen einen grünen Haken ✓. In der Liste rechts (Legende)
+  stehen die Jobs ganz oben unter "💼 Jobs", darunter die Orte. Auf schmalen Bildschirmen gibt es dafür
+  Job-Knöpfe in der Titelzeile.
 - **Ziel wählen:** Mit **M** die große Karte öffnen und einen Job, einen Ort, den Job-Stern oder
   einfach eine freie Stelle anklicken (am Handy antippen); auch "JOB" und der Name neben einem
   Job-Abzeichen wählen den Job. Es erscheint eine kleine Infokarte mit
@@ -260,7 +267,7 @@ src/
   server/Festland.luau          Baut das Festland im Hintergrund (Straßen, Orte, Gelände, Autos, Natur)
   server/Strassen.luau          Straßen, Brücken, Laternen und Wegweiser auf dem Festland
   server/Zonen/*.luau           Die Orte: Wackelhausen, Puddingvulkan, Wackelwald, Wabbel-Werke, ...
-  server/Gelaende.luau          Hügel, Strände, Wiesen und Berge aus Terrain
+  server/Gelaende.luau          Hügel, Strände, Wiesen und Berge aus Terrain, lässt die Hohlräume (Bergwerk) frei
   server/Natur.luau             Bäume, Büsche, Blumen und Felsen
   server/Atmosphaere.luau       Licht, Himmel, Tag und Nacht, Laternen
   server/Glibb.luau             Verwandelt Spieler und Bewohner in Glibbs
@@ -277,6 +284,8 @@ src/
   server/ZeitungPlan.luau       Zeitungsrunde: welche Häuser, in welcher Reihenfolge
   server/HolzJob.luau           Job Holzfäller (Wackelwald)
   server/Zonen/Holzlager.luau   Holzfäller-Lager mit Hütte, Holzplatz und Baumplätzen
+  server/BergbauJob.luau        Job Bergwerk (Puddingvulkan)
+  server/Zonen/Bergwerk.luau    Bergwerk mit Hof, Grubenhaus, Stollen, Erzgang, Kristallhöhle und Lore
   client/Main.client.luau       Startpunkt auf dem Client, Tasten, harte Landung
   client/Hud.luau               Anzeige: Perlen, Job-Hinweis, Meldungen, Zielmarkierung
   client/ShopUi.luau            Shop-Fenster
@@ -292,6 +301,7 @@ src/
   client/Drehteile.luau         Riesenrad, Karussells, Windmühle und Zahnräder drehen sich
   client/ZeitungUi.luau         Zeitungsrunde: Werfen, Zielring, Ziel-Schilder, fliegende Zeitungen
   client/Holzfaeller.luau       Holzfäller: Fall der Bäume, Arm-Schwung, Splitter
+  client/Bergbau.luau           Bergwerk: Hacken-Schwung, Funken, Adern, Lore-Fahrt
   client/LobbyUi.luau           Lobby-Anzeige: Willkommen, Plätze und Countdown an Bord, Fahrt-Bildschirm
   first/Ankunft.client.luau     Zeigt den Fahrt-Bildschirm nach der Fahrt weiter, bis das Spiel geladen ist
 ```

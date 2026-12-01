@@ -63,6 +63,9 @@ local EINSTELLUNG = {
 	MarkeHoehe = 6, -- die Zielmarke schwebt so hoch über dem Boden
 	MarkeAus = 7, -- näher als das verschwindet die Zielmarke
 	RechenZeit = 0.004, -- Sekunden Rechenzeit pro Bild beim Bau des Straßennetzes
+	-- Bergwerk: Wer über Tage so viel höher steht als das Mundloch-Stück der Route (Bohlen 12,25, Decke
+	-- im Vorbau 24), steht auf dem Hang darüber, nicht davor (siehe naechstesStueck)
+	UeberStollen = 10,
 }
 
 -- Farben (wie im Hud, dazu Minz-Grün für die Navigation)
@@ -257,9 +260,14 @@ local sichtbar = true -- Navi.setzeSichtbar
 local inLobby = false -- Attribut "Bereich" = "Lobby" (Studio: man ist gerade am Fähranleger)
 local jobZielPos: Vector3? = nil -- Attribut JobZielPos (für die Art "JobZiel")
 
--- Die Route als schnelle Zahlenlisten (Punkt i: rx[i], rz[i]; Stück i: laenge[i]; summe[i] = Weg bis Punkt i)
+-- Die Route als schnelle Zahlenlisten (Punkt i: rx[i], rz[i]; Stück i: laenge[i]; summe[i] = Weg bis
+-- Punkt i). ry[i] = Höhe von Punkt i. rTief[i] = Punkt i liegt im Berg (Bergwerk, Weltkarte.imBerg; vom
+-- Wegfinder). ebenen = die Route kennt das (Wegfinder mit Höhen), sonst zählt beim Folgen nur x und z.
 local rx: { number } = {}
 local rz: { number } = {}
+local ry: { number } = {}
+local rTief: { boolean } = {}
+local ebenen = false
 local laenge: { number } = {}
 local summe: { number } = {}
 local punktZahl = 0
@@ -277,6 +285,7 @@ local folge = {
 	ankunftGebiet = nil :: any, -- muss man dafür in dieser Zone/auf dieser Insel sein?
 	zielSeit = 0, -- wann das Ziel gesetzt wurde (Einblenden der Marke)
 	zielY = nil :: number?, -- Bodenhöhe am Ziel
+	selbstTief = nil :: boolean?, -- (Bergwerk) im letzten Bild selbst im Berg? (siehe selbstTief)
 }
 
 ----------------------------------------------------------------------
@@ -285,17 +294,26 @@ local folge = {
 
 -- Höhe des Bodens bzw. der Wasseroberfläche an (x, z) und ob dort Wasser ist.
 -- Auf einem Gehweg aus Weltkarte.Wege (Steg, Werkhof, Hofweg) zählt dessen Oberkante (trocken).
+-- hoehe (wahlweise): so hoch ist man ungefähr (math.huge = über Tage). Im Berg (Weltkarte.imBerg) gilt
+-- dann der Weg unter Tage oder der Boden des Hohlraums, auf dem Hang über dem Stollen der Hang
+-- (Weltkarte.wegGilt, wie im Wegfinder).
 -- W.wasserspiegel meldet in der Stadt (r < STADT.schutz) nie Wasser; der Uferstreifen der Stadtinsel
 -- liegt aber unter dem Meeresspiegel und steht voll Meer: Boden unter W.MEER gilt darum als Wasser.
-local function bodenAn(x: number, z: number): (number?, boolean)
+local function bodenAn(x: number, z: number, hoehe: number?): (number?, boolean)
 	local w = W
 	if not w then
 		return nil, false
 	end
 	if typeof(w.naechsterWeg) == "function" then
-		local okWeg, weg, _, wegY = pcall(w.naechsterWeg, x, z)
+		local okWeg, weg, _, wegY = pcall(w.naechsterWeg, x, z, nil, hoehe)
 		if okWeg and weg ~= nil and istZahl(wegY) then
 			return wegY, false
+		end
+	end
+	if hoehe ~= nil and typeof(w.imBerg) == "function" then
+		local okBerg, hohlraum = pcall(w.imBerg, x, hoehe, z)
+		if okBerg and typeof(hohlraum) == "table" and istZahl(hohlraum.boden) then
+			return hohlraum.boden, false
 		end
 	end
 	local ok, h = pcall(w.hoehe, x, z)
@@ -413,12 +431,17 @@ end
 local function uebernehmeRoute(punkte: { any })
 	table.clear(rx)
 	table.clear(rz)
+	table.clear(ry)
+	table.clear(rTief)
 	table.clear(laenge)
 	table.clear(summe)
 	punktZahl = #punkte
+	ebenen = punkte[1] ~= nil and typeof(punkte[1].tief) == "boolean"
 	for i, p in punkte do
 		rx[i] = p.x
 		rz[i] = p.z
+		ry[i] = if istZahl(p.y) then p.y else math.huge
+		rTief[i] = p.tief == true
 	end
 	summe[1] = 0
 	for i = 1, punktZahl - 1 do
@@ -435,10 +458,36 @@ local function uebernehmeRoute(punkte: { any })
 	folge.zielY = if letzter and istZahl(letzter.y) then letzter.y else folge.zielY
 end
 
--- Gerade Linie (solange das Straßennetz noch nicht fertig ist)
-local function geradeRoute(ax: number, az: number, bx: number, bz: number, ersatzY: number): { any }
-	local ay, nassA = bodenAn(ax, az)
-	local by, nassB = bodenAn(bx, bz)
+-- Ungefähre Höhe des Ziels (fürs Bergwerk, siehe bodenAn): beim Job-Ziel die Höhe aus JobZielPos
+-- (eine Ader im Berg), sonst das Gelände: Ein Ort oder ein Punkt auf der Karte liegt über Tage, auf dem
+-- Hang über dem Stollen also auf dem Hang. Im Vorbau ist der Hang weggeschnitten, dort zählt das
+-- Gelände als im Vorbau (Weltkarte.imBerg), das Ziel liegt dann auf den Bohlen.
+local function zielHoehe(ziel: any): number?
+	local p = jobZielPos
+	if ziel.art == "JobZiel" and p then
+		return p.Y
+	end
+	local w = W
+	if not w or typeof(w.hoehe) ~= "function" then
+		return nil
+	end
+	local ok, h = pcall(w.hoehe, ziel.x, ziel.z)
+	return if ok and istZahl(h) then h else nil
+end
+
+-- Gerade Linie (solange das Straßennetz noch nicht fertig ist).
+-- hoeheA, hoeheB: ungefähre Höhe von Start und Ziel (oder nil, siehe bodenAn)
+local function geradeRoute(
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	ersatzY: number,
+	hoeheA: number?,
+	hoeheB: number?
+): { any }
+	local ay, nassA = bodenAn(ax, az, hoeheA)
+	local by, nassB = bodenAn(bx, bz, hoeheB)
 	local _, nassMitte = bodenAn((ax + bx) / 2, (az + bz) / 2)
 	local art = if nassMitte or (nassA and nassB) then "Wasser" else "Gelaende"
 	return {
@@ -472,10 +521,12 @@ local function rechneRoute(pause: (() -> ())?): boolean
 		return false
 	end
 	local nummer, zx, zz = folge.zielNummer, ziel.x, ziel.z
+	local zy = zielHoehe(ziel)
 	local punkte = nil
 	local n = netz
 	if n then
-		local ok, route = pcall(n.route, n, pos.X, pos.Z, zx, zz, pause)
+		-- mit den Höhen: Wer auf dem Hang über dem Stollen steht, wird nicht durch den Berg geschickt
+		local ok, route = pcall(n.route, n, pos.X, pos.Z, zx, zz, pause, pos.Y, zy)
 		if ok and typeof(route) == "table" and typeof(route.punkte) == "table" and #route.punkte >= 2 then
 			punkte = route.punkte
 		end
@@ -484,7 +535,7 @@ local function rechneRoute(pause: (() -> ())?): boolean
 		return false -- veraltet
 	end
 	if not punkte then
-		punkte = geradeRoute(pos.X, pos.Z, ziel.x, ziel.z, pos.Y - 3)
+		punkte = geradeRoute(pos.X, pos.Z, ziel.x, ziel.z, pos.Y - 3, pos.Y, zy)
 	end
 	uebernehmeRoute(punkte)
 	folge.letzteNeu = os.clock()
@@ -516,11 +567,68 @@ local function neuRoutenSpaeter()
 	end)
 end
 
+-- Ist man selbst im Berg (Bergwerk, Weltkarte.imBerg)? nil, wenn die Route das nicht kennt.
+local function selbstTief(pos: Vector3): boolean?
+	local w = W
+	if not ebenen or not w or typeof(w.imBerg) ~= "function" then
+		return nil
+	end
+	local ok, hohlraum = pcall(w.imBerg, pos.X, pos.Y, pos.Z)
+	return ok and hohlraum ~= nil
+end
+
+-- Liegt (x, z) im Grundriss eines Hohlraums (Weltkarte.Hohlraeume: Vorbau, Stollen, Erzgang, Halle)?
+local function imGrundriss(x: number, z: number): boolean
+	local w = W
+	local liste = if w then w.Hohlraeume else nil
+	if typeof(liste) ~= "table" then
+		return false
+	end
+	for _, k in liste do
+		if x >= k.x0 and x < k.x1 and z >= k.z0 and z < k.z1 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Liegt (x, z) im Grundriss eines Hohlraums, über dem Fels liegt (Gelände über y1: Hauptstollen, Erzgang,
+-- Kristallhöhle; nicht der offene Vorbau)?
+local function unterFels(x: number, z: number): boolean
+	local w = W
+	local liste = if w then w.Hohlraeume else nil
+	if typeof(liste) ~= "table" then
+		return false
+	end
+	for _, k in liste do
+		if x >= k.x0 and x < k.x1 and z >= k.z0 and z < k.z1 then
+			local ok, h = pcall(w.hoehe, x, z)
+			return ok and istZahl(h) and h >= k.y1
+		end
+	end
+	return false
+end
+
 -- Nächster Punkt der Route zu (x, z) in den Stücken von..bis.
--- Liefert Stück, Anteil im Stück (0..1), Abstand und den Fußpunkt.
-local function naechstesStueck(x: number, z: number, von: number, bis: number): (number, number, number, number, number)
+-- tief (wahlweise, selbstTief): Ein Stück zählt dann nur, wenn mindestens ein Ende auf derselben Seite
+-- liegt (im Berg oder über Tage): Wer auf dem Hang über dem Stollen geht, ist nicht auf der Route durch
+-- den Stollen, und wer im Stollen ist, nicht auf einer Route über den Hang. Das Stück durchs Mundloch
+-- (ein Ende im Berg) zählt für wen über Tage nicht, wenn der Fußpunkt im Grundriss eines Hohlraums liegt
+-- und man mehr als UeberStollen über der Route steht (hoehe = Wurzel der Figur; gemessen wird an den
+-- Füßen, höchstens am Boden unter einem, damit ein Sprung nicht zählt): Das ist der Hang neben und
+-- hinter dem Vorbau. Zählt kein Stück, ist der Abstand math.huge. Liefert Stück, Anteil im Stück
+-- (0..1), Abstand und den Fußpunkt.
+local function naechstesStueck(
+	x: number,
+	z: number,
+	von: number,
+	bis: number,
+	tief: boolean?,
+	hoehe: number?
+): (number, number, number, number, number)
 	local bestI, bestT, bestD2 = von, 0, math.huge
 	local bestX, bestZ = rx[von] or x, rz[von] or z
+	local fuss: number? = nil -- eigene Höhe an den Füßen (erst bei Bedarf gemessen)
 	for i = von, bis do
 		local ax, az = rx[i], rz[i]
 		local dx, dz = rx[i + 1] - ax, rz[i + 1] - az
@@ -529,6 +637,20 @@ local function naechstesStueck(x: number, z: number, von: number, bis: number): 
 		local qx, qz = ax + dx * t, az + dz * t
 		local ex, ez = x - qx, z - qz
 		local d2 = ex * ex + ez * ez
+		if tief ~= nil and rTief[i] ~= tief and rTief[i + 1] ~= tief then
+			d2 = math.huge -- andere Seite des Fels
+		elseif tief == false and hoehe and rTief[i] ~= rTief[i + 1] and d2 < bestD2 then
+			local y = ry[i] + (ry[i + 1] - ry[i]) * t
+			if hoehe - 3 - y > EINSTELLUNG.UeberStollen and imGrundriss(qx, qz) then
+				if not fuss then
+					local boden = bodenAn(x, z, math.huge)
+					fuss = if boden then math.min(hoehe - 3, boden) else hoehe - 3
+				end
+				if (fuss :: number) - y > EINSTELLUNG.UeberStollen then
+					d2 = math.huge -- über dem Mundloch auf dem Hang
+				end
+			end
+		end
 		if d2 < bestD2 then
 			bestI, bestT, bestD2, bestX, bestZ = i, t, d2, qx, qz
 		end
@@ -537,20 +659,25 @@ local function naechstesStueck(x: number, z: number, von: number, bis: number): 
 end
 
 -- Die eigene Position auf die Route legen: index, px/pz, rest. Liefert den Abstand zur Route.
-local function projiziere(x: number, z: number, grenze: number): number
+-- tief (wahlweise): selbst im Berg, hoehe: die eigene Höhe (siehe naechstesStueck). Zählt kein Stück,
+-- bleibt die Lage auf der Route, und der Abstand ist math.huge (abseits: es wird neu gerechnet).
+local function projiziere(x: number, z: number, grenze: number, tief: boolean?, hoehe: number?): number
 	if punktZahl < 2 then
 		return 0
 	end
 	local letztes = punktZahl - 1
 	local von = math.clamp(zustand.index - 1, 1, letztes)
 	local bis = math.min(letztes, zustand.index + EINSTELLUNG.Fenster)
-	local i, t, d, qx, qz = naechstesStueck(x, z, von, bis)
+	local i, t, d, qx, qz = naechstesStueck(x, z, von, bis, tief, hoehe)
 	if d > grenze and (von > 1 or bis < letztes) then
 		-- weit weg vom erwarteten Stück: die ganze Route absuchen (z. B. eine Abkürzung genommen)
-		local i2, t2, d2, qx2, qz2 = naechstesStueck(x, z, 1, letztes)
+		local i2, t2, d2, qx2, qz2 = naechstesStueck(x, z, 1, letztes, tief, hoehe)
 		if d2 < d then
 			i, t, d, qx, qz = i2, t2, d2, qx2, qz2
 		end
+	end
+	if d == math.huge then
+		return d
 	end
 	zustand.index = i
 	zustand.px, zustand.pz = qx, qz
@@ -977,17 +1104,23 @@ local function echterBoden(x: number, y: number, z: number, ueberWasser: boolean
 	return if math.abs(treffer - y) <= 2.5 then treffer else y
 end
 
--- Höhe der Route an der Stelle s (Weg ab dem Start) im Stück j
+-- Höhe der Route an der Stelle s (Weg ab dem Start) im Stück j. Ein Stück mit einem Ende im Berg
+-- (Bergwerk) bleibt auf der Höhe der Route (der Wegfinder hat sie alle 10 Studs gemessen), über Tage
+-- wird der Boden über Tage gefragt: Ein Stück über den Hang bleibt auf dem Hang, nie im Stollen.
 local function hoeheAuf(j: number, f: number, x: number, z: number): number
 	local route = zustand.route
 	local a, b = route[j], route[j + 1] or route[j]
 	local y = a.y + (b.y - a.y) * f
+	if ebenen and (a.tief == true or b.tief == true) then
+		return echterBoden(x, y, z, false)
+	end
+	local frage = if ebenen then math.huge else nil
 	if a.art == "Gelaende" then
-		local h = bodenAn(x, z)
+		local h = bodenAn(x, z, frage)
 		y = h or y
 		return echterBoden(x, y, z, false)
 	elseif a.art == "Wasser" then
-		local h, nass = bodenAn(x, z)
+		local h, nass = bodenAn(x, z, frage)
 		if h and nass then
 			y = h
 		end
@@ -1007,9 +1140,13 @@ local function legePfeile()
 	local winkel = math.rad(EINSTELLUNG.PfeilWinkel)
 	local cw, sw = math.cos(winkel), math.sin(winkel)
 	local halb = EINSTELLUNG.PfeilLaenge / 2 - 0.15
+	-- (Bergwerk) Wer über Tage steht, sieht die Pfeile bis in den Vorbau, aber keine unter dem Fels (im
+	-- Stollen unter dem Hang, auf dem man vielleicht gerade steht); die kommen, sobald man im Berg ist
+	local verdeckt = false
+	local oben = ebenen and folge.selbstTief == false
 	for k = 1, EINSTELLUNG.PfeilZahl do
 		local s = start + EINSTELLUNG.PfeilVorne + (k - 1) * EINSTELLUNG.PfeilAbstand
-		if s > summe[n] - 1.5 then
+		if verdeckt or s > summe[n] - 1.5 then
 			pfeilAn[k] = false
 			continue
 		end
@@ -1020,6 +1157,11 @@ local function legePfeile()
 		local f = if l > 1e-6 then math.clamp((s - summe[j]) / l, 0, 1) else 0
 		local x = rx[j] + (rx[j + 1] - rx[j]) * f
 		local z = rz[j] + (rz[j + 1] - rz[j]) * f
+		if oben and (rTief[j] or rTief[j + 1]) and unterFels(x, z) then
+			verdeckt = true
+			pfeilAn[k] = false
+			continue
+		end
 		local ux, uz = 0, 1
 		if l > 1e-6 then
 			ux, uz = (rx[j + 1] - rx[j]) / l, (rz[j + 1] - rz[j]) / l
@@ -1096,7 +1238,7 @@ local function zielBodenY(): number
 	if istZahl(y) then
 		return y :: number
 	end
-	local h = bodenAn(ziel.x, ziel.z)
+	local h = bodenAn(ziel.x, ziel.z, zielHoehe(ziel))
 	if h then
 		folge.zielY = h
 		return h
@@ -1483,7 +1625,9 @@ local function schritt()
 
 	-- Auf die Route legen
 	local grenze = if sitzt then EINSTELLUNG.AbseitsSitzend else EINSTELLUNG.AbseitsZuFuss
-	local abstand = projiziere(pos.X, pos.Z, grenze)
+	local tief = selbstTief(pos)
+	folge.selbstTief = tief
+	local abstand = projiziere(pos.X, pos.Z, grenze, tief, pos.Y)
 	folge.abstand = abstand
 	local dx, dz = ziel.x - pos.X, ziel.z - pos.Z
 	local luft = math.sqrt(dx * dx + dz * dz)
@@ -1496,7 +1640,9 @@ local function schritt()
 			radius = math.max(radius, EINSTELLUNG.AnkunftSitzend)
 		end
 		local gebiet = folge.ankunftGebiet
-		if luft < radius and (gebiet == nil or imGebiet(gebiet, pos.X, pos.Z)) then
+		-- im Stollen unter einem Ziel auf dem Hang (oder umgekehrt) ist man nicht angekommen
+		local andereSeite = tief ~= nil and punktZahl >= 2 and rTief[punktZahl] ~= tief
+		if luft < radius and (gebiet == nil or imGebiet(gebiet, pos.X, pos.Z)) and not andereSeite then
 			angekommen()
 			return
 		end

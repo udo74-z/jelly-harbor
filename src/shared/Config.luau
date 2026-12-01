@@ -109,6 +109,30 @@ Config.Holz = {
 	WachsZeit = 15, -- Sekunden: so lange wächst das Bäumchen zum großen Baum (3 Stufen)
 }
 
+-- Job: Bergwerk am Puddingvulkan (BergbauJob.luau, Bergwerk in Zonen/Bergwerk.luau)
+-- Am Hackenbrett Spitzhacke und Helm nehmen, die markierte Erzader hauen, das Erz im Bauch zur Lore bringen.
+-- Eine Schicht hat "Schicht" Erze, danach gibt es den Schicht-Bonus und der Job ist fertig.
+-- Der letzte Gang einer Schicht führt in die Kristallhöhle. Leere Adern wachsen nach.
+Config.Erz = {
+	Preise = { Kupfer = 6, Eisen = 8, Gold = 12, Kristall = 20 }, -- Perlen pro abgeladenem Erz
+	Gewichte = { -- wie oft eine nachwachsende Ader welche Sorte wird (Summe egal)
+		Gang = { Kupfer = 50, Eisen = 35, Gold = 15 }, -- Hauptstollen und Erzgang
+		Halle = { Kupfer = 15, Eisen = 25, Gold = 30, Kristall = 30 }, -- Kristallhöhle (weiter weg, mehr wert)
+	},
+	Schicht = 9, -- so viele Erze hat eine Schicht
+	SchichtBonus = 20, -- Extra-Perlen, wenn die ganze Schicht geschafft ist
+	Bauch = 3, -- so viele Erzbrocken passen in den Bauch
+	Schlaege = 4, -- so viele Schläge braucht eine Ader
+	SchlagPause = 0.22, -- Sekunden: schnellere Schläge zählen nicht (der Client schwingt nur alle 0,3 s)
+	HauAbstand = 9, -- Studs: so nah muss man beim Hauen an der Ader stehen
+	MaxAbstand = 12, -- Studs: so nah muss man beim Hacke-Nehmen und Abladen sein
+	Auswahl = 3, -- die neue Ader ist zufällig eine der so vielen nächsten freien Adern
+	NachwachsZeit = 15, -- Sekunden von der leeren Ader bis wieder bereit (1/5 leer, dann 3 Stufen Wachsen)
+	LoreVoll = 12, -- so viele Brocken passen in die Lore; ist sie voll, fährt sie zum Auskippen hinaus
+	FahrtDauer = 6, -- Sekunden: Lore rollt hinaus, kippt aus und rollt zurück (nur zum Ansehen)
+	FahrtPause = 30, -- Sekunden: am Schichtende fährt die Lore nur, wenn die letzte Fahrt so lange her ist
+}
+
 -- Umfallen (Ragdoll)
 Config.Ragdoll = {
 	Dauer = 2.5, -- Sekunden am Boden

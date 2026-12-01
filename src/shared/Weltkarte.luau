@@ -317,6 +317,25 @@ Weltkarte.Zonen = {
 			{ x0 = -446, z0 = -562, x1 = -432, z1 = -548 }, -- Holzfäller-Lager: Zugang mit Tor
 		},
 	},
+	-- Bergwerk am Südfuß des Puddingvulkans (Zonen/Bergwerk.luau): ebener Hof, dahinter die Felswand mit
+	-- dem Mundloch. Steht vor dem Puddingvulkan, damit das Plateau vor dem Kegel greift.
+	{
+		id = "Bergwerk",
+		name = "Bergwerk",
+		art = "Rechteck",
+		x0 = -22,
+		z0 = -704,
+		x1 = 22,
+		z1 = -660,
+		hoehe = 12,
+		rand = 8, -- steile Felswand hinter dem Hof (wie ein Steinbruch), darin das Mundloch
+		farbe = Color3.fromRGB(214, 188, 160),
+		bauflaechen = {
+			{ x0 = -26, z0 = -708, x1 = 26, z1 = -656 }, -- Hof mit Grubenhaus, Erzbunker und Mundloch
+			{ x0 = -76, z0 = -674, x1 = -22, z1 = -666 }, -- Kiesweg (endet 8 Studs vor der Fahrbahnmitte)
+			{ x0 = -14, z0 = -732, x1 = 14, z1 = -704 }, -- Hang über dem offenen Schnitt des Vorbaus
+		},
+	},
 	{
 		id = "Puddingvulkan",
 		name = "Puddingvulkan",
@@ -1408,15 +1427,17 @@ do
 		{ id = "Baumhausdorf", name = "Baumhausdorf", x = -575, z = -665, symbol = "🌲" },
 		{ id = "WabbelWerke", name = "Wabbel-Werke", x = 770, z = -95, symbol = "🏭" },
 		{ id = "Beerenhof", name = "Beerenhof", x = -725, z = -95, symbol = "🍓" },
-		-- Startplätze der Festland-Jobs (KistenJob.luau, BeerenJob.luau, ZeitungJob.luau, HolzJob.luau).
-		-- job = Wert des Spieler-Attributs JobArt, solange dieser Job läuft (die Karte zeigt solche Orte als
-		-- Job-Abzeichen).
+		-- Startplätze der Festland-Jobs (KistenJob.luau, BeerenJob.luau, ZeitungJob.luau, HolzJob.luau,
+		-- BergbauJob.luau). job = Wert des Spieler-Attributs JobArt, solange dieser Job läuft (die Karte
+		-- zeigt solche Orte als Job-Abzeichen).
 		{ id = "KistenSchicht", name = "Kisten-Schicht", x = 855.6, z = -72, symbol = "🚚", job = "Kisten" },
 		{ id = "BeerenErnte", name = "Beeren-Ernte", x = -616, z = 16.8, symbol = "🧺", job = "Beeren" },
 		-- Zeitungsrunde: Punkt auf dem Kiosk-Vorplatz vor dem Zeitungsständer
 		{ id = "Zeitungsrunde", name = "Zeitungsrunde", x = 378.8, z = -591, symbol = "📰", job = "Zeitung" },
 		-- Holzfäller: auf dem Lagerplatz, 4,5 Studs vor dem Hackklotz (Richtung Weg)
 		{ id = "HolzLager", name = "Holzfäller-Lager", x = -436, z = -611.5, symbol = "🪓", job = "Holz" },
+		-- Bergwerk: auf dem Bergwerkshof, 5,2 Studs östlich vor dem Hackenbrett am Grubenhaus
+		{ id = "Bergwerk", name = "Bergwerk", x = -5, z = -692, symbol = "⛏️", job = "Erz" },
 		{ id = "Perlenbucht", name = "Perlenbucht", x = -640, z = 268, symbol = "🎡" },
 		{ id = "Muschelinsel", name = "Muschelinsel", x = 360, z = 560, symbol = "🐚" },
 		{ id = "Palmeninsel", name = "Palmeninsel", x = -250, z = 640, symbol = "🌴" },
@@ -1454,6 +1475,10 @@ end
 --           Fährschalter, die Route endet davor).
 --   punkte  Liste von Vector3. y ist die Oberkante der Fläche, wie sie gebaut ist (Hof, Steg,
 --           Treppenstufe, Pflaster); zwischen zwei Punkten verläuft die Höhe gleichmäßig.
+--   unterTage = true (wahlweise): Der Weg liegt im Berg (Bergwerk). Mit bekannter Höhe gilt er nur
+--           im Berg (Weltkarte.imBerg) und dort, wo er offen liegt (Hof, Kiesweg), nicht für wen auf
+--           dem Hang darüber und nicht im Fels neben dem Stollen (Weltkarte.wegGilt; naechsterWeg,
+--           Navi und Wegfinder fragen dafür die Höhe mit).
 -- Nachgeprüft im Gesamtsim mit der gebauten Welt (S/navi/wege/pruef.luau): alle 2 Studs steht nichts
 -- in einer 2 x 4 x 2 großen Kiste auf dem Punkt, und der Boden darunter liegt höchstens 1 Stud von y.
 do
@@ -1821,6 +1846,55 @@ do
 				amBoden(-600, -725, -579, -744, 0.12)
 			),
 		},
+		-- Bergwerk (Zonen/Bergwerk.luau): vom Knoten VulkanFuss über den Kiesweg (Höhen = Kies-Platten) und den
+		-- Hof (Gelände 12) um Erzbunker und Laterne herum ins Mundloch, im Vorbau westlich an der Lore vorbei,
+		-- dann auf den Bohlen (Oberkante 12,25) bis zur Kreuzung. breite 20: Jeder Punkt im Vorbau (auch die
+		-- Rutsche bei x 3,3) und im Stollen bekommt die Bohlen-Höhe und nicht den Hang darüber.
+		{
+			id = "Bergwerkweg",
+			name = "Weg ins Bergwerk",
+			breite = 20,
+			fang = 8,
+			unterTage = true,
+			punkte = {
+				Vector3.new(-84, 8.52, -670),
+				Vector3.new(-76, 8.8, -670),
+				Vector3.new(-62, 9.5, -670),
+				Vector3.new(-48, 9.8, -670),
+				Vector3.new(-34, 10.2, -670),
+				Vector3.new(-22, 12, -670),
+				Vector3.new(-7, 12, -680),
+				Vector3.new(-6, 12, -702),
+				Vector3.new(-5.5, 12.25, -706),
+				Vector3.new(-5.5, 12.25, -722),
+				Vector3.new(0, 12.25, -730),
+				Vector3.new(0, 12.25, -752),
+			},
+		},
+		-- Erzgang quer zum Hauptstollen; die Fläche reicht 3 Studs über das Ostende (Ader E11 an der Stirnwand)
+		{
+			id = "Erzgang",
+			name = "Erzgang im Bergwerk",
+			breite = 12,
+			anschluss = false,
+			gerade = true,
+			ueberstand = 3,
+			unterTage = true,
+			punkte = { Vector3.new(-46, 12.25, -752), Vector3.new(38.9, 12.25, -752) },
+		},
+		-- Kristallhöhle am Westende: Start und Ziel in der Halle gehören zu diesem Weg (Adern an der Westwand
+		-- liegen hinter dem Ende, die Fläche reicht 3 Studs darüber hinaus)
+		{
+			id = "Kristallhoehle",
+			name = "Kristallhöhle im Bergwerk",
+			breite = 16,
+			anschluss = false,
+			gerade = true,
+			ueberstand = 3,
+			unterTage = true,
+			flaeche = { x0 = -74, z0 = -758, x1 = -46, z1 = -742 },
+			punkte = { Vector3.new(-46, 12.25, -750), Vector3.new(-70.9, 12.25, -750) },
+		},
 		-- Holzfäller-Lager (Zonen/Holzlager.luau): von der Mitte der Waldstraße (Fahrbahn-Oberkante
 		-- gemessen 10,748 … 10,77) durch das Tor bis auf den Lagerplatz (endet 11,5 Studs neben dem Hackklotz)
 		{
@@ -1864,10 +1938,51 @@ do
 	end
 end
 
+-- Liegt der Punkt (x, y, z) im Berg, also im Grundriss eines Hohlraums (Weltkarte.Hohlraeume) unter
+-- dessen Oberkante y1? Liefert den Hohlraum oder nil. Die einzige Stelle mit dieser Grenze; y darf
+-- der Boden, die Füße oder die Körpermitte sein, das ergibt dasselbe: Im Berg kommt niemand bis y1
+-- (Decke 24, in der Kristallhöhle 29,8; die Körpermitte springend höchstens etwa 27,5), und der Hang
+-- über Hauptstollen, Erzgang und Kristallhöhle liegt höher (Gelände 34,8 bis 57,2 über y1 28 und 32).
+-- Der Vorbau ist bis y1 40 offen: Wer auf seinem Dach steht, gehört auch zum Vorbau (Weltkarte.hoehe
+-- meldet dort den weggeschnittenen Hang, 12 bis 35, auch das ist im Vorbau).
+function Weltkarte.imBerg(x: number, y: number, z: number): { [string]: any }?
+	for _, k in Weltkarte.Hohlraeume do
+		if x >= k.x0 and x < k.x1 and z >= k.z0 and z < k.z1 then
+			return if y < k.y1 then k else nil
+		end
+	end
+	return nil
+end
+
+-- Außerhalb der Hohlräume liegt ein Weg unter Tage offen (Hof, Kiesweg, vor dem Mundloch), wenn das
+-- Gelände höchstens so viel über seiner Fläche liegt. Höher liegt Fels darauf (der Bergwerkweg ist 20
+-- breit, der Vorbau 24, der Hauptstollen nur 16) oder die Böschung neben dem Vorbau: gemessen auf Hof und
+-- Kiesweg höchstens 2,4, an der Böschung bis 8, im Fels darüber bis 46.
+local UNTER_TAGE_OFFEN = 3
+
+-- Gilt der Weg weg (Fläche an dieser Stelle wegY hoch) an (x, z) für wen in der Höhe hoehe? Wege über
+-- Tage gelten immer, ebenso jeder Weg ohne hoehe (unbekannt: nur x und z zählen). Ein Weg unter Tage
+-- gilt im Grundriss eines Hohlraums nur im Berg (Weltkarte.imBerg, nicht auf dem Hang darüber),
+-- außerhalb nur, wo er offen liegt (UNTER_TAGE_OFFEN). hoehe = -math.huge fragt "unten im Berg",
+-- math.huge "über Tage".
+function Weltkarte.wegGilt(weg: { [string]: any }, wegY: number, x: number, z: number, hoehe: number?): boolean
+	if weg.unterTage ~= true or type(hoehe) ~= "number" then
+		return true
+	end
+	for _, k in Weltkarte.Hohlraeume do
+		if x >= k.x0 and x < k.x1 and z >= k.z0 and z < k.z1 then
+			return Weltkarte.imBerg(x, hoehe, z) ~= nil
+		end
+	end
+	return Weltkarte.hoehe(x, z) - wegY <= UNTER_TAGE_OFFEN
+end
+
 -- Nächster Weg aus Weltkarte.Wege, auf dessen Fläche (x, z) liegt (Abstand zur Mittellinie
 -- höchstens breite / 2, oder höchstens maxAbstand, wenn angegeben). Liefert Weg, Abstand und
 -- die Höhe der Fläche an der nächsten Stelle der Mittellinie, oder nil.
-function Weltkarte.naechsterWeg(x: number, z: number, maxAbstand: number?)
+-- hoehe (wahlweise): so hoch ist der Punkt. Dann zählen Wege unter Tage nur, wo sie für ihn gelten
+-- (Weltkarte.wegGilt: nicht auf dem Hang über dem Stollen). Ohne hoehe zählt jeder Weg (nur x und z).
+function Weltkarte.naechsterWeg(x: number, z: number, maxAbstand: number?, hoehe: number?)
 	local best, bestD, bestY = nil, math.huge, nil
 	for _, weg in Weltkarte.Wege do
 		local h = weg.huelle
@@ -1897,7 +2012,10 @@ function Weltkarte.naechsterWeg(x: number, z: number, maxAbstand: number?)
 					hinterEnde = (i == 1 and laengs < 0) or (i == #p - 1 and laengs > l2)
 				end
 				if d <= grenze and d < bestD and not hinterEnde then
-					best, bestD, bestY = weg, d, mische(a.Y, b.Y, t)
+					local y = mische(a.Y, b.Y, t)
+					if Weltkarte.wegGilt(weg, y, x, z, hoehe) then
+						best, bestD, bestY = weg, d, y
+					end
 				end
 			end
 		end
@@ -1931,6 +2049,45 @@ do
 		)
 	end
 	Weltkarte.GelaendeBereiche = bereiche
+end
+
+----------------------------------------------------------------------
+-- Hohlräume im Gelände (Bergwerk)
+----------------------------------------------------------------------
+-- Gelaende.luau lässt diese Zellen leer, Zonen/Bergwerk.luau kleidet sie mit Teilen aus (Bohlen-Oberkante
+-- 12,25 = Feld boden). Achsparallele Kisten auf dem 4er-Raster; y0 = 8, damit der gezeichnete
+-- Terrain-Boden (bei etwa 10) unter den Bohlen bleibt. Der Vorbau ist bis über den Hang offen (sein
+-- Satteldach deckt ab), sonst bliebe dort nur eine dünne Gelände-Schicht. Weltkarte.hoehe bleibt die
+-- Oberfläche des Hangs darüber.
+Weltkarte.Hohlraeume = {
+	{ id = "Vorbau", x0 = -12, x1 = 12, y0 = 8, y1 = 40, z0 = -728, z1 = -704, boden = 12.25 },
+	{ id = "Hauptstollen", x0 = -8, x1 = 8, y0 = 8, y1 = 28, z0 = -744, z1 = -728, boden = 12.25 },
+	{ id = "Erzgang", x0 = -44, x1 = 44, y0 = 8, y1 = 28, z0 = -760, z1 = -744, boden = 12.25 },
+	{ id = "Kristallhoehle", x0 = -76, x1 = -44, y0 = 8, y1 = 32, z0 = -760, z1 = -740, boden = 12.25 },
+}
+
+-- Freie Punkte fürs Navi (Wegfinder): kein Weg in der Welt, nur Knoten im Straßennetz, querfeldein
+-- verbunden. Am Bergwerk führt jede gerade Linie vom Hang neben oder hinter dem Vorbau zum Hof über den
+-- Vorbau (unpassierbar), und die Knoten im Hof liegen mehr als 12 tiefer (Wegfinder: HoehenSprung). Ohne
+-- diese Punkte ging die Route vom Hang 30 Studs neben dem Mundloch bis 900 Studs um den Hügel. Darum:
+-- je Seite ein Punkt am Fuß der Böschung vor der Vorderkante (Hof, Gelände 12; westlich hinter dem
+-- Grubenhaus, das bei z -701 beginnt) und einer auf dem Hang neben der Rückseite (z -731, außerhalb von
+-- Vorbau und Hauptstollen).
+Weltkarte.Freipunkte = {
+	{ id = "VorbauOstVorn", x = 16, z = -703 },
+	{ id = "VorbauOstHinten", x = 15, z = -731 },
+	{ id = "VorbauWestVorn", x = -15, z = -703 },
+	{ id = "VorbauWestHinten", x = -15, z = -731 },
+}
+
+-- Liegt der Punkt in einem Hohlraum? Liefert die Kiste oder nil (für Gelaende.luau und Prüfwerkzeuge)
+function Weltkarte.imHohlraum(x: number, y: number, z: number): { [string]: any }?
+	for _, h in Weltkarte.Hohlraeume do
+		if x >= h.x0 and x < h.x1 and y >= h.y0 and y < h.y1 and z >= h.z0 and z < h.z1 then
+			return h
+		end
+	end
+	return nil
 end
 
 return Weltkarte

@@ -181,6 +181,12 @@ local JOB_INFO = {
 		text = "Bäume fällen und die Stämme zum Holzplatz tragen",
 		lohn = nil :: string?,
 	},
+	Erz = {
+		titel = "Bergwerk",
+		kurz = "Erz",
+		text = "Im Bergwerk Erz hauen und zur Lore bringen",
+		lohn = nil :: string?,
+	},
 }
 
 -- Lohn-Zeilen aus ReplicatedStorage.Shared.Config lesen (geschützt: fehlt etwas, bleibt lohn leer)
@@ -223,6 +229,21 @@ local function ladeJobLohn()
 		local bonus = if zahl(C.Holz, "AuftragBonus") then " + Auftrags-Bonus" else ""
 		JOB_INFO.Holz.lohn = string.format("%d Perlen pro Stamm%s", stamm, bonus)
 	end
+	-- Bergwerk: Preise je Erzsorte (Tabelle), darum "6 bis 20 Perlen pro Erz"
+	local preise = if type(C.Erz) == "table" and type(C.Erz.Preise) == "table" then C.Erz.Preise else nil
+	if preise then
+		local klein, gross = math.huge, -math.huge
+		for _, p in preise do
+			if type(p) == "number" then
+				klein, gross = math.min(klein, p), math.max(gross, p)
+			end
+		end
+		if klein <= gross then
+			local bonus = if zahl(C.Erz, "SchichtBonus") then " + Schicht-Bonus" else ""
+			local spanne = if klein == gross then tostring(klein) else string.format("%d bis %d", klein, gross)
+			JOB_INFO.Erz.lohn = string.format("%s Perlen pro Erz%s", spanne, bonus)
+		end
+	end
 end
 
 -- Grammatik für "im …": in welchem Gebiet liegt etwas? (Schlüssel = Name der Zone/Insel)
@@ -233,6 +254,7 @@ local IN_GEBIET = {
 	Beerenhof = "auf dem Beerenhof",
 	Wackelwald = "im Wackelwald",
 	Puddingvulkan = "am Puddingvulkan",
+	Bergwerk = "am Puddingvulkan",
 	Perlenbucht = "in der Perlenbucht",
 	["Zuckerguss-Gipfel"] = "am Zuckerguss-Gipfel",
 	Muschelinsel = "auf der Muschelinsel",
@@ -2625,12 +2647,15 @@ local function istInsel(zone: any?): boolean
 end
 
 -- Liegt (x, z) auf einem Gehweg aus Weltkarte.Wege (Steg, Hof)? Dort steht man trocken.
+-- Ein Punkt auf der Karte liegt über Tage: gefragt wird mit der Geländehöhe, die Wege im Berg
+-- (Bergwerk) unter dem Hang zählen dann nicht (im Vorbau schon, Weltkarte.wegGilt).
 local function aufWeg(x: number, z: number): boolean
 	local W = Welt
 	if not (W and type(W.naechsterWeg) == "function") then
 		return false
 	end
-	local ok, weg = pcall(W.naechsterWeg, x, z)
+	local okH, h = pcall(W.hoehe, x, z)
+	local ok, weg = pcall(W.naechsterWeg, x, z, nil, if okH and type(h) == "number" then h else nil)
 	return ok and weg ~= nil
 end
 

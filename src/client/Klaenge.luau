@@ -323,6 +323,64 @@ REZEPTE.StapelWeg = {
 	dauer = 1,
 }
 
+------------------------------------------------ Bergwerk (BergbauJob.luau, Bergbau.luau)
+-- ErzPlopp, ErzKling, ErzRein und HackeAuf schickt der Server; ErzSchlag und LoreRumpel spielt Bergbau.luau
+-- selbst (auch bei anderen Spielern in der Nähe, mit denselben Grenzen wie die Holz-Hiebe).
+-- Hacke trifft Erz: helles "Pink" auf Stein, wird mit jedem Schlag etwas höher (wert = 1 bis 4)
+REZEPTE.ErzSchlag = {
+	datei = "metalstone3.mp3",
+	laut = 0.3,
+	tempo = { 1.05, 1.15 },
+	abstand = 0.15,
+	ort = "Figur",
+	proWert = 0.05,
+	wertMax = 4,
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.02, tempo = 1.4, laut = 0.5, datei = "stone.mp3" } },
+}
+-- Erzbrocken springt in den Bauch: Steinchen und ein weiches Plopp
+REZEPTE.ErzPlopp = {
+	datei = "stone2.mp3",
+	laut = 0.26,
+	tempo = { 1.3, 1.4 },
+	abstand = 0.2,
+	ort = "Figur",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.05, tempo = 1.2, laut = 0.7, datei = "paintball.wav" } },
+}
+-- Gold (wert 1) oder Gelee-Kristall (wert 2): glitzerndes Klingen, zwei Töne nach oben
+REZEPTE.ErzKling = {
+	datei = "ice2.mp3",
+	laut = 0.22,
+	tempo = { 1.5, 1.5 },
+	abstand = 0.3,
+	ort = "Oberflaeche",
+	proWert = 0.15,
+	wertMax = 2,
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.12, tempo = 1.26, laut = 0.8, datei = "electronicpingshort.wav" } },
+}
+-- Brocken kullert in die Lore: Metall und Stein, höher je voller die Lore (wert = Füllung 1 bis 12)
+REZEPTE.ErzRein = {
+	datei = "metal.mp3",
+	laut = 0.22,
+	tempo = { 1.2, 1.28 },
+	abstand = 0.1,
+	ort = "Figur",
+	proWert = 0.03,
+	wertMax = 12,
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.04, tempo = 1.1, laut = 0.7, datei = "stone2.mp3" } },
+}
+-- Spitzhacke genommen oder zurückgehängt: kurzes Metall-Klirren (tiefer als AxtAuf)
+REZEPTE.HackeAuf = { datei = "metal3.mp3", laut = 0.2, tempo = { 1.15, 1.25 }, abstand = 0.4, ort = "Figur" }
+-- Lore rollt: Rattern über die Schwellen und ein tiefes Grollen
+REZEPTE.LoreRumpel = {
+	datei = "clickfast.mp3",
+	laut = 0.24,
+	tempo = { 0.55, 0.6 },
+	abstand = 1,
+	ort = "Figur",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0, tempo = 0.5, laut = 0.6, datei = "bass.mp3" } },
+	dauer = 3,
+}
+
 ------------------------------------------------ Navigation (große Karte und Navi.luau)
 -- Ziel auf der großen Karte angeklickt: weicher, kurzer Klick
 REZEPTE.NaviAuswahl = {
@@ -391,6 +449,11 @@ local SERVER_KLAENGE = {
 	StammPlumps = true,
 	StammAb = true,
 	AxtAuf = true,
+	-- Bergwerk (BergbauJob.luau); ErzSchlag und LoreRumpel spielt Bergbau.luau selbst
+	ErzPlopp = true,
+	ErzKling = true,
+	ErzRein = true,
+	HackeAuf = true,
 }
 
 -- Standard-Klänge der Figuren (Roblox-Skript "RbxCharacterSounds"), weich und wabbelig umgestimmt.

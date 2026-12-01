@@ -557,9 +557,32 @@ local function berechneStueck(s)
 		return nil, "Meer"
 	end
 
-	-- 3) Höhenbereich nur so groß wie nötig (auf 4 gerastert), unten mit 8 Studs Abstand zur
-	-- tiefsten Stelle des Stücks und seiner Nachbarspalten
+	-- Hohlräume (Bergwerk, Weltkarte.Hohlraeume): je Spalte die Höhen merken, die leer bleiben.
+	-- Nur Stücke, die eine Hohlraum-Kiste berühren, bekommen d.hohl; alle anderen bleiben wie vorher.
 	local tiefster = math.min(minB, minRand)
+	for _, k in Weltkarte.Hohlraeume or {} do
+		if k.x1 > x0 and k.x0 < x0 + STUECK and k.z1 > z0 and k.z0 < z0 + STUECK then
+			d.hohl = d.hohl or {}
+			for i = 1, N do
+				local x = x0 + (i - 1) * AUFLOESUNG + HALB
+				if x > k.x0 and x < k.x1 then
+					for j = 1, N do
+						local z = z0 + (j - 1) * AUFLOESUNG + HALB
+						if z > k.z0 and z < k.z1 then
+							local idx = (i - 1) * N + j
+							d.hohl[idx] = d.hohl[idx] or {}
+							table.insert(d.hohl[idx], { k.y0, k.y1 })
+						end
+					end
+				end
+			end
+			-- unter dem Boden des Hohlraums soll noch Fels liegen
+			tiefster = math.min(tiefster, k.y0 - 8)
+		end
+	end
+
+	-- 3) Höhenbereich nur so groß wie nötig (auf 4 gerastert), unten mit 8 Studs Abstand zur
+	-- tiefsten Stelle des Stücks und seiner Nachbarspalten (und unter einem Hohlraum)
 	local unten = rasterAb(tiefster - 8)
 	if tiefster < 40 then
 		-- bis zum alten Meeresboden hinunter, damit unter dem Land kein altes Meerwasser bleibt
@@ -616,6 +639,21 @@ local function fuelleSpalte(d, idx: number, i: number, j: number, ny: number, fe
 		local yb = unten + (yi - 1) * AUFLOESUNG -- Unterkante der Zelle
 		if yb >= hoechste then
 			break -- darüber nur noch Luft (ist schon so vorbelegt)
+		end
+		-- Hohlraum (Bergwerk): Zellen, deren Mitte in einer Kiste liegt, bleiben Luft
+		local spannen = d.hohl and d.hohl[idx]
+		if spannen then
+			local mitte = yb + HALBE_ZELLE
+			local leer = false
+			for _, sp in spannen do
+				if mitte > sp[1] and mitte < sp[2] then
+					leer = true
+					break
+				end
+			end
+			if leer then
+				continue -- Luft (die Felder sind mit Luft vorbelegt)
+			end
 		end
 		local yt = yb + AUFLOESUNG -- Oberkante der Zelle
 		local fest = fuellungBis(h, yb)

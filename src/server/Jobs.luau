@@ -80,7 +80,8 @@ end
 
 -- Klang-Signal an den Client (Remote "Klang"), der spielt dazu einen passenden Ton.
 -- Namen: JobStart, Schlupp, Pflueck, KisteAuf, KisteAb, Plopp, Abgeliefert, Bonus, Nein,
--- ZeitungWurf, ZeitungLand, ZeitungRein, ZeitungVoll, ZeitungAuf, StammAuf, StammPlumps, StammAb, AxtAuf.
+-- ZeitungWurf, ZeitungLand, ZeitungRein, ZeitungVoll, ZeitungAuf, StammAuf, StammPlumps, StammAb, AxtAuf,
+-- ErzPlopp, ErzKling, ErzRein, HackeAuf.
 -- wert (Zahl, darf fehlen): z. B. Beeren im Bauch, abgeladene Kisten oder bezahlte Perlen.
 function Jobs.klang(player: Player, name: string, wert: number?)
 	local r = remotes and remotes.Klang
