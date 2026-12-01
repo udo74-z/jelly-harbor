@@ -59,7 +59,7 @@ end
 local BLOCK, BALL = Enum.PartType.Block, Enum.PartType.Ball
 local HOLZ, PLASTIK, METALL = Enum.Material.Wood, Enum.Material.SmoothPlastic, Enum.Material.Metal
 
--- Die 9 Teile. Der Stiel steht zuerst: an ihm hängen später alle anderen (WeldConstraint).
+-- Die 9 Teile. Der Stiel steht zuerst: an ihm hängen später alle anderen (Weld "AxtTeil").
 -- Gesamt 3,96 Studs lang, Kopf 1,82 breit und 1,70 hoch.
 local TEILE: { TeilPlan } = {
 	plan("Stiel", BLOCK, Vector3.new(0, 1, 0), Vector3.new(0.3, 3.5, 0.3), FARBE.Stiel, HOLZ),
@@ -112,8 +112,11 @@ function Axt.zwischenC0(ruheC0: CFrame, a: number): CFrame
 end
 
 -- Baut die Axt. massstab: Größe (1 = getragene Axt), verankert: true = Deko (verankert, ohne Welds),
--- sonst lose und masselos, alle Teile mit WeldConstraint am Stiel. lage: CFrame des Griffpunkts.
+-- sonst lose und masselos, alle Teile mit einem Weld "AxtTeil" am Stiel. lage: CFrame des Griffpunkts.
 -- Kein Teil kollidiert, wird abgefragt oder berührt; keine Schatten (kleine Teile).
+-- Warum Weld und kein WeldConstraint: Die Axt wird außerhalb der Welt gebaut. Ein WeldConstraint merkt sich
+-- den Abstand erst, wenn die Axt in der Welt ist; setzt HolzJob vorher nur den Stiel an die Hand, bliebe der
+-- Kopf am Ursprung hängen (die Axt war ein Stock). Ein Weld hat seinen Abstand fest im C0.
 function Axt.baue(massstab: number?, verankert: boolean?, lage: CFrame?): Model
 	local s = massstab or 1
 	local fest = verankert == true
@@ -121,6 +124,7 @@ function Axt.baue(massstab: number?, verankert: boolean?, lage: CFrame?): Model
 	local m = Instance.new("Model")
 	m.Name = if fest then "DekoAxt" else "HolzAxt"
 	local stiel: BasePart? = nil
+	local stielLage = CFrame.identity -- Plan-Lage des Stiels (für den C0 der anderen Teile)
 	for _, t in TEILE do
 		-- feste Klassennamen aus der Liste oben ("Part" oder "WedgePart")
 		local p = Instance.new(t.klasse) :: any
@@ -140,15 +144,21 @@ function Axt.baue(massstab: number?, verankert: boolean?, lage: CFrame?): Model
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.CFrame = basis * CFrame.new(t.mitte * s) * t.drehung
+		local teilLage = basis * CFrame.new(t.mitte * s) * t.drehung
+		p.CFrame = teilLage
 		p.Parent = m
 		if not stiel then
 			stiel = p -- das erste Teil der Liste
+			stielLage = teilLage
 		elseif not fest then
-			-- erst festschweißen, wenn das Teil schon richtig liegt
-			local w = Instance.new("WeldConstraint")
+			-- Fester Abstand zum Stiel im C0 (C1 = Grundstellung). Nicht "GlibbWeld" nennen: Wackeln.luau
+			-- verändert alle GlibbWelds. Der Weld hängt am Teil, nicht am Stiel (dort sucht man den AxtWeld).
+			local w = Instance.new("Weld")
+			w.Name = "AxtTeil"
 			w.Part0 = stiel
 			w.Part1 = p
+			w.C0 = stielLage:Inverse() * teilLage
+			w.C1 = CFrame.identity
 			w.Parent = p
 		end
 	end

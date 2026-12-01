@@ -645,7 +645,7 @@ local function faeustlingC0(character: Model, hand: BasePart): CFrame
 	return CFrame.new()
 end
 
--- Die getragene Axt: 9 lose, masselose Teile, mit WeldConstraints am "Stiel" (Shared/Axt.luau)
+-- Die getragene Axt: 9 lose, masselose Teile, mit Welds "AxtTeil" am "Stiel" (Shared/Axt.luau)
 local function baueAxt(): Model
 	return Axt.baue(1, false)
 end
@@ -681,11 +681,22 @@ local function halteAxt(player: Player, a: Auftrag, inHand: boolean)
 		weld.Parent = stiel
 	end
 	local w = weld :: Weld
-	-- Nur beim ersten Mal (Axt noch nicht an der Figur) selbst hinsetzen. Hängt sie schon am Glibb,
-	-- würde ein CFrame am Stiel die ganze Figur mitdrehen und versetzen; dann setzt der Weld allein um.
+	-- Nur beim ersten Mal (Axt noch nicht an der Figur) selbst hinsetzen, und zwar ALLE Teile (wie
+	-- BergbauJob.anheften): Außerhalb der Welt nimmt der Stiel die anderen Teile nicht mit. Hängt sie schon
+	-- am Glibb, würde ein CFrame am Stiel die ganze Figur mitdrehen und versetzen; dann setzt der Weld allein um.
 	local c1 = Axt.STIEL_MITTE:Inverse() -- der Weld greift den Stiel am Griffpunkt, nicht in seiner Mitte
 	if axt.Parent ~= character then
-		stiel.CFrame = teil0.CFrame * c0 * Axt.STIEL_MITTE -- = Part0 * C0 * C1:Inverse()
+		local ziel = teil0.CFrame * c0 * Axt.STIEL_MITTE -- = Part0 * C0 * C1:Inverse()
+		-- Lagen relativ zum Stiel merken, bevor sich etwas bewegt
+		local lagen = {}
+		for _, p in axt:GetDescendants() do
+			if p:IsA("BasePart") then
+				table.insert(lagen, { p, stiel.CFrame:ToObjectSpace(p.CFrame) })
+			end
+		end
+		for _, l in lagen do
+			l[1].CFrame = ziel * l[2]
+		end
 	end
 	w.Part0 = teil0
 	w.Part1 = stiel

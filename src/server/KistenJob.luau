@@ -126,24 +126,41 @@ local function teil(name: string, groesse: Vector3, farbe: Color3, material: Enu
 	return p
 end
 
--- Neue Gelee-Kiste: helles Holz, rosa Klebeband, vorne ein Gelee-Fenster. Die Kleinteile sind fest
--- an den Kistenkörper geschweißt (WeldConstraint), bewegt wird nur der Körper.
+-- Neue Gelee-Kiste: helles Holz, rosa Klebeband, vorne ein Gelee-Fenster. Die Kleinteile hängen mit
+-- einem Weld "KistenTeil" (fester Abstand im C0) am Kistenkörper, bewegt wird nur der Körper.
+-- Kein WeldConstraint: Die Kiste entsteht außerhalb der Welt, ein WeldConstraint merkt sich den Abstand
+-- erst in der Welt und Band und Fenster blieben am Ursprung hängen. Der Weld steckt im Kleinteil, nicht
+-- im Körper: So räumt loesen() (löscht die Welds direkt im Körper) ihn nie weg.
 local function neueKiste(): Part
 	local koerper = teil("GeleeKiste", KISTE, FARBE.Holz, Enum.Material.WoodPlanks)
 	local band =
 		teil("Klebeband", Vector3.new(0.42, KISTE.Y + 0.04, KISTE.Z + 0.04), FARBE.Band, Enum.Material.SmoothPlastic)
 	local fenster = teil("Geleefenster", Vector3.new(0.5, 0.55, 0.06), FARBE.Gelee, Enum.Material.Glass)
 	fenster.Transparency = 0.25
-	band.CFrame = koerper.CFrame
-	fenster.CFrame = koerper.CFrame * CFrame.new(-0.5, 0.05, -KISTE.Z / 2 - 0.02)
-	for _, kind in { band, fenster } do
-		local w = Instance.new("WeldConstraint")
+	for _, k in { { band, CFrame.new() }, { fenster, CFrame.new(-0.5, 0.05, -KISTE.Z / 2 - 0.02) } } do
+		local kind, versatz = k[1], k[2]
+		kind.CFrame = koerper.CFrame * versatz
+		local w = Instance.new("Weld")
+		w.Name = "KistenTeil"
 		w.Part0 = koerper
 		w.Part1 = kind
+		w.C0 = versatz
 		w.Parent = kind
 		kind.Parent = koerper
 	end
 	return koerper
+end
+
+-- Kiste an eine Lage setzen, die Kleinteile gleich mit (eine neue Kiste ist noch nicht in der Welt, dort
+-- bewegt der Körper sie nicht mit). Nur aufrufen, solange die Kiste nicht am Glibb hängt (loesen() vorher).
+local function kisteHinsetzen(k: BasePart, lage: CFrame)
+	k.CFrame = lage
+	for _, kind in k:GetChildren() do
+		local w = kind:FindFirstChild("KistenTeil")
+		if kind:IsA("BasePart") and w and w:IsA("Weld") then
+			kind.CFrame = lage * w.C0
+		end
+	end
 end
 
 -- Alles, was die Kiste mit dem Glibb oder dem Boden verbindet, entfernen (Trage-Weld, Prompt)
@@ -190,7 +207,7 @@ local function tragen(player: Player, s: Schicht): boolean
 	loesen(k)
 	k.Anchored = false
 	nurDeko(k)
-	k.CFrame = brust.CFrame * TRAGE_VERSATZ
+	kisteHinsetzen(k, brust.CFrame * TRAGE_VERSATZ)
 	local weld = Instance.new("Weld")
 	weld.Part0 = brust
 	weld.Part1 = k
