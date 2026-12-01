@@ -46,8 +46,10 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
 - **Job Holzfäller** (Wackelwald): Im Holzfäller-Lager an der Waldstraße die Axt vom Hackklotz nehmen.
   Ein Baum bekommt ein oranges Band: Hack ihn um (6 Hiebe), er fällt von dir weg. Trag den Stamm auf
   der Schulter zum Holzplatz. Für jeden Stamm gibt es Perlen und nach 3 Stämmen einen Auftrags-Bonus,
-  dann ist der Auftrag fertig. Wer umplumpst, lässt den Stamm fallen ("Stamm aufheben" nimmt ihn wieder
-  auf die Schulter). Gefällte Bäume wachsen nach.
+  dann ist der Auftrag fertig. Dann werden deine Stämme vom Holzplatz abgeholt, und der Platz ist frei
+  für die nächsten. Wer umplumpst, lässt den Stamm fallen ("Stamm aufheben" nimmt ihn wieder auf die
+  Schulter). Gefällte Bäume wachsen nach. Die Axt hat einen roten Griff und eine breite Schneide; beim
+  Tragen hängt sie schräg auf dem Rücken.
 - **Ein Job auf einmal**: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst eine
   Warnung. Innerhalb von 6 Sekunden nochmal drücken wechselt den Job. Alle Löhne stehen in
   `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`, `Config.Zeitung`,
@@ -250,6 +252,7 @@ src/
   shared/Fahrzeugmodelle.luau   Autos aus Grundformen (Kleinwagen, Kombi, Pickup, Bus, Traktor ...)
   shared/Spielmodus.luau        Welche Art Server: Lobby, Spiel oder Studio
   shared/Zeitungswurf.luau      Flugbahn und Zielhilfe der Zeitungsrunde (Server und Client)
+  shared/Axt.luau               Die Holzfäller-Axt aus Grundformen (Hand, Rücken, Hackklotz)
   server/Main.server.luau       Startpunkt auf dem Server
   server/LobbyBau.luau          Baut die Lobby "Wackelkai" mit den Fähren und den Rückfahrt-Anleger
   server/Lobby.luau             Einsteigen, Countdown, Fahrt ins eigene Spiel, Rückfahrt, 5-Spieler-Grenze

@@ -12,6 +12,11 @@
 --   Nr, Zustand ("Bereit", "Reserviert", "Faellt", "Waechst"), Besitzer (UserId, 0 = keiner), Hiebe,
 --   Basis (Vector3), FallRichtung (Grad), FallStart (Serverzeit), LiegeCFrame (CFrame), Massstab
 -- Spieler-Attribut HolzTraegt (true, solange er einen Stamm trägt), Figur-Attribut HolzAxt (true mit Axt).
+-- Die Axt (Shared/Axt.luau) hängt mit dem Weld "AxtWeld" an der rechten Hand (C0 = Griffpunkt,
+-- C1 = Stiel-Mitte) oder beim Tragen am UpperTorso.
+-- Abgeladene Stämme (Tag HolzStapel, Modell StapelStamm): Attribute Besitzer (UserId), Platz (1 … 6) und
+-- Abholen (Serverzeit, ab der sie verschwinden). Endet ein Auftrag (geschafft oder abgebrochen), holt
+-- abholenNach 1,5 s später die Stämme dieses Spielers ab.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -19,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Axt = require(ReplicatedStorage.Shared.Axt)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
@@ -34,18 +40,18 @@ local TAG_ABLAGE = "HolzAblage"
 local TAG_BAUMPLATZ = "HolzBaumplatz"
 local TAG_BAUM = "HolzBaum"
 local TAG_STAMM = "HolzStamm"
+local TAG_STAPEL = "HolzStapel" -- abgeladene Stämme auf dem Holzplatz (Attribute Besitzer, Platz, Abholen)
 
--- Halterungen (geschätzt, in Studio nachstellen):
--- GRIFF: Axt im rechten Fäustling (Kopf nach vorn oben), RUECKEN: Axt auf dem Rücken beim Tragen,
+-- Halterungen: Axt-Lagen kommen aus Shared/Axt.luau (GRIFF_RUHE in der Hand, RUECKEN beim Tragen).
 -- TRAGE_STAMM: Stamm quer über den Schultern (X-Achse des Stamms = Schulterlinie)
-local GRIFF = CFrame.new(0, -0.35, -0.2) * CFrame.Angles(math.rad(-90), 0, 0)
-local RUECKEN = CFrame.new(0.4, 0.2, 0.8) * CFrame.Angles(0, 0, math.rad(-35))
 local TRAGE_STAMM = CFrame.new(0, 1.35, 0.25)
 
 local STAMM = 9 -- Länge des liegenden Stamms (beginnt 1 Stud neben der Stumpfmitte)
 local KRONE = 13 -- so weit reicht die Krone beim Fallen
 local FREI_ABSTAND = 2.6 -- so weit muss ein fallender Baum von anderen liegenden Stämmen bleiben
-local MAX_STAPEL = 6 -- so viele Stämme bleiben auf dem Holzplatz liegen
+local MAX_STAPEL = 6 -- so viele Plätze hat der Holzplatz (3 unten, 2 darüber, 1 oben)
+local ABHOL_WARTEN = 1.5 -- Sekunden nach dem Ende eines Auftrags, bis die Stämme des Spielers abgeholt werden
+local ABHOL_DAUER = 0.7 -- so lange schrumpfen sie (Holzfaeller.luau: ABHOL_ANIM 0,6), dann löscht der Server sie
 local AUFRECHT = CFrame.Angles(0, 0, math.rad(90)) -- dreht die Zylinder-Achse (X) nach oben
 
 local SYMBOL_BAUM = "🌲"
@@ -57,9 +63,6 @@ local FARBE = {
 	Wurzel = Color3.fromRGB(100, 68, 44),
 	Schnitt = Color3.fromRGB(226, 190, 140),
 	Markierung = Color3.fromRGB(255, 140, 40),
-	Stiel = Color3.fromRGB(176, 124, 84),
-	Kopf = Color3.fromRGB(120, 128, 150),
-	Schneide = Color3.fromRGB(210, 216, 226),
 	-- Grüntöne wie die Waldbäume der Natur (Natur.luau WALD_GRUEN)
 	Kronen = {
 		Color3.fromRGB(122, 192, 118),
@@ -157,8 +160,20 @@ local ordner: Folder? = nil -- alle Teile, die der Job in der Welt baut
 local axtStelle: BasePart? = nil
 local ablage: BasePart? = nil
 local ablagePos: Vector3? = nil
-local stapel: { Model } = {} -- Stämme auf dem Holzplatz (älteste zuerst)
+type StapelStamm = {
+	modell: Model,
+	besitzer: Player?, -- wer ihn abgeladen hat
+	platz: number, -- 1 … MAX_STAPEL (Index in PLAETZE); 0 = Platz schon frei (wird gerade abgeholt)
+	drehung: number, -- kleine Zufallsdrehung in Grad, bleibt beim Nachrutschen
+	nr: number, -- Ankunft (stapelZahl), kleiner = älter
+	weg: boolean, -- wird gerade abgeholt
+	zeit: number, -- Workspace:GetServerTimeNow() beim Ablegen
+	abholSoll: number?, -- Serverzeit, ab der abholenNach ihn abholt (nil = noch nicht geplant)
+}
+local stapel: { StapelStamm } = {} -- Stämme auf dem Holzplatz (älteste zuerst)
 local stapelZahl = 0
+-- Zähler für die Test-API: abgeholt = nach dem Auftragsende gelöscht, verdraengt = vom Sicherheitsnetz
+local abgeholt, verdraengt = 0, 0
 local welt = nil
 
 -- Ein Zufallsgenerator für alle Entscheidungen des Jobs (die Test-API kann ihn ersetzen)
@@ -630,30 +645,9 @@ local function faeustlingC0(character: Model, hand: BasePart): CFrame
 	return CFrame.new()
 end
 
+-- Die getragene Axt: 9 lose, masselose Teile, mit WeldConstraints am "Stiel" (Shared/Axt.luau)
 local function baueAxt(): Model
-	local m = Instance.new("Model")
-	m.Name = "HolzAxt"
-	local stiel = jobTeil("Stiel", nil, Vector3.new(0.3, 3.2, 0.3), FARBE.Stiel, Enum.Material.Wood)
-	local kopf = jobTeil("Kopf", nil, Vector3.new(0.35, 0.9, 1.1), FARBE.Kopf, Enum.Material.Metal)
-	local schneide = Instance.new("WedgePart")
-	schneide.Name = "Schneide"
-	schneide.Size = Vector3.new(0.2, 0.7, 0.4)
-	schneide.Color = FARBE.Schneide
-	schneide.Material = Enum.Material.Metal
-	schneide.CastShadow = false
-	kopf.CFrame = stiel.CFrame * CFrame.new(0, 1.2, -0.35)
-	schneide.CFrame = stiel.CFrame * CFrame.new(0, 1.2, -1.1)
-	for _, p in { stiel, kopf, schneide } do
-		p.Anchored = false
-		p.Massless = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Parent = m
-	end
-	schweisse(stiel, kopf)
-	schweisse(stiel, schneide)
-	return m
+	return Axt.baue(1, false)
 end
 
 -- Axt in die rechte Hand (inHand = true) oder auf den Rücken (beim Tragen, oder wenn die Hand fehlt)
@@ -671,9 +665,10 @@ local function halteAxt(player: Player, a: Auftrag, inHand: boolean)
 	local torso = character:FindFirstChild("UpperTorso")
 	local teil0: BasePart?, c0 = nil, CFrame.new()
 	if inHand and hand and hand:IsA("BasePart") then
-		teil0, c0 = hand, faeustlingC0(character, hand) * GRIFF
+		-- Griffpunkt = Mitte des Fäustlings, Ausrichtung der Hand (nicht die 28°-Neigung des Fäustlings)
+		teil0, c0 = hand, CFrame.new(faeustlingC0(character, hand).Position) * Axt.GRIFF_RUHE
 	elseif torso and torso:IsA("BasePart") then
-		teil0, c0 = torso, RUECKEN
+		teil0, c0 = torso, Axt.RUECKEN
 	end
 	if not teil0 then
 		return
@@ -688,13 +683,14 @@ local function halteAxt(player: Player, a: Auftrag, inHand: boolean)
 	local w = weld :: Weld
 	-- Nur beim ersten Mal (Axt noch nicht an der Figur) selbst hinsetzen. Hängt sie schon am Glibb,
 	-- würde ein CFrame am Stiel die ganze Figur mitdrehen und versetzen; dann setzt der Weld allein um.
+	local c1 = Axt.STIEL_MITTE:Inverse() -- der Weld greift den Stiel am Griffpunkt, nicht in seiner Mitte
 	if axt.Parent ~= character then
-		stiel.CFrame = teil0.CFrame * c0
+		stiel.CFrame = teil0.CFrame * c0 * Axt.STIEL_MITTE -- = Part0 * C0 * C1:Inverse()
 	end
 	w.Part0 = teil0
 	w.Part1 = stiel
 	w.C0 = c0
-	w.C1 = CFrame.new()
+	w.C1 = c1
 	if axt.Parent ~= character then
 		axt.Parent = character
 	end
@@ -1076,7 +1072,8 @@ aufheben = function(player: Player, stamm: Model)
 	end
 end
 
--- Abgeladenen Stamm auf den Holzplatz legen: 3 unten, 2 darüber, 1 oben (zyklisch, höchstens 6)
+-- Abgeladene Stämme liegen auf dem untersten freien Platz: 3 unten, 2 darüber, 1 oben.
+-- Nach dem Auftrag holt abholenNach sie ab, die übrigen rutschen nach.
 local PLAETZE = {
 	Vector3.new(0, 0, -1.6),
 	Vector3.new(0, 0, 0),
@@ -1085,27 +1082,168 @@ local PLAETZE = {
 	Vector3.new(0, 1.3, 0.8),
 	Vector3.new(0, 2.6, 0),
 }
-local function aufDenStapel()
+
+-- Lage eines Stapel-Platzes (nil, solange der Holzplatz fehlt)
+local function stapelLage(platz: number, drehung: number): CFrame?
 	local stelle, pos = ablage, ablagePos
 	if not stelle or not pos then
-		return
+		return nil
 	end
 	local auflage = stelle:GetAttribute("Auflage")
 	local y = if type(auflage) == "number" then auflage else pos.Y - 0.55
-	stapelZahl += 1
-	local platz = PLAETZE[(stapelZahl - 1) % MAX_STAPEL + 1]
-	if #stapel >= MAX_STAPEL then
-		local alt = table.remove(stapel, 1)
-		if alt then
-			alt:Destroy()
+	local p = PLAETZE[platz]
+	return CFrame.new(pos.X + p.X, y + 0.75 + p.Y, pos.Z + p.Z) * CFrame.Angles(0, math.rad(drehung), 0)
+end
+
+-- Der unterste Platz, auf dem kein Stamm liegt (nil = alle belegt)
+local function freierPlatz(): number?
+	for i = 1, MAX_STAPEL do
+		local belegt = false
+		for _, e in stapel do
+			if e.platz == i then
+				belegt = true
+				break
+			end
+		end
+		if not belegt then
+			return i
 		end
 	end
-	local lage = CFrame.new(pos.X + platz.X, y + 0.75 + platz.Y, pos.Z + platz.Z)
-		* CFrame.Angles(0, math.rad((zufall() - 0.5) * 6), 0)
-	local m = baueStammModell(lage, nil, 0)
+	return nil
+end
+
+-- Löcher schließen: der Stamm auf dem höchsten Platz rutscht auf das unterste freie Loch darunter.
+-- Stämme, die gerade abgeholt werden, haben schon Platz 0 (sie schrumpfen dort, wo sie lagen).
+local function nachrutschen()
+	while true do
+		local loch = freierPlatz()
+		local oben: StapelStamm? = nil
+		for _, e in stapel do
+			if not e.weg and e.platz > 0 and (oben == nil or e.platz > (oben :: StapelStamm).platz) then
+				oben = e
+			end
+		end
+		if not loch or not oben or oben.platz < loch then
+			return
+		end
+		local lage = stapelLage(loch, oben.drehung)
+		if not lage then
+			return
+		end
+		oben.platz = loch
+		stammHinlegen(oben.modell, lage)
+		oben.modell:SetAttribute("Platz", loch) -- der Client pufft etwas Staub
+	end
+end
+
+-- Stämme abholen: Attribut Abholen setzen (die Clients spielen den Effekt), nach ABHOL_DAUER löschen.
+-- Ihr Platz ist sofort frei: Stämme darüber rutschen gleich nach, damit keiner in der Luft hängt,
+-- während die abgeholten schrumpfen. sofortFrei (Sicherheitsnetz): der neue Stamm kommt genau auf
+-- den frei gewordenen Platz, darum rutscht dann nichts nach (aufDenStapel legt ihn gleich hin).
+local function abholen(liste: { StapelStamm }, sofortFrei: boolean)
+	local jetzt = Workspace:GetServerTimeNow()
+	local los: { StapelStamm } = {}
+	for _, e in liste do
+		if not e.weg and table.find(stapel, e) then
+			e.weg = true
+			e.platz = 0
+			e.modell:SetAttribute("Abholen", jetzt)
+			table.insert(los, e)
+		end
+	end
+	if #los == 0 then
+		return
+	end
+	if not sofortFrei then
+		nachrutschen()
+	end
+	task.delay(ABHOL_DAUER, function()
+		for _, e in los do
+			local i = table.find(stapel, e)
+			if i then
+				table.remove(stapel, i)
+			end
+			e.modell:Destroy()
+			if not sofortFrei then
+				abgeholt += 1
+			end
+		end
+		nachrutschen()
+	end)
+end
+
+-- Auftrag vorbei (geschafft oder abgebrochen): die Stämme dieses Spielers nach ABHOL_WARTEN abholen.
+-- Die Liste wird JETZT festgehalten: Stämme eines späteren Auftrags bleiben liegen. Schon geplante
+-- Stämme (beenden kommt manchmal zweimal kurz hintereinander) bleiben bei ihrer ersten Zeit.
+local function abholenNach(player: Player)
+	local liste: { StapelStamm } = {}
+	local soll = Workspace:GetServerTimeNow() + ABHOL_WARTEN
+	for _, e in stapel do
+		if e.besitzer == player and not e.weg and e.abholSoll == nil then
+			e.abholSoll = soll -- für die Test-API (die Sim-Prüfung 15c rechnet ab hier)
+			table.insert(liste, e)
+		end
+	end
+	if #liste > 0 then
+		task.delay(ABHOL_WARTEN, abholen, liste, false)
+	end
+end
+
+-- Abgeladenen Stamm auf den untersten freien Platz legen. Alles voll: ein anderer macht sofort Platz.
+local function aufDenStapel(player: Player)
+	if not ablage or not ablagePos then
+		return
+	end
+	-- Einträge, deren Modell nicht mehr da ist (Festland neu gebaut), geben ihren Platz frei
+	for i = #stapel, 1, -1 do
+		if stapel[i].modell.Parent == nil then
+			table.remove(stapel, i)
+		end
+	end
+	local platz = freierPlatz()
+	if not platz then
+		-- Wer macht Platz? Lieber ein Stamm, dessen Auftrag schon vorbei ist (er wird gleich ohnehin
+		-- abgeholt), damit ein Kind mitten im Auftrag keinen Stamm verliert; sonst der älteste.
+		-- (Stämme, die schon abgeholt werden, haben Platz 0 und zählen hier nicht.)
+		local alt: StapelStamm? = nil
+		for _, e in stapel do
+			if e.platz > 0 and not e.weg then
+				local a = alt
+				local eFertig, aFertig = e.abholSoll ~= nil, a ~= nil and a.abholSoll ~= nil
+				if a == nil or (eFertig and not aFertig) or (eFertig == aFertig and e.nr < a.nr) then
+					alt = e
+				end
+			end
+		end
+		if not alt then
+			return
+		end
+		platz = alt.platz
+		verdraengt += 1
+		abholen({ alt }, true) -- setzt seinen Platz auf 0, der neue Stamm bekommt ihn
+	end
+	local hier = platz :: number
+	stapelZahl += 1
+	local drehung = (zufall() - 0.5) * 6
+	local lage = stapelLage(hier, drehung)
+	if not lage then
+		return
+	end
+	local m = baueStammModell(lage, player, 0)
 	m.Name = "StapelStamm"
+	m:SetAttribute("Platz", hier)
+	markiere(m, TAG_STAPEL)
 	m.Parent = jobOrdner()
-	table.insert(stapel, m)
+	table.insert(stapel, {
+		modell = m,
+		besitzer = player,
+		platz = hier,
+		drehung = drehung,
+		nr = stapelZahl,
+		weg = false,
+		zeit = Workspace:GetServerTimeNow(),
+		abholSoll = nil,
+	})
 end
 
 -- Prompt "Stamm abladen" am Holzplatz
@@ -1148,7 +1286,7 @@ local function abladen(player: Player)
 	a.traegt = false
 	a.geschafft += 1
 	player:SetAttribute("HolzTraegt", nil)
-	aufDenStapel()
+	aufDenStapel(player)
 
 	local lohn = math.floor(wert("LohnProStamm", 10))
 	if a.geschafft >= auftragGroesse() then
@@ -1265,6 +1403,8 @@ end
 -- Räumt alles auf, was zum Auftrag gehört, und beendet den Job bei Jobs.luau.
 -- Jobs.beenden ruft abbrechen NICHT auf, darum muss das Aufräumen hier passieren.
 beenden = function(player: Player, meldung: string?)
+	-- Die abgeladenen Stämme dieses Spielers holen wir gleich ab (Auftrag geschafft oder abgebrochen)
+	abholenNach(player)
 	local a = auftraege[player]
 	local frei: { Baum } = {}
 	if a then
@@ -1609,10 +1749,15 @@ end
 --   zufall: (() -> number) | false   ersetzt zufall() für Reservierung, Gummi-Wurf und Farben
 --                                    (false = zurück auf den echten Zufall; weglassen = unverändert)
 --   setzeZustand: { [number]: "Stumpf" }   Baum Nr. -> sofort Stumpf (nur Bereit-Bäume, startet nachwachsen)
+--   stapelDazu: { spieler: Player, anzahl: number }   legt anzahl Stämme (1 … 10) für spieler auf den Stapel
+--                                                      (wie abladen, ohne Lohn)
 -- Rückgabe (Kopien, nur lesen):
 --   baeume    = { { nr, zustand, besitzer (Player?), hiebe, basis, bereitAb, liegeCFrame } }
 --   auftraege = { [Player] = { geschafft, baumNr, traegt, verloren, wartet } }
---   stapel    = Anzahl Stämme auf dem Holzplatz, warteliste = Anzahl Wartende
+--   stapel    = Anzahl Stämme auf dem Holzplatz (auch die, die gerade abgeholt werden),
+--   warteliste = Anzahl Wartende
+--   stapelListe = { { besitzer = UserId (0 = keiner), platz, weg, nr, zeit, abholSoll } } (älteste zuerst)
+--   abgeholt, verdraengt = Zähler seit Serverstart
 function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 	if not RunService:IsStudio() then
 		return nil
@@ -1630,6 +1775,12 @@ function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 						nachwachsen(b)
 					end
 				end
+			end
+		end
+		local dazu = optionen.stapelDazu
+		if type(dazu) == "table" and typeof(dazu.spieler) == "Instance" and dazu.spieler:IsA("Player") then
+			for _ = 1, math.clamp(math.floor(tonumber(dazu.anzahl) or 1), 1, 10) do
+				aufDenStapel(dazu.spieler)
 			end
 		end
 	end
@@ -1655,7 +1806,26 @@ function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 			wartet = a.wartet,
 		}
 	end
-	return { baeume = kopieB, auftraege = kopieA, stapel = #stapel, warteliste = #warteliste }
+	local liste = {}
+	for _, e in stapel do
+		table.insert(liste, {
+			besitzer = if e.besitzer then e.besitzer.UserId else 0,
+			platz = e.platz,
+			weg = e.weg,
+			nr = e.nr,
+			zeit = e.zeit,
+			abholSoll = e.abholSoll,
+		})
+	end
+	return {
+		baeume = kopieB,
+		auftraege = kopieA,
+		stapel = #stapel,
+		stapelListe = liste,
+		abgeholt = abgeholt,
+		verdraengt = verdraengt,
+		warteliste = #warteliste,
+	}
 end
 
 return HolzJob

@@ -255,8 +255,9 @@ REZEPTE.ZeitungVoll = {
 REZEPTE.ZeitungAuf = { datei = "woodgrass2.mp3", laut = 0.16, tempo = { 1.9, 2.05 }, abstand = 0.15, ort = "Figur" }
 
 ------------------------------------------------ Holzfäller (HolzJob.luau, Holzfaeller.luau)
--- StammAuf, StammPlumps, StammAb und AxtAuf schickt der Server; HolzHieb, HolzKnarz und HolzRumms spielt
--- Holzfaeller.luau selbst, wenn ein Baum in der Nähe gehackt wird oder fällt (auch bei anderen Spielern).
+-- StammAuf, StammPlumps, StammAb und AxtAuf schickt der Server; HolzHieb, HolzKnarz, HolzRumms und StapelWeg
+-- spielt Holzfaeller.luau selbst, wenn ein Baum in der Nähe gehackt wird oder fällt (auch bei anderen
+-- Spielern) oder Stämme vom Holzplatz abgeholt werden.
 -- Axt-Hieb: trockenes "Tock" mit Holzknacken, wird mit jedem Hieb etwas höher (wert = 1 bis 6)
 REZEPTE.HolzHieb = {
 	datei = "hit.wav",
@@ -311,6 +312,16 @@ REZEPTE.StammAb = {
 }
 -- Axt zurückgehängt: kurzes Metall-Klirren
 REZEPTE.AxtAuf = { datei = "metal2.mp3", laut = 0.2, tempo = { 1.35, 1.45 }, abstand = 0.4, ort = "Figur" }
+-- Stämme vom Holzplatz abgeholt: weiches, tiefes Wusch und ein heller Ping (spielt Holzfaeller.luau)
+REZEPTE.StapelWeg = {
+	datei = "swoosh.wav",
+	laut = 0.18,
+	tempo = { 0.8, 0.86 },
+	abstand = 0.3,
+	ort = "Figur",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.15, tempo = 1.5, laut = 0.8, datei = "electronicpingshort.wav" } },
+	dauer = 1,
+}
 
 ------------------------------------------------ Navigation (große Karte und Navi.luau)
 -- Ziel auf der großen Karte angeklickt: weicher, kurzer Klick

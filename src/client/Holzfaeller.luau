@@ -4,13 +4,16 @@
 --   Zustand ("Bereit", "Reserviert", "Faellt", "Waechst"), Besitzer (UserId), Hiebe, Basis (Vector3),
 --   FallRichtung (Grad), FallStart (Serverzeit), LiegeCFrame (CFrame), Massstab
 -- Dieses Modul spielt daraus auf jedem Bildschirm ab, was man sieht und hört:
---   * Hiebe steigt: der Hacker schwingt den Arm, der Baum wackelt, Splitter fliegen, Klang HolzHieb
+--   * Hiebe steigt: der Hacker schwingt den Arm und dreht die Axt in der Faust in die Hieb-Lage (nur
+--     AxtWeld.C0, lokal), der Baum wackelt, Splitter fliegen, Klang HolzHieb
 --   * Zustand wird "Faellt": der Baum kippt (erst langsam, dann schnell), Klang HolzKnarz, beim
 --     Aufschlag HolzRumms und die Krone zerstiebt in grüne Kugeln. Der Stamm landet genau auf
 --     LiegeCFrame, dort legt der Server danach den echten Stamm hin (nichts springt).
 --   * Massstab steigt (Nachwachsen): kleiner grüner "Plopp" an der Krone
 --   * Der eigene markierte Baum und der eigene liegende Stamm bekommen einen orangen Umriss
 --   * "Stamm abladen" ist nur erreichbar, solange man einen Stamm trägt (Spieler-Attribut HolzTraegt)
+--   * Ein Stamm auf dem Holzplatz (Tag HolzStapel) bekommt Abholen (Serverzeit): er schrumpft 0,6 s zur Mitte,
+--     Sägemehl pufft, gelbe Funken steigen, Klang StapelWeg. Ändert sich Platz (Nachrutschen): kleiner Staub-Puff.
 -- Alles hier ist nur Optik auf dem eigenen Bildschirm. Es baut keine Oberfläche und belegt keine Taste.
 -- Alle eigenen Teile liegen im Ordner workspace.HolzEffekte und kollidieren mit nichts.
 
@@ -22,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Axt = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Axt"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Klaenge = require(script.Parent.Klaenge)
 
@@ -32,6 +36,7 @@ local Holzfaeller = {}
 local TAG_BAUM = "HolzBaum"
 local TAG_STAMM = "HolzStamm"
 local TAG_ABLAGE = "HolzAblage"
+local TAG_STAPEL = "HolzStapel"
 
 -- Arm-Schwung: ausholen bis ARM_HOCH (über den Kopf), zuschlagen bis ARM_SCHLAG (vorne unten).
 -- Schlägt der Arm in Studio nach hinten, die Vorzeichen der beiden Winkel tauschen.
@@ -53,10 +58,13 @@ local STAMM_STEHEND = Vector3.new(10.5, 1.6, 1.6) -- Größe des stehenden Stamm
 local STAMM_LIEGEND = Vector3.new(9, 1.5, 1.5) -- Größe des liegenden Stamms (wie HolzJob.luau)
 local MAX_EFFEKTE = 60 -- höchstens so viele Splitter und Kugeln gleichzeitig
 local MAX_UMRISSE = 2 -- Highlights sind teuer: höchstens Baum und Stamm
+local ABHOL_ANIM = 0.6 -- Sekunden: so lange schrumpft ein abgeholter Stamm (HolzJob löscht ihn nach 0,7 s)
+local NAEHE_ABHOLEN = 60 -- Studs: weiter weg kein Abhol-Effekt (wie NAEHE_FALL)
 
 local FARBE_SPLITTER = Color3.fromRGB(226, 190, 140)
 local FARBE_STAUB = Color3.fromRGB(200, 180, 150)
 local FARBE_UMRISS = Color3.fromRGB(255, 140, 40)
+local FARBE_FUNKE = Color3.fromRGB(255, 236, 150)
 local KRONEN_GRUEN = {
 	Color3.fromRGB(122, 192, 118),
 	Color3.fromRGB(100, 172, 112),
@@ -221,6 +229,15 @@ local function staub(liege: CFrame)
 	end
 end
 
+-- Kleine gelbe Funken, die aufsteigen und schrumpfen (Stämme werden abgeholt)
+local function funken(pos: Vector3)
+	for i = 1, 6 do
+		local w = (i / 6) * math.pi * 2
+		local tempo = Vector3.new(math.cos(w) * 1.5, 6 + math.random() * 2, math.sin(w) * 1.5)
+		effekt(Enum.PartType.Ball, Vector3.new(0.35, 0.35, 0.35), FARBE_FUNKE, pos, tempo, 0.6, 0, true)
+	end
+end
+
 -- Ein Bild weiter: gibt die neue Lage zurück (nil = fertig, Teil ist weg)
 local function effektSchritt(e: Effekt, jetzt: number): CFrame?
 	local t = jetzt - e.start
@@ -294,9 +311,104 @@ local function schwungSchritt()
 		s.motor.Transform = neu
 		s.geschrieben = neu
 	end
-	if next(schwuenge) == nil and schwungVerbindung then
-		schwungVerbindung:Disconnect()
-		schwungVerbindung = nil
+end
+
+---------------------------------------------------------------- Handgelenk: Axt in der Faust drehen
+-- Beim Schwung dreht die Axt von der Ruhe-Lage (Axt.GRIFF_RUHE, Stiel steil hoch) in die Hieb-Lage
+-- (Axt.GRIFF_HIEB, Schneide führt den Schlag) und kurz nach dem Schwung zurück. Wir setzen dafür nur
+-- AxtWeld.C0 auf dem eigenen Bildschirm (reine Optik wie Motor6D.Transform), nie ein CFrame an der Figur.
+-- Der Server bekommt davon nichts mit, seine C0 bleibt die Ruhe-Lage.
+
+local AXT_DREHEN = 0.1 -- Sekunden: so schnell dreht die Axt in die Hieb-Lage
+local AXT_HALTEN = 0.1 -- so lange bleibt sie nach dem Schwung in der Hieb-Lage (kurz, sonst wirkt sie steif)
+local AXT_ZURUECK = 0.25 -- so lange dreht sie danach zurück
+
+type AxtDreh = {
+	weld: Weld,
+	hand: BasePart,
+	basis: CFrame, -- C0 vom Server (Ruhe-Lage)
+	geschrieben: CFrame?, -- was wir zuletzt geschrieben haben
+	start: number, -- os.clock() beim Start der Drehung
+}
+local axtDrehungen: { [Model]: AxtDreh } = {}
+
+-- Der Weld der Axt, solange sie in der rechten Hand hängt (sonst nil: auf dem Rücken nichts drehen)
+local function axtWeldVon(figur: Model): (Weld?, BasePart?)
+	local axt = figur:FindFirstChild("HolzAxt")
+	local stiel = axt and axt:FindFirstChild("Stiel")
+	local w = stiel and stiel:FindFirstChild("AxtWeld")
+	local hand = figur:FindFirstChild("RightHand")
+	if w and w:IsA("Weld") and hand and hand:IsA("BasePart") and w.Part0 == hand then
+		return w, hand
+	end
+	return nil, nil
+end
+
+-- Wie weit gedreht (0 = Ruhe, 1 = Hieb), Zeit t seit dem Start:
+-- 0 … 0,1 s hindrehen, bis 0,42 s halten (Schwung 0,32 s + 0,1 s), bis 0,67 s zurückdrehen
+local function axtWert(d: AxtDreh, jetzt: number): number
+	local t = jetzt - d.start
+	if t < AXT_DREHEN then
+		return t / AXT_DREHEN
+	end
+	t -= SCHWUNG_DAUER + AXT_HALTEN -- das Hindrehen läuft schon während des Schwungs
+	if t < 0 then
+		return 1
+	end
+	return 1 - t / AXT_ZURUECK
+end
+
+local function axtEnde(figur: Model, d: AxtDreh)
+	local g = d.geschrieben
+	if g and d.weld.Parent and gleich(d.weld.C0, g) then
+		d.weld.C0 = d.basis -- Server-Lage wiederherstellen (nur, wenn der Server nichts Neues gesetzt hat)
+	end
+	axtDrehungen[figur] = nil
+end
+
+local function axtSchritt()
+	local jetzt = os.clock()
+	for figur, d in axtDrehungen do
+		local w = d.weld
+		local ist = w.C0
+		-- Hat der Server umgehängt (Rücken, neue Lage) oder ist die Axt weg: nicht mehr anfassen
+		local g = d.geschrieben
+		local fremd = not (gleich(ist, d.basis) or (g ~= nil and gleich(ist, g)))
+		if not w.Parent or w.Part0 ~= d.hand or fremd then
+			axtDrehungen[figur] = nil -- gehört jetzt dem Server: nichts zurückschreiben
+			continue
+		end
+		if figur:GetAttribute("Ragdoll") == true then
+			axtEnde(figur, d) -- umgeplumpst: sofort zurück in die Ruhe-Lage
+			continue
+		end
+		local a = axtWert(d, jetzt)
+		-- a = 0 gibt es auch ganz am Anfang (im selben Bild wie der Hieb): dann noch nicht aufhören
+		if a <= 0 and jetzt - d.start > AXT_DREHEN then
+			axtEnde(figur, d)
+			continue
+		end
+		a = math.clamp(a, 0, 1)
+		local neu = Axt.zwischenC0(d.basis, a * a * (3 - 2 * a)) -- weich an- und auslaufen
+		w.C0 = neu
+		d.geschrieben = neu
+	end
+end
+
+-- Handgelenk-Drehung für einen neuen Schwung starten oder (läuft sie noch) ohne Sprung weiterführen
+local function axtDrehen(figur: Model)
+	local w, hand = axtWeldVon(figur)
+	if not w or not hand then
+		return
+	end
+	local jetzt = os.clock()
+	local d = axtDrehungen[figur]
+	if d and d.weld == w then
+		-- läuft noch: beim aktuellen Wert weitermachen (Start so zurückrechnen, dass nichts springt)
+		local a = math.clamp(axtWert(d, jetzt), 0, 1)
+		d.start = jetzt - a * AXT_DREHEN
+	else
+		axtDrehungen[figur] = { weld = w, hand = hand, basis = w.C0, geschrieben = nil, start = jetzt }
 	end
 end
 
@@ -323,6 +435,7 @@ local function schwinge(figur: Model?)
 		schwungEnde(figur, alt)
 	end
 	schwuenge[figur] = { motor = motor, figur = figur, start = os.clock(), basis = motor.Transform, geschrieben = nil }
+	axtDrehen(figur)
 	if not schwungVerbindung then
 		schwungVerbindung = RunService.PreSimulation:Connect(function()
 			local ok, fehler = pcall(schwungSchritt)
@@ -331,6 +444,18 @@ local function schwinge(figur: Model?)
 				for f, s in schwuenge do
 					schwungEnde(f, s)
 				end
+			end
+			local okAxt, fehlerAxt = pcall(axtSchritt)
+			if not okAxt then
+				warn("[Holzfaeller] Axt drehen: " .. tostring(fehlerAxt))
+				for f, d in axtDrehungen do
+					axtEnde(f, d)
+				end
+			end
+			-- Erst abschalten, wenn weder Arm noch Axt mehr etwas zu tun haben
+			if next(schwuenge) == nil and next(axtDrehungen) == nil and schwungVerbindung then
+				schwungVerbindung:Disconnect()
+				schwungVerbindung = nil
 			end
 		end)
 	end
@@ -577,6 +702,109 @@ local function baumSchritt(a: BaumAnim, jetzt: number, sJetzt: number, teile: { 
 	return true
 end
 
+---------------------------------------------------------------- Holzplatz: abgeholte Stämme schrumpfen
+-- Der Server setzt am Stapel-Stamm (Tag HolzStapel) das Attribut Abholen und löscht ihn 0,7 s später.
+-- Hier schrumpft er bis dahin zur Mitte, ohne sich zu bewegen (nur lokal, wie der Baum-Fall). So bleibt er
+-- immer in seinem alten Platz und schiebt sich nie in einen Nachbarn; der Server lässt Stämme darüber sofort
+-- nachrutschen.
+
+type Abholung = {
+	modell: Model,
+	start: number, -- os.clock() beim Start (zurückgerechnet, falls er später einströmt)
+	mitte: CFrame, -- Lage des Holzes beim Start
+	teile: { BasePart },
+	groessen: { Vector3 }, -- Größen beim Start
+	rel: { CFrame }, -- Lagen der Teile relativ zur Mitte
+}
+local abholungen: { [Model]: Abholung } = {}
+local stapelVerbindungen: { [Instance]: { RBXScriptConnection } } = {}
+local letzterAbholKlang = -math.huge
+
+-- Ein Bild weiter: false = fertig (Teile lokal ausgeblendet, bis der Server sie löscht)
+local function abholSchritt(a: Abholung, jetzt: number, teile: { BasePart }, lagen: { CFrame }): boolean
+	local u = (jetzt - a.start) / ABHOL_ANIM
+	if u >= 1 or not a.modell.Parent then
+		for _, p in a.teile do
+			setzeSicher(p, "LocalTransparencyModifier", 1)
+		end
+		return false
+	end
+	local k = math.max(0.05, 1 - u * u) -- erst langsam, dann schnell kleiner
+	for i, p in a.teile do
+		setzeSicher(p, "Size", a.groessen[i] * k)
+		table.insert(teile, p)
+		table.insert(lagen, a.mitte * CFrame.new(a.rel[i].Position * k) * a.rel[i].Rotation)
+	end
+	return true
+end
+
+local function beiAbholen(m: Model)
+	if abholungen[m] then
+		return
+	end
+	local holz = m:FindFirstChild("Holz")
+	local start = m:GetAttribute("Abholen")
+	if not holz or not holz:IsA("BasePart") or type(start) ~= "number" then
+		return
+	end
+	local schon = math.max(0, serverZeit() - start)
+	if schon >= ABHOL_ANIM or naehe(holz.Position) > NAEHE_ABHOLEN then
+		return -- zu spät eingeströmt oder zu weit weg: der Server löscht ihn gleich ohnehin
+	end
+	local a: Abholung =
+		{ modell = m, start = os.clock() - schon, mitte = holz.CFrame, teile = {}, groessen = {}, rel = {} }
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			table.insert(a.teile, p)
+			table.insert(a.groessen, p.Size)
+			table.insert(a.rel, a.mitte:ToObjectSpace(p.CFrame))
+		end
+	end
+	abholungen[m] = a
+	staub(a.mitte)
+	funken(a.mitte.Position + Vector3.new(0, 0.5, 0))
+	-- ein Klang für alle Stämme eines Auftrags, nur in Hörweite
+	if os.clock() - letzterAbholKlang > 0.3 and naehe(holz.Position) < NAEHE_KLANG_HIEB then
+		letzterAbholKlang = os.clock()
+		Klaenge.spiele("StapelWeg")
+	end
+	starteSchleife()
+end
+
+-- Platz geändert (nachgerutscht): kleiner Staub-Puff am neuen Platz
+local function beiPlatz(m: Model)
+	local holz = m:FindFirstChild("Holz")
+	if holz and holz:IsA("BasePart") and m:GetAttribute("Abholen") == nil and naehe(holz.Position) < NAEHE_ABHOLEN then
+		staub(holz.CFrame)
+	end
+end
+
+local function neuerStapelStamm(inst: Instance)
+	if stapelVerbindungen[inst] or not inst:IsA("Model") then
+		return
+	end
+	local m = inst :: Model
+	stapelVerbindungen[m] = {
+		m:GetAttributeChangedSignal("Abholen"):Connect(function()
+			beiAbholen(m)
+		end),
+		m:GetAttributeChangedSignal("Platz"):Connect(function()
+			beiPlatz(m)
+		end),
+	}
+	if m:GetAttribute("Abholen") ~= nil then
+		beiAbholen(m)
+	end
+end
+
+local function stapelStammWeg(inst: Instance)
+	for _, v in stapelVerbindungen[inst] or {} do
+		v:Disconnect()
+	end
+	stapelVerbindungen[inst] = nil
+	abholungen[inst :: any] = nil
+end
+
 ---------------------------------------------------------------- Eine Schleife pro Bild (nur solange etwas läuft)
 
 local schleife: RBXScriptConnection? = nil
@@ -596,6 +824,17 @@ local function bild()
 			elseif weiter then
 				laeuft = true
 			end
+		end
+	end
+	for m, a in abholungen do
+		local ok, weiter = pcall(abholSchritt, a, jetzt, teile, lagen)
+		if not ok then
+			warn("[Holzfaeller] Abholen: " .. tostring(weiter))
+			abholungen[m] = nil
+		elseif not weiter then
+			abholungen[m] = nil
+		else
+			laeuft = true
 		end
 	end
 	for i = #effekte, 1, -1 do
@@ -864,6 +1103,7 @@ function Holzfaeller.start()
 	beobachte(TAG_BAUM, neuerBaum, vergiss)
 	beobachte(TAG_STAMM, neuerStamm, stammWeg)
 	beobachte(TAG_ABLAGE, neueAblage, ablageWeg)
+	beobachte(TAG_STAPEL, neuerStapelStamm, stapelStammWeg)
 	spieler:GetAttributeChangedSignal("HolzTraegt"):Connect(abladenPruefen)
 	abladenPruefen()
 

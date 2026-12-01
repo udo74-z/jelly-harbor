@@ -2,8 +2,8 @@
 --
 -- Was hier entsteht:
 --   * Tor "Holzfäller-Lager" am Weg von der Waldstraße, Weg aus Holzscheiben bis zum Lagerplatz
---   * Hütte mit Vordach, Bank, Sägebock, Axtbrett und Brennholz
---   * Hackklotz mit Axt (Tag "HolzAxtStelle"): hier beginnt der Job (HolzJob.luau)
+--   * Hütte mit Vordach, Bank, Sägebock, Axtbrett mit drei Deko-Äxten und Brennholz
+--   * Hackklotz mit Deko-Axt (Shared/Axt.luau, Tag "HolzAxtStelle"): hier beginnt der Job (HolzJob.luau)
 --   * Holzplatz mit Unterlegern und Haltepfählen (Tag "HolzAblage"): hier kommen die Stämme hin
 --   * 17 unsichtbare Baumplätze (Tag "HolzBaumplatz"): die Job-Bäume selbst baut HolzJob.luau
 --
@@ -24,6 +24,12 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
+
+-- Die Deko-Äxte (Shared/Axt.luau) laden wir erst beim Bauen: Holzlager.plan() braucht nur Weltkarte,
+-- so können Prüfwerkzeuge den Plan ohne das Axt-Modul lesen.
+local function axtModul()
+	return require(ReplicatedStorage.Shared.Axt)
+end
 
 local AUFRECHT = CFrame.Angles(0, 0, math.rad(90)) -- dreht die Zylinder-Achse (X) nach oben
 
@@ -619,22 +625,13 @@ local function bauHuettenKram(parent: Instance, yF: number)
 		Color = FARBE.Planke,
 		Material = Enum.Material.Wood,
 	}, m)
-	for i, x in { -444.5, -443.5, -442.5 } do
-		local y = yF + 3.45 + (if i == 2 then 0.1 else 0)
-		deko({
-			Name = "DekoAxtStiel",
-			Size = Vector3.new(0.14, 1.5, 0.14),
-			CFrame = CFrame.new(x, y, zw + 0.16),
-			Color = FARBE.HolzHell,
-			Material = Enum.Material.Wood,
-		}, m)
-		deko({
-			Name = "DekoAxtKopf",
-			Size = Vector3.new(0.5, 0.42, 0.12),
-			CFrame = CFrame.new(x + 0.2, y + 0.55, zw + 0.16),
-			Color = FARBE.Metall,
-			Material = Enum.Material.Metal,
-		}, m)
+	-- Drei kleine Äxte (Maßstab 0,45, gleiche Form wie die Job-Axt), Stiel nach unten hängend,
+	-- Schneide nach +X, flach am Brett. Axt.baue geht an teil() vorbei, darum hier selbst zählen.
+	local Axt = axtModul()
+	for _, x in { -444.65, -443.65, -442.65 } do
+		local dekoAxt = Axt.baue(0.45, true, CFrame.new(x, yF + 2.95, zw + 0.2))
+		dekoAxt.Parent = m
+		bau.teile += Axt.TEILE_ZAHL
 	end
 
 	-- Brennholz an der Westwand: 2 + 2 + 1 Scheite entlang der Wand (Z)
@@ -672,21 +669,15 @@ local function bauHackklotz(parent: Instance): BasePart
 		{ Name = "Schnittflaeche", Color = FARBE.HolzHell, Material = Enum.Material.Wood, CanCollide = false },
 		m
 	)
-	-- Deko-Axt: die Schneide steckt im Klotz, der Stiel zeigt schräg nach oben (immer sichtbar)
-	deko({
-		Name = "DekoAxtKopf",
-		Size = Vector3.new(0.16, 0.55, 0.8),
-		CFrame = CFrame.new(x + 0.25, oben + 0.12, z) * CFrame.Angles(0, 0, math.rad(-20)),
-		Color = FARBE.Metall,
-		Material = Enum.Material.Metal,
-	}, m)
-	deko({
-		Name = "DekoAxtStiel",
-		Size = Vector3.new(0.22, 2, 0.22),
-		CFrame = CFrame.new(x + 0.6, oben + 1.0, z) * CFrame.Angles(0, 0, math.rad(-20)),
-		Color = FARBE.HolzHell,
-		Material = Enum.Material.Wood,
-	}, m)
+	-- Deko-Axt: die Schneide steckt 0,2 tief im Klotz, der Stiel steigt 35° nach +X (immer sichtbar)
+	local Axt = axtModul()
+	local w = math.rad(35)
+	local schneide = Vector3.new(math.sin(w), -math.cos(w), 0)
+	local lage = Axt.lage(Vector3.zero, schneide, Vector3.new(-math.cos(w), -math.sin(w), 0))
+	local ziel = Vector3.new(x - 0.1, oben - 0.2, z) -- hier soll die Mitte der Schneide sitzen
+	lage = lage + (ziel - lage * Axt.SCHNEIDE_MITTE)
+	Axt.baue(1, true, lage).Parent = m
+	bau.teile += Axt.TEILE_ZAHL
 	markiere(klotz, "HolzAxtStelle")
 	return klotz
 end
