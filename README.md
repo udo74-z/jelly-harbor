@@ -45,11 +45,12 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   kann man wieder aufheben.
 - **Job Holzfäller** (Wackelwald): Im Holzfäller-Lager an der Waldstraße die Axt vom Hackklotz nehmen.
   Ein Baum bekommt ein oranges Band: Hack ihn um (6 Hiebe), er fällt von dir weg. Trag den Stamm auf
-  der Schulter zum Holzplatz. Für jeden Stamm gibt es Perlen und nach 3 Stämmen einen Auftrags-Bonus,
-  dann ist der Auftrag fertig. Dann werden deine Stämme vom Holzplatz abgeholt, und der Platz ist frei
-  für die nächsten. Wer umplumpst, lässt den Stamm fallen ("Stamm aufheben" nimmt ihn wieder auf die
-  Schulter). Gefällte Bäume wachsen nach. Die Axt hat einen roten Griff und eine breite Schneide; beim
-  Tragen hängt sie schräg auf dem Rücken.
+  der Schulter zum Holzplatz. Eine Runde (ein Auftrag) hat 5 Stämme: Für jeden Stamm gibt es Perlen und
+  nach dem 5. Stamm einen Auftrags-Bonus, dann ist der Auftrag fertig. Kurz danach verschwinden deine 5
+  Stämme vom Holzplatz (sie schrumpfen mit Staub und Funken), und der Platz ist frei für die nächsten.
+  Wer umplumpst, lässt den Stamm fallen ("Stamm aufheben" nimmt ihn wieder auf die Schulter). Gefällte
+  Bäume wachsen nach. Die Axt hat einen roten Griff und eine breite Schneide; beim Tragen hängt sie
+  schräg auf dem Rücken.
 - **Job Bergwerk** (Puddingvulkan): Am Südfuß des Vulkans liegt ein Bergwerk. Am Grubenhaus Spitzhacke
   und Helm nehmen, im Stollen die markierte Erzader hauen (4 Schläge). Der Erzbrocken springt in den
   Bauch; mit vollem Bauch (3 Brocken) zur Lore am Eingang und abladen. Kupfer, Eisen, Gold und seltene

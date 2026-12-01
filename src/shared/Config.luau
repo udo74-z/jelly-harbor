@@ -94,8 +94,8 @@ Config.Zeitung = {
 -- Gefällte Bäume wachsen nach.
 Config.Holz = {
 	LohnProStamm = 10, -- Perlen pro abgeladenem Stamm
-	Auftrag = 3, -- so viele Stämme hat ein Auftrag
-	AuftragBonus = 20, -- Extra-Perlen, wenn der ganze Auftrag geschafft ist
+	Auftrag = 5, -- so viele Stämme hat ein Auftrag (eine Runde)
+	AuftragBonus = 30, -- Extra-Perlen, wenn der ganze Auftrag geschafft ist (5 × 10 + 30 = 80 Perlen)
 	Hiebe = 6, -- so viele Hiebe braucht ein Baum
 	HiebPause = 0.22, -- Sekunden: schnellere Hiebe zählen nicht (der Client schwingt nur alle 0,3 s)
 	HackAbstand = 9, -- Studs: so nah muss man beim Hacken am Stamm stehen

@@ -14,7 +14,7 @@
 -- Spieler-Attribut HolzTraegt (true, solange er einen Stamm trägt), Figur-Attribut HolzAxt (true mit Axt).
 -- Die Axt (Shared/Axt.luau) hängt mit dem Weld "AxtWeld" an der rechten Hand (C0 = Griffpunkt,
 -- C1 = Stiel-Mitte) oder beim Tragen am UpperTorso.
--- Abgeladene Stämme (Tag HolzStapel, Modell StapelStamm): Attribute Besitzer (UserId), Platz (1 … 6) und
+-- Abgeladene Stämme (Tag HolzStapel, Modell StapelStamm): Attribute Besitzer (UserId), Platz (1 … 10) und
 -- Abholen (Serverzeit, ab der sie verschwinden). Endet ein Auftrag (geschafft oder abgebrochen), holt
 -- abholenNach 1,5 s später die Stämme dieses Spielers ab.
 
@@ -49,7 +49,7 @@ local TRAGE_STAMM = CFrame.new(0, 1.35, 0.25)
 local STAMM = 9 -- Länge des liegenden Stamms (beginnt 1 Stud neben der Stumpfmitte)
 local KRONE = 13 -- so weit reicht die Krone beim Fallen
 local FREI_ABSTAND = 2.6 -- so weit muss ein fallender Baum von anderen liegenden Stämmen bleiben
-local MAX_STAPEL = 6 -- so viele Plätze hat der Holzplatz (3 unten, 2 darüber, 1 oben)
+local MAX_STAPEL = 10 -- so viele Plätze hat der Holzplatz (4 unten, darüber 3, 2 und 1 oben)
 local ABHOL_WARTEN = 1.5 -- Sekunden nach dem Ende eines Auftrags, bis die Stämme des Spielers abgeholt werden
 local ABHOL_DAUER = 0.7 -- so lange schrumpfen sie (Holzfaeller.luau: ABHOL_ANIM 0,6), dann löscht der Server sie
 local AUFRECHT = CFrame.Angles(0, 0, math.rad(90)) -- dreht die Zylinder-Achse (X) nach oben
@@ -208,7 +208,7 @@ local function wert(name: string, standard: number): number
 end
 
 local function auftragGroesse(): number
-	return math.max(1, math.floor(wert("Auftrag", 3)))
+	return math.max(1, math.floor(wert("Auftrag", 5)))
 end
 
 local function flach(v: Vector3): Vector3
@@ -231,7 +231,7 @@ local function istUmgefallen(player: Player): boolean
 	return character ~= nil and Ragdoll.istUmgefallen(character)
 end
 
--- "(2/3)" für den Hinweis: der Stamm, um den es gerade geht
+-- "(2/5)" für den Hinweis: der Stamm, um den es gerade geht
 local function zaehler(a: Auftrag): string
 	return string.format("(%d/%d)", math.min(a.geschafft + 1, auftragGroesse()), auftragGroesse())
 end
@@ -1083,15 +1083,21 @@ aufheben = function(player: Player, stamm: Model)
 	end
 end
 
--- Abgeladene Stämme liegen auf dem untersten freien Platz: 3 unten, 2 darüber, 1 oben.
+-- Abgeladene Stämme liegen auf dem untersten freien Platz: 4 unten, 3 darüber, dann 2 und 1 oben.
+-- Jeder obere Stamm liegt in der Mulde zwischen zwei unteren (1,6 Studs Abstand, 1,3 höher).
+-- Platz für zwei volle Aufträge (2 × 5 Stämme) gleichzeitig, ohne dass einer verdrängt wird.
 -- Nach dem Auftrag holt abholenNach sie ab, die übrigen rutschen nach.
 local PLAETZE = {
-	Vector3.new(0, 0, -1.6),
-	Vector3.new(0, 0, 0),
-	Vector3.new(0, 0, 1.6),
-	Vector3.new(0, 1.3, -0.8),
-	Vector3.new(0, 1.3, 0.8),
-	Vector3.new(0, 2.6, 0),
+	Vector3.new(0, 0, -2.4),
+	Vector3.new(0, 0, -0.8),
+	Vector3.new(0, 0, 0.8),
+	Vector3.new(0, 0, 2.4),
+	Vector3.new(0, 1.3, -1.6),
+	Vector3.new(0, 1.3, 0),
+	Vector3.new(0, 1.3, 1.6),
+	Vector3.new(0, 2.6, -0.8),
+	Vector3.new(0, 2.6, 0.8),
+	Vector3.new(0, 3.9, 0),
 }
 
 -- Lage eines Stapel-Platzes (nil, solange der Holzplatz fehlt)
@@ -1200,7 +1206,8 @@ local function abholenNach(player: Player)
 	end
 end
 
--- Abgeladenen Stamm auf den untersten freien Platz legen. Alles voll: ein anderer macht sofort Platz.
+-- Abgeladenen Stamm auf den untersten freien Platz legen. Alles voll: ein anderer macht sofort Platz
+-- (zuerst ein fertiger, dann ein eigener, erst zuletzt ein fremder Stamm).
 local function aufDenStapel(player: Player)
 	if not ablage or not ablagePos then
 		return
@@ -1213,15 +1220,24 @@ local function aufDenStapel(player: Player)
 	end
 	local platz = freierPlatz()
 	if not platz then
-		-- Wer macht Platz? Lieber ein Stamm, dessen Auftrag schon vorbei ist (er wird gleich ohnehin
-		-- abgeholt), damit ein Kind mitten im Auftrag keinen Stamm verliert; sonst der älteste.
+		-- Wer macht Platz? Zuerst ein Stamm, dessen Auftrag schon vorbei ist (er wird gleich ohnehin
+		-- abgeholt). Dann ein EIGENER Stamm des Ablegenden, damit kein Kind wegen eines anderen mitten im
+		-- Auftrag einen Stamm verliert (beim 5. Stamm ist das ohnehin der eigene Auftrag, der gleich
+		-- abgeholt wird). Erst danach ein fremder. Innerhalb einer Stufe der älteste.
 		-- (Stämme, die schon abgeholt werden, haben Platz 0 und zählen hier nicht.)
+		local function stufe(e: StapelStamm): number
+			if e.abholSoll ~= nil then
+				return 1
+			elseif e.besitzer == player then
+				return 2
+			end
+			return 3
+		end
 		local alt: StapelStamm? = nil
 		for _, e in stapel do
 			if e.platz > 0 and not e.weg then
 				local a = alt
-				local eFertig, aFertig = e.abholSoll ~= nil, a ~= nil and a.abholSoll ~= nil
-				if a == nil or (eFertig and not aFertig) or (eFertig == aFertig and e.nr < a.nr) then
+				if a == nil or stufe(e) < stufe(a) or (stufe(e) == stufe(a) and e.nr < a.nr) then
 					alt = e
 				end
 			end
@@ -1235,7 +1251,7 @@ local function aufDenStapel(player: Player)
 	end
 	local hier = platz :: number
 	stapelZahl += 1
-	local drehung = (zufall() - 0.5) * 6
+	local drehung = (zufall() - 0.5) * 2
 	local lage = stapelLage(hier, drehung)
 	if not lage then
 		return
@@ -1301,7 +1317,7 @@ local function abladen(player: Player)
 
 	local lohn = math.floor(wert("LohnProStamm", 10))
 	if a.geschafft >= auftragGroesse() then
-		local bonus = math.floor(wert("AuftragBonus", 20))
+		local bonus = math.floor(wert("AuftragBonus", 30))
 		PlayerData.addPerlen(player, lohn + bonus)
 		Jobs.klang(player, "StammAb", a.geschafft)
 		Jobs.klang(player, "Abgeliefert", lohn + bonus)

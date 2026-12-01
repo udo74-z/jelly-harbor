@@ -683,6 +683,7 @@ local function bauHackklotz(parent: Instance): BasePart
 end
 
 -- Holzplatz: zwei Unterleger quer zu den Stämmen, vier Haltepfähle, Schild, Laterne.
+-- Platz für 4 Stämme nebeneinander (HolzJob: 4 unten, 3, 2, 1 oben; Stamm-Mitten bei z ±0,8 und ±2,4).
 -- Das unsichtbare Teil "Ablage" trägt den Tag HolzAblage; Attribut Auflage = Oberkante der Unterleger
 -- (dort legt HolzJob.luau die abgeladenen Stämme hin).
 local function bauHolzplatz(parent: Instance): BasePart
@@ -694,7 +695,7 @@ local function bauHolzplatz(parent: Instance): BasePart
 	for _, x in { mx - 3, mx + 3 } do
 		rolle(
 			Vector3.new(x, auflage - 0.5, mz),
-			7,
+			8,
 			1,
 			90,
 			{ Name = "Unterleger", Color = FARBE.RindeDunkel, Material = Enum.Material.Wood, CanCollide = false },
@@ -702,7 +703,8 @@ local function bauHolzplatz(parent: Instance): BasePart
 		)
 	end
 	for _, x in { mx - 4.2, mx + 4.2 } do
-		for _, z in { mz - 2.9, mz + 2.9 } do
+		-- außen an den Stämmen (Rand bei ±3,15), 0,3 Luft, ganz innerhalb der Grundfläche (±4)
+		for _, z in { mz - 3.7, mz + 3.7 } do
 			local unten = boden(x, z) - 0.2
 			zylinder(
 				Vector3.new(x, unten + 1.5, z),
