@@ -1464,6 +1464,10 @@ end
 --           Theke vor dem Weg, der Tisch am Ende des Förderbands). Ohne Angabe: breite / 2.
 --   flaeche (wahlweise) Rechteck { x0, z0, x1, z1 }: Start und Ziel darin gehören zu diesem Weg
 --           (eingezäuntes Werksgelände, eingezäuntes Beerenfeld).
+--   verbindung = true (wahlweise): Der Weg verbindet nur zwei andere im Netz. Start und Ziel gehören nie zu
+--           ihm (Wegfinder, Netz:eigenerWeg), sondern zum Weg daneben (Beispiel: der Durchbruch zwischen
+--           Vorhalle und Glitzerdom). Zwischen den Wegen an seinen beiden Enden gilt auch die Gerade, wenn sie
+--           frei und kurz ist (Wegfinder, VerbindungDirekt).
 --   anschluss = false (wahlweise): Von außerhalb (nicht auf dem Weg, nicht im Fang oder Rechteck)
 --           darf niemand querfeldein an diesen Weg anschließen. Für Stege hoch über dem Wasser, Wege
 --           hinter Zäunen und Wege, die vor einer Tür enden (sonst ginge es durch die Wand).
@@ -1882,8 +1886,9 @@ do
 			unterTage = true,
 			punkte = { Vector3.new(-46, 12.25, -752), Vector3.new(38.9, 12.25, -752) },
 		},
-		-- Kristallhöhle am Westende: Start und Ziel in der Halle gehören zu diesem Weg (Adern an der Westwand
-		-- liegen hinter dem Ende, die Fläche reicht 3 Studs darüber hinaus)
+		-- Kristallhöhle am Westende (die alte Halle, jetzt die Vorhalle): Start und Ziel in der Halle gehören zu
+		-- diesem Weg (die Fläche reicht 3 Studs über das Ende hinaus). Am Knoten (-60, -750) beginnt der
+		-- schmale Durchbruch-Weg, an dessen Ende (-60, -762) der Weg in den Glitzerdom.
 		{
 			id = "Kristallhoehle",
 			name = "Kristallhöhle im Bergwerk",
@@ -1893,7 +1898,48 @@ do
 			ueberstand = 3,
 			unterTage = true,
 			flaeche = { x0 = -74, z0 = -758, x1 = -46, z1 = -742 },
-			punkte = { Vector3.new(-46, 12.25, -750), Vector3.new(-70.9, 12.25, -750) },
+			punkte = { Vector3.new(-46, 12.25, -750), Vector3.new(-60, 12.25, -750), Vector3.new(-70.9, 12.25, -750) },
+		},
+		-- Durchbruch: vom Knoten mitten in der Vorhalle über die Schwelle zwischen den Pfosten (z -757,8 bis
+		-- -760,6) bis in den Gang dahinter. Nur Verbindung (verbindung): Punkte in der Vorhalle bleiben beim
+		-- Vorhalle-Weg, auch auf der Achse x = -60 (sonst gingen kurze Routen von dort erst zum Knoten
+		-- (-60, -750), bis +12 Studs). Mit der Breite des Dom-Wegs gehörte ein Streifen von 10 Studs mitten durch
+		-- die Vorhalle zum Glitzerdom. Das Ende (-60, -762) liegt 1,4 hinter der Schwelle: Die Fläche des
+		-- Glitzerdom-Wegs (5 um seinen Anfang) nimmt der Vorhalle so nur noch die Schwelle selbst (z -758 bis -760),
+		-- nicht die Reihe davor. Endete er bei -760, ging eine kurze Route von z -757 erst über die Schwelle zurück
+		-- (bis +16 Studs). Von der Schwelle in die Vorhalle gilt die freie Gerade, und der Wegfinder schließt sie
+		-- auch an Knoten des Vorhalle-Wegs an (Netz.verbunden). Das Ende liegt weiter als EndeFang (16) vom Anfang
+		-- des Erzgang-Wegs (-46, -752), 17,2: Bei (-60, -758) bekam es eine schräge Kante dorthin, knapp am Pfosten
+		-- vorbei.
+		{
+			id = "Durchbruch",
+			name = "Durchbruch zum Glitzerdom",
+			breite = 2,
+			anschluss = false,
+			verbindung = true,
+			unterTage = true,
+			punkte = { Vector3.new(-60, 12.25, -750), Vector3.new(-60, 12.25, -762) },
+		},
+		-- Glitzerdom: vom Ende des Durchbruchs durch die S-Kurve und die Engstelle in die Dom-Mitte. Start und
+		-- Ziel in der ganzen Höhle gehören zu diesem Weg (flaeche: Dom mit allen Nischen, fang: die S-Kurve bis
+		-- an die Wände). Der Wegfinder führt dort nie durch die Felswand.
+		{
+			id = "Glitzerdom",
+			name = "Kristallhöhle (Glitzerdom)",
+			breite = 10,
+			fang = 7,
+			anschluss = false,
+			unterTage = true,
+			flaeche = { x0 = -104, z0 = -852, x1 = -16, z1 = -786 },
+			punkte = {
+				Vector3.new(-60, 12.25, -762),
+				Vector3.new(-73, 12.25, -769),
+				Vector3.new(-73, 12.25, -776),
+				Vector3.new(-64, 12.25, -785),
+				Vector3.new(-58, 12.25, -790),
+				Vector3.new(-60, 12.25, -800),
+				Vector3.new(-60, 12.25, -810),
+			},
 		},
 		-- Holzfäller-Lager (Zonen/Holzlager.luau): von der Mitte der Waldstraße (Fahrbahn-Oberkante
 		-- gemessen 10,748 … 10,77) durch das Tor bis auf den Lagerplatz (endet 11,5 Studs neben dem Hackklotz)
@@ -1945,6 +1991,8 @@ end
 -- über Hauptstollen, Erzgang und Kristallhöhle liegt höher (Gelände 34,8 bis 57,2 über y1 28 und 32).
 -- Der Vorbau ist bis y1 40 offen: Wer auf seinem Dach steht, gehört auch zum Vorbau (Weltkarte.hoehe
 -- meldet dort den weggeschnittenen Hang, 12 bis 35, auch das ist im Vorbau).
+-- Hinter der Kristallhöhle: Durchgang y1 32 (Hang darüber mindestens 55,6), Glitzerdom y1 60 (Hang mindestens
+-- 67,3). Auch dort zählt nur der Grundriss der Kiste, nicht die Form.
 function Weltkarte.imBerg(x: number, y: number, z: number): { [string]: any }?
 	for _, k in Weltkarte.Hohlraeume do
 		if x >= k.x0 and x < k.x1 and z >= k.z0 and z < k.z1 then
@@ -2052,6 +2100,145 @@ do
 end
 
 ----------------------------------------------------------------------
+-- Naturhöhle hinter der Kristallhöhle: Form als Abstandsfeld (Durchgang und Glitzerdom)
+----------------------------------------------------------------------
+-- Die einzige Quelle der Form: Gelaende.luau schneidet sie aus dem Berg, Zonen/Kristallhoehle.luau setzt
+-- die Kristalle an ihre Wände, imHohlraum fragt sie. formAbstand < 0 ist Luft (Höhle), > 0 Fels.
+--   roehren: Durchgang als S-Kurve (Strecke in x/z, Mitte y, Halbachsen rw waagerecht, rh senkrecht)
+--   blasen:  Ellipsoide (Mitte, Halbachsen), weich vereinigt
+--   felsen:  Ellipsoide, die als Fels-Nasen und Rippen wieder herausgenommen werden
+--   senken:  runde Mulden im Boden (Kristallsee): Mitte, Radius r, Tiefe (flacher Grund bis 0,82 r)
+--   glatt:   Rundung der Übergänge (weiches Minimum), boden: Lauffläche, darunter Fels
+--   hindernisse: Kreise in x/z um Kristallbaum, Boden-Drusen und die Pfosten am Durchbruch
+--            (Zonen/Kristallhoehle.luau: BAUM, DRUSEN, Pfosten) fürs Navi (Wegfinder): Sockel und Kristalle
+--            bis 6,8 über dem Boden plus 1,55 Rand. Gehört nicht zur Form (formAbstand und Gelände fragen
+--            sie nicht).
+-- Die Reihenfolge der Listen gehört zur Form (weiches Minimum).
+Weltkarte.KristallForm = {
+	boden = 12.25,
+	glatt = 4,
+	senken = {
+		{ x = -61, z = -821, r = 7.2, tiefe = 2.5 }, -- Kristallsee mitten im Dom
+	},
+	roehren = {
+		-- S-Kurve: vom Durchbruch nach Norden, nach Westen versetzt, dann zurück zur Engstelle
+		{ x0 = -60, z0 = -754, x1 = -60, z1 = -762, y = 11.5, rw = 6.0, rh = 13.5 },
+		{ x0 = -60, z0 = -762, x1 = -73, z1 = -769, y = 11.5, rw = 5.4, rh = 13.5 },
+		{ x0 = -73, z0 = -769, x1 = -73, z1 = -776, y = 11.5, rw = 5.6, rh = 13.5 },
+		{ x0 = -73, z0 = -776, x1 = -64, z1 = -785, y = 11.5, rw = 5.0, rh = 12.5 },
+		{ x0 = -64, z0 = -785, x1 = -58, z1 = -790, y = 11.5, rw = 4.0, rh = 10.5 }, -- Engstelle
+	},
+	blasen = {
+		{ x = -60, y = 10, z = -812, rx = 31, ry = 38, rz = 25 }, -- Dom
+		{ x = -86, y = 12, z = -808, rx = 12, ry = 17, rz = 13 }, -- Westnische
+		{ x = -33, y = 12, z = -816, rx = 13, ry = 19, rz = 13 }, -- Ostnische
+		{ x = -56, y = 12, z = -839, rx = 16, ry = 30, rz = 11 }, -- Nordnische
+		{ x = -64, y = 40, z = -816, rx = 13, ry = 15, rz = 12 }, -- Kamin über dem Dom
+		{ x = -42, y = 12, z = -796, rx = 10, ry = 14, rz = 9 }, -- Südost-Bucht
+		{ x = -80, y = 12, z = -797, rx = 10, ry = 13, rz = 8 }, -- Südwest-Bucht
+	},
+	felsen = {
+		{ x = -80, y = 22, z = -831, rx = 8, ry = 14, rz = 8 }, -- Rippe zwischen West- und Nordnische
+		{ x = -36, y = 28, z = -800, rx = 7, ry = 10, rz = 7 }, -- Nase über der Südost-Bucht
+		{ x = -48, y = 53, z = -806, rx = 10, ry = 8, rz = 10 }, -- Gewölberippe im Dach
+		{ x = -71, y = 16, z = -789, rx = 5, ry = 10, rz = 3.5 }, -- Trennrippe S-Kurve / Südwest-Bucht
+	},
+	hindernisse = {
+		{ x = -40, z = -824, r = 9.5 }, -- Kristallbaum auf der Felsinsel
+		{ x = -66, z = -794, r = 5 }, -- Drusen in der Reihenfolge von DRUSEN
+		{ x = -52, z = -797, r = 5 },
+		{ x = -35, z = -803, r = 6 },
+		{ x = -90, z = -799, r = 5.5 },
+		{ x = -77, z = -794, r = 5 },
+		{ x = -72, z = -802, r = 5.5 },
+		{ x = -59, z = -833, r = 5 },
+		{ x = -50, z = -818, r = 4 },
+		{ x = -73, z = -824, r = 6 },
+		{ x = -58, z = -847, r = 5 },
+		{ x = -27, z = -824, r = 5.5 },
+		{ x = -91, z = -817, r = 5.5 },
+		{ x = -65.4, z = -758.4, r = 2.5 }, -- Pfosten am Durchbruch (1,2 × 1,2)
+		{ x = -54.6, z = -758.4, r = 2.5 },
+	},
+	-- Fels-Buckel der Aderwände (Zonen/Kristallhoehle.luau: Ellipsoid ohne Kollision vor der Felswand, darin eine
+	-- Kugel mit Kollision) fürs Navi (Wegfinder: Abstand wie zur Höhlenwand). Mitte in x/z, Richtung in die Höhle
+	-- (nx, nz), Halbachsen quer und tief des größten Grundrisses (in Körperhöhe). Die Lage rechnet der Generator
+	-- aus der Form (Aderplätze); pruef-daten3 vergleicht sie mit seinen Teilen.
+	aderwandQuer = 3.6,
+	aderwandTief = 2,
+	aderwaende = {
+		{ x = -98.77, z = -811.642, nx = 0.9708, nz = 0.2399 }, -- K1
+		{ x = -81.83, z = -825.755, nx = -0.243, nz = 0.97 }, -- K2
+		{ x = -73.315, z = -838.039, nx = 0.9998, nz = -0.022 }, -- K3
+		{ x = -41.298, z = -845.556, nx = -0.753, nz = 0.658 }, -- K4
+		{ x = -18.808, z = -817.128, nx = -0.9969, nz = 0.079 }, -- K5
+		{ x = -32.088, z = -791.302, nx = -0.8693, nz = -0.4942 }, -- K6
+	},
+}
+
+-- Ellipsoid (Schranke nach Inigo Quilez): genau auf der Fläche 0, innen negativ
+local function ellipsoid(px: number, py: number, pz: number, b): number
+	local qx, qy, qz = (px - b.x) / b.rx, (py - b.y) / b.ry, (pz - b.z) / b.rz
+	local k0 = math.sqrt(qx * qx + qy * qy + qz * qz)
+	local k1 = math.sqrt((qx / b.rx) ^ 2 + (qy / b.ry) ^ 2 + (qz / b.rz) ^ 2)
+	if k1 < 1e-9 then
+		return -math.min(b.rx, b.ry, b.rz)
+	end
+	return k0 * (k0 - 1) / k1
+end
+
+-- Röhre: Ellipsoid um den nächsten Punkt der Strecke (in x/z)
+local function roehre(px: number, py: number, pz: number, r): number
+	local dx, dz = r.x1 - r.x0, r.z1 - r.z0
+	local l2 = dx * dx + dz * dz
+	local t = if l2 > 0 then math.clamp(((px - r.x0) * dx + (pz - r.z0) * dz) / l2, 0, 1) else 0
+	local cx, cz = r.x0 + dx * t, r.z0 + dz * t
+	local qx, qy, qz = (px - cx) / r.rw, (py - r.y) / r.rh, (pz - cz) / r.rw
+	local k0 = math.sqrt(qx * qx + qy * qy + qz * qz)
+	local k1 = math.sqrt((qx / r.rw) ^ 2 + (qy / r.rh) ^ 2 + (qz / r.rw) ^ 2)
+	if k1 < 1e-9 then
+		return -math.min(r.rw, r.rh)
+	end
+	return k0 * (k0 - 1) / k1
+end
+
+local function weichMin(a: number, b: number, k: number): number
+	local h = math.max(k - math.abs(a - b), 0) / k
+	return math.min(a, b) - h * h * k * 0.25
+end
+
+-- Höhe der Lauffläche an (x, z): boden, in einer Senke tiefer (flacher Grund bis 0,82 r, dann Böschung)
+function Weltkarte.bodenHoehe(form, x: number, z: number): number
+	local y = form.boden
+	for _, s in form.senken or {} do
+		local e = ((x - s.x) ^ 2 + (z - s.z) ^ 2) / (s.r * s.r)
+		if e < 1 then
+			y -= s.tiefe * math.min(1, (1 - e) * 3)
+		end
+	end
+	return y
+end
+
+-- Abstand zur Höhlenwand: < 0 Luft, > 0 Fels
+function Weltkarte.formAbstand(form, x: number, y: number, z: number): number
+	local k = form.glatt
+	local d = math.huge
+	for _, r in form.roehren do
+		local s = roehre(x, y, z, r)
+		d = if d == math.huge then s else weichMin(d, s, k)
+	end
+	for _, b in form.blasen do
+		local s = ellipsoid(x, y, z, b)
+		d = if d == math.huge then s else weichMin(d, s, k)
+	end
+	for _, f in form.felsen do
+		-- weiches Maximum mit dem Inneren der Fels-Blase: Fels kommt dazu
+		d = -weichMin(-d, ellipsoid(x, y, z, f), k)
+	end
+	return math.max(d, Weltkarte.bodenHoehe(form, x, z) - y)
+end
+
+----------------------------------------------------------------------
 -- Hohlräume im Gelände (Bergwerk)
 ----------------------------------------------------------------------
 -- Gelaende.luau lässt diese Zellen leer, Zonen/Bergwerk.luau kleidet sie mit Teilen aus (Bohlen-Oberkante
@@ -2059,11 +2246,152 @@ end
 -- Terrain-Boden (bei etwa 10) unter den Bohlen bleibt. Der Vorbau ist bis über den Hang offen (sein
 -- Satteldach deckt ab), sonst bliebe dort nur eine dünne Gelände-Schicht. Weltkarte.hoehe bleibt die
 -- Oberfläche des Hangs darüber.
+-- Einträge mit `form` sind Naturhöhlen: Die Kiste ist nur Grundriss und Grenze für imBerg, Gelände und
+-- imHohlraum fragen die Form (Weltkarte.formAbstand). "Kristallhoehle" ist die alte Halle (Vorhalle).
+-- `eckenFrei` (wahlweise, fürs Navi): Fels und Wände sind dort für den Wegfinder vollständig bekannt (Form,
+-- waende), er darf Ecken der Route abschneiden (Vorhalle, Durchgang; nicht im Glitzerdom: Dort halten erst die Knoten
+-- des Netzes 1,55 Abstand zu den Kristallspitzen, die Hindernis-Kreise allein nicht).
+-- `waende` (wahlweise, fürs Navi: Wegfinder, durchWand): Wände und Pfosten aus Teilen mit Kollision
+-- (Zonen/Bergwerk.luau, Zonen/Kristallhoehle.luau), Rechtecke im Grundriss, auch über den Kistenrand hinaus. Nötig,
+-- wo eine Gerade zwischen zwei begehbaren Stellen die Wand kreuzt, ohne die Kisten zu verlassen (sonst meldet der
+-- Hang darüber den Fels): Die Kisten liegen auf dem 4er-Raster und sind breiter als die Gänge, ohne form zählt
+-- alles darin als Luft. Jedes Rechteck so groß wie die Teile, größer nur nach hinten in den Fels: Ein zu großes
+-- sperrt begehbaren Boden (Fix 8: die Schwelle hinter den Pfosten des Durchbruchs). Gelände und imHohlraum fragen
+-- sie nicht. Der Wand-Test (navi/test-wand) prüft alle Wände aus bauAuskleidung und alle übrigen Teile mit
+-- Kollision in Körperhöhe (Pfosten, Stützen, Lore, Rutsche).
 Weltkarte.Hohlraeume = {
-	{ id = "Vorbau", x0 = -12, x1 = 12, y0 = 8, y1 = 40, z0 = -728, z1 = -704, boden = 12.25 },
-	{ id = "Hauptstollen", x0 = -8, x1 = 8, y0 = 8, y1 = 28, z0 = -744, z1 = -728, boden = 12.25 },
-	{ id = "Erzgang", x0 = -44, x1 = 44, y0 = 8, y1 = 28, z0 = -760, z1 = -744, boden = 12.25 },
-	{ id = "Kristallhoehle", x0 = -76, x1 = -44, y0 = 8, y1 = 32, z0 = -760, z1 = -740, boden = 12.25 },
+	{
+		id = "Vorbau",
+		x0 = -12,
+		x1 = 12,
+		y0 = 8,
+		y1 = 40,
+		z0 = -728,
+		z1 = -704,
+		boden = 12.25,
+		waende = {
+			-- Stirnwände (Stufe vom Vorbau in den Hauptstollen)
+			{ x0 = -11, z0 = -727, x1 = -5.8, z1 = -725.8 },
+			{ x0 = 5.8, z0 = -727, x1 = 11, z1 = -725.8 },
+			-- Seitenwände bis zum Kistenrand (zwischen Wand und Rand ist kein Boden) und Mundloch-Pfosten. Ohne sie
+			-- ging die Route vom Hof östlich vom Erzbunker quer durch die Ostwand in den Vorbau
+			{ x0 = -12, z0 = -725.8, x1 = -9.8, z1 = -703.95 },
+			{ x0 = 9.8, z0 = -725.8, x1 = 12, z1 = -703.95 },
+			{ x0 = -10.8, z0 = -705.25, x1 = -9.5, z1 = -703.95 },
+			{ x0 = 9.5, z0 = -705.25, x1 = 10.8, z1 = -703.95 },
+			-- Türstock-Pfosten an den Seitenwänden (0,9 × 0,9)
+			{ x0 = -9.8, z0 = -711.45, x1 = -8.9, z1 = -710.55 },
+			{ x0 = 8.9, z0 = -711.45, x1 = 9.8, z1 = -710.55 },
+			{ x0 = -9.8, z0 = -718.45, x1 = -8.9, z1 = -717.55 },
+			{ x0 = 8.9, z0 = -718.45, x1 = 9.8, z1 = -717.55 },
+			{ x0 = -9.8, z0 = -725.45, x1 = -8.9, z1 = -724.55 },
+			{ x0 = 8.9, z0 = -725.45, x1 = 9.8, z1 = -724.55 },
+			-- Lore (Kasten mit Rand 3,75 × 5,2) und die Rutsche mit ihrem Pfosten (Ladestelle östlich der Lore). Die
+			-- Rutsche hängt 4,2 bis 5,6 über den Bohlen, zur Lore hin tiefer, als der Glibb hoch ist (etwa 4,8);
+			-- zwischen ihr und dem Pfosten bleibt keine Lücke. Nördlich und südlich der Rutsche ist der Gang
+			-- östlich der Lore frei (Fix 9: ein Rechteck um Lore und Rutsche sperrte ihn bis z -711,4 und -716,6)
+			{ x0 = -1.875, z0 = -716.6, x1 = 1.875, z1 = -711.4 },
+			{ x0 = 1.875, z0 = -714.81, x1 = 4.85, z1 = -713.19 },
+		},
+	},
+	{
+		id = "Hauptstollen",
+		x0 = -8,
+		x1 = 8,
+		y0 = 8,
+		y1 = 28,
+		z0 = -744,
+		z1 = -728,
+		boden = 12.25,
+		waende = {
+			-- Seitenwände (der Grundriss ist 2,2 breiter als der Stollen)
+			{ x0 = -7, z0 = -746.2, x1 = -5.8, z1 = -727 },
+			{ x0 = 5.8, z0 = -746.2, x1 = 7, z1 = -727 },
+			-- Türstock-Pfosten an den Seitenwänden
+			{ x0 = -5.8, z0 = -732.45, x1 = -4.9, z1 = -731.55 },
+			{ x0 = 4.9, z0 = -732.45, x1 = 5.8, z1 = -731.55 },
+			{ x0 = -5.8, z0 = -739.45, x1 = -4.9, z1 = -738.55 },
+			{ x0 = 4.9, z0 = -739.45, x1 = 5.8, z1 = -738.55 },
+		},
+	},
+	{
+		id = "Erzgang",
+		x0 = -44,
+		x1 = 44,
+		y0 = 8,
+		y1 = 28,
+		z0 = -760,
+		z1 = -744,
+		boden = 12.25,
+		-- Nordwand, Südwand (bis an den Stollen) und Ostende (Zonen/Bergwerk.luau: WandNord, WandSuedWest,
+		-- WandSuedOst, WandOstende; die Kiste reicht bis z -760 und -744) und die Türstock-Pfosten an Nord- und
+		-- Südwand (0,9 × 0,9, x -44,4 / -28 / -6,6 / 6,6 / 28)
+		waende = {
+			{ x0 = -46.2, z0 = -759, x1 = 43, z1 = -757.8 },
+			{ x0 = -46.2, z0 = -746.2, x1 = -5.8, z1 = -745 },
+			{ x0 = 5.8, z0 = -746.2, x1 = 43, z1 = -745 },
+			{ x0 = 41.8, z0 = -757.8, x1 = 43, z1 = -746.2 },
+			{ x0 = -44.85, z0 = -757.8, x1 = -43.95, z1 = -756.9 },
+			{ x0 = -44.85, z0 = -747.1, x1 = -43.95, z1 = -746.2 },
+			{ x0 = -28.45, z0 = -757.8, x1 = -27.55, z1 = -756.9 },
+			{ x0 = -28.45, z0 = -747.1, x1 = -27.55, z1 = -746.2 },
+			{ x0 = -7.05, z0 = -757.8, x1 = -6.15, z1 = -756.9 },
+			{ x0 = -7.05, z0 = -747.1, x1 = -6.15, z1 = -746.2 },
+			{ x0 = 6.15, z0 = -757.8, x1 = 7.05, z1 = -756.9 },
+			{ x0 = 6.15, z0 = -747.1, x1 = 7.05, z1 = -746.2 },
+			{ x0 = 27.55, z0 = -757.8, x1 = 28.45, z1 = -756.9 },
+			{ x0 = 27.55, z0 = -747.1, x1 = 28.45, z1 = -746.2 },
+		},
+	},
+	{
+		id = "Kristallhoehle",
+		x0 = -76,
+		x1 = -44,
+		y0 = 8,
+		y1 = 32,
+		z0 = -760,
+		z1 = -740,
+		boden = 12.25,
+		eckenFrei = true,
+		-- Nordwand mit Pfosten links und rechts vom Durchbruch (Zonen/Kristallhoehle.luau: Pfosten) und die
+		-- Rückwand dahinter. Ohne sie ging die Gerade von der Vorhalle in die S-Kurve mitten durch die Wand. Die
+		-- Rückwand reicht nur bis x -66 bzw. ab x -54: Hinter den Pfosten liegt die Schwelle (begehbar).
+		waende = {
+			{ x0 = -76, z0 = -759, x1 = -64.8, z1 = -757.8 },
+			{ x0 = -76, z0 = -760.6, x1 = -66, z1 = -759 },
+			{ x0 = -55.2, z0 = -759, x1 = -46.2, z1 = -757.8 },
+			{ x0 = -54, z0 = -760.6, x1 = -46.2, z1 = -759 },
+			{ x0 = -46.2, z0 = -746.2, x1 = -45, z1 = -742.2 }, -- Ostwand (Ecke zum Erzgang)
+			{ x0 = -75, z0 = -757.8, x1 = -73.8, z1 = -741 }, -- Westwand
+			{ x0 = -73.8, z0 = -742.2, x1 = -45, z1 = -741 }, -- Südwand
+			-- Stützen (1,3 × 1,3, Zonen/Bergwerk.luau bauKristallhoehle)
+			{ x0 = -69.65, z0 = -753.65, x1 = -68.35, z1 = -752.35 },
+			{ x0 = -61.65, z0 = -745.65, x1 = -60.35, z1 = -744.35 },
+		},
+	},
+	{
+		id = "Durchgang",
+		x0 = -84,
+		x1 = -44,
+		y0 = 8,
+		y1 = 32,
+		z0 = -784,
+		z1 = -760,
+		boden = 12.25,
+		eckenFrei = true,
+		form = Weltkarte.KristallForm,
+	},
+	{
+		id = "Glitzerdom",
+		x0 = -104,
+		x1 = -16,
+		y0 = 8,
+		y1 = 60,
+		z0 = -852,
+		z1 = -784,
+		boden = 12.25,
+		form = Weltkarte.KristallForm,
+	},
 }
 
 -- Freie Punkte fürs Navi (Wegfinder): kein Weg in der Welt, nur Knoten im Straßennetz, querfeldein
@@ -2073,18 +2401,26 @@ Weltkarte.Hohlraeume = {
 -- je Seite ein Punkt am Fuß der Böschung vor der Vorderkante (Hof, Gelände 12; westlich hinter dem
 -- Grubenhaus, das bei z -701 beginnt) und einer auf dem Hang neben der Rückseite (z -731, außerhalb von
 -- Vorbau und Hauptstollen).
+-- (Fix 9) Dazu einer mittig vor dem Mundloch: Aus dem Ostteil des Hofs ging es sonst erst zum Knoten (-7, -680) und
+-- zurück (Wegfinder: je Straße ein Anschluss), vom Osthang zur Lore über den westlichen Punkt am Mundloch vorbei.
+-- Er fängt Start und Ziel nur bis fang (sonst Wegfinder FreiFang): Vom Hang 40 Studs westlich lief die Route sonst
+-- in einem langen Stück hinab bis vor das Mundloch und zurück (das lange Stück ist sanfter, also billiger).
 Weltkarte.Freipunkte = {
 	{ id = "VorbauOstVorn", x = 16, z = -703 },
 	{ id = "VorbauOstHinten", x = 15, z = -731 },
 	{ id = "VorbauWestVorn", x = -15, z = -703 },
 	{ id = "VorbauWestHinten", x = -15, z = -731 },
+	{ id = "MundlochVorn", x = 0, z = -700, fang = 30 },
 }
 
 -- Liegt der Punkt in einem Hohlraum? Liefert die Kiste oder nil (für Gelaende.luau und Prüfwerkzeuge)
+-- Naturhöhle (Eintrag mit form): Luft laut Form; unter der Lauffläche (8 .. 12,25) zählt die Luft knapp darüber.
 function Weltkarte.imHohlraum(x: number, y: number, z: number): { [string]: any }?
 	for _, h in Weltkarte.Hohlraeume do
 		if x >= h.x0 and x < h.x1 and y >= h.y0 and y < h.y1 and z >= h.z0 and z < h.z1 then
-			return h
+			if not h.form or Weltkarte.formAbstand(h.form, x, math.max(y, h.boden + 0.5), z) < 0 then
+				return h
+			end
 		end
 	end
 	return nil

@@ -8,8 +8,14 @@
 --
 -- Eigene Stimmungen ausprobieren: unten in den Tabellen NACHT, MORGENROT, MITTAG usw. die Werte
 -- ändern. In VERLAUF steht, um wie viel Uhr welche Stimmung erreicht ist.
+--
+-- Im Bergwerk hinter der Kristallhöhle (Durchgang und Glitzerdom) kommt die Höhlenstimmung dazu
+-- (Abschnitt "Höhlenstimmung"): dunkel, damit die Kristalle leuchten, dazu die Glibb-Laterne.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -324,6 +330,286 @@ local function kreisAbstand(a: number, b: number): number
 	return math.min(d, 24 - d)
 end
 
+----------------------------------------------------------------------
+-- Höhlenstimmung (Durchgang und Glitzerdom hinter der Kristallhöhle im Bergwerk)
+----------------------------------------------------------------------
+-- Steht die Kamera im Durchgang oder im Glitzerdom (Weltkarte.imBerg), mischt wendeAn die Tageswerte
+-- weich (HOEHLE_UEBERGANG Sekunden) zu HOEHLE: dunkles Violett statt Himmelslicht, damit die Kristalle
+-- leuchten. Dazu:
+--   * Höhle erwacht: Die Lichter mit Tag GlitzerLicht leuchten mit 15 % ihrer Grundhelligkeit, bis man zum
+--     ersten Mal (je Sitzung) im Glitzerdom ist; dann werden sie in 2 s hell und das Leuchten pulst einmal.
+--   * Atmen: In der Höhle schwankt jedes Licht leicht (je Licht eigener Takt).
+--   * Glibb-Laterne: ein schwaches warmes Licht über dem eigenen Glibb, nur in der Höhle, nur für einen selbst.
+-- Geprüft wird höchstens 10-mal je Sekunde; ohne Figur, Kamera oder Lichter passiert einfach nichts.
+
+local HOEHLE = {
+	tint = rgb(246, 240, 255),
+	helligkeit = 0,
+	kontrast = 0.1,
+	saettigung = 0.15,
+	leuchten = 0.7,
+	leuchtGroesse = 24,
+	leuchtSchwelle = 1.3,
+	umgebung = rgb(26, 20, 40),
+	draussen = rgb(26, 20, 40),
+	belichtung = 0,
+	umweltGlanz = 0.2, -- Lighting.EnvironmentSpecularScale (keine Himmelsspiegelung im Berg)
+	umweltLicht = 0.2, -- Lighting.EnvironmentDiffuseScale
+	-- Atmosphere: Der Tages-Dunst färbt jede Fläche je nach Entfernung, auch im Berg (ferne Domwände würden
+	-- milchig). Fast kein Dunst, dunkle Farbe wie das Höhlenlicht.
+	dunstFarbe = rgb(26, 20, 40),
+	dunstDichte = 0.05,
+	dunst = 0,
+	glanz = 0,
+}
+local HOEHLEN = { Durchgang = true, Glitzerdom = true } -- Ids aus Weltkarte.Hohlraeume
+local HOEHLE_UEBERGANG = 1.2 -- Sekunden für den Wechsel hinein oder hinaus
+local HOEHLE_TAKT = 0.1 -- Sekunden zwischen zwei Prüfungen (Kamera-Ort, Lichter, Laterne)
+local TAG_LICHT = "GlitzerLicht"
+local SCHLAF = 0.15 -- so hell sind die Lichter, bis die Höhle erwacht
+local ERWACHEN = 2 -- Sekunden, bis sie ganz hell sind
+local PULS_DAUER = 2.5 -- dabei pulst das Leuchten (Bloom) einmal auf und ab
+-- Bloom beim Puls: Intensity geht in Roblox nur bis 1 (mehr wird abgeschnitten), darum leuchtet der Puls
+-- vor allem über eine kleinere Schwelle (mehr Flächen glühen) und einen größeren Schein
+local PULS_LEUCHTEN = 0.3 -- Intensity 0,7 -> 1,0 -> 0,7
+local PULS_SCHWELLE = 0.5 -- Threshold 1,3 -> 0,8 -> 1,3
+local PULS_GROESSE = 16 -- Size 24 -> 40 -> 24
+local ATMEN = 0.12 -- Lichter schwanken um 12 %
+local LATERNE_ORT = Vector3.new(0, 3, 1.5) -- über dem Kopf, etwas zur Kamera hin (HumanoidRootPart)
+
+local hoehle = 0 -- 0 = draußen, 1 = ganz in der Höhle (geht linear, gezeigt wird weich)
+local erwachtAb: number? = nil -- os.clock(), als die Höhle erwacht ist (nil = schläft noch)
+local naechsteHoehlenPruefung = 0
+local letzteHoehlenPruefung = os.clock()
+local lichter: { [Instance]: { grund: number, phase: number, takt: number } } = {}
+local lichterAtmen = false -- standen die Lichter beim letzten Mal auf "atmen"?
+local lichterFaktor = -1 -- zuletzt gesetzter Faktor ohne Atmen (-1 = noch nie)
+local laterne: PointLight? = nil
+local umweltBasis: { glanz: number, licht: number }? = nil -- Werte vor der Höhle (EnvironmentScale)
+
+local weltkarte: any = nil
+local weltkarteGesucht = false
+-- Weltkarte erst bei Bedarf laden (wartet nie; fehlt sie, gibt es keine Höhlenstimmung)
+local function holeWeltkarte(): any
+	if weltkarteGesucht then
+		return weltkarte
+	end
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	local modul = shared and shared:FindFirstChild("Weltkarte")
+	if not modul then
+		return nil -- später noch einmal versuchen
+	end
+	weltkarteGesucht = true
+	local ok, w = pcall(require, modul)
+	if ok and type(w) == "table" and type(w.imBerg) == "function" then
+		weltkarte = w
+	end
+	return weltkarte
+end
+
+local function weich(t: number): number
+	return t * t * (3 - 2 * t)
+end
+
+-- Wie hell sind die Glitzer-Lichter gerade (ohne Atmen)? 0,15 schlafend, dann in ERWACHEN Sekunden bis 1
+local function erwachFaktor(jetzt: number): number
+	local ab = erwachtAb
+	if not ab then
+		return SCHLAF
+	end
+	local t = math.clamp((jetzt - ab) / ERWACHEN, 0, 1)
+	return zahl(SCHLAF, 1, weich(t))
+end
+
+-- Stärke des Leuchtens (Bloom) beim Erwachen: 0 -> 1 -> 0 in PULS_DAUER Sekunden
+local function puls(jetzt: number): number
+	local ab = erwachtAb
+	if not ab or jetzt - ab >= PULS_DAUER then
+		return 0
+	end
+	return math.sin(math.pi * (jetzt - ab) / PULS_DAUER)
+end
+
+-- Ein Licht mit Tag GlitzerLicht ist da (auch nachgestreamt): Grundhelligkeit merken und gleich dämpfen
+local function lichtDazu(inst: Instance)
+	if not inst:IsA("Light") or lichter[inst] then
+		return
+	end
+	local licht = inst :: Light
+	local grund = licht:GetAttribute("Grundhelligkeit")
+	if type(grund) ~= "number" then
+		grund = licht.Brightness
+	end
+	-- Takt und Versatz aus dem Namen des Ankers (jedes Licht atmet anders, aber immer gleich)
+	local name = if licht.Parent then licht.Parent.Name else licht.Name
+	local summe = 0
+	for i = 1, #name do
+		summe = (summe * 31 + string.byte(name, i)) % 100003
+	end
+	lichter[inst] = {
+		grund = grund :: number,
+		phase = (summe % 628) / 100,
+		takt = 4 + (summe % 201) / 100,
+	}
+	licht.Brightness = (grund :: number) * erwachFaktor(os.clock())
+end
+
+local function lichtWeg(inst: Instance)
+	lichter[inst] = nil
+end
+
+-- Lichter setzen: in der Höhle mit Atmen (jeder Takt), draußen nur, wenn sich der Faktor ändert
+local function stelleLichter(jetzt: number)
+	local faktor = erwachFaktor(jetzt)
+	local atmen = hoehle > 0.5
+	if not atmen and not lichterAtmen and math.abs(faktor - lichterFaktor) < 1e-4 then
+		return
+	end
+	lichterAtmen = atmen
+	lichterFaktor = faktor
+	for inst, l in lichter do
+		local wert = l.grund * faktor
+		if atmen then
+			wert *= 1 + ATMEN * math.sin(2 * math.pi * jetzt / l.takt + l.phase)
+		end
+		local licht = inst :: Light
+		if licht.Parent and licht.Brightness ~= wert then
+			licht.Brightness = wert
+		end
+	end
+end
+
+-- Glibb-Laterne am eigenen HumanoidRootPart (nur lokal), an in der Höhle
+local function stelleLaterne(an: boolean)
+	local spieler = Players.LocalPlayer
+	local figur = spieler and spieler.Character
+	local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
+	local alt = laterne
+	if alt and (not wurzel or not alt.Parent or alt.Parent.Parent ~= wurzel) then
+		-- neue Figur (oder keine): die alte Laterne gehört nicht mehr dazu
+		if alt.Parent then
+			alt.Parent:Destroy()
+		end
+		laterne = nil
+	end
+	if not an or not wurzel or not wurzel:IsA("BasePart") then
+		if laterne then
+			laterne.Enabled = false
+		end
+		return
+	end
+	if not laterne then
+		local halter = Instance.new("Attachment")
+		halter.Name = "GlibbLaterne"
+		halter.Position = LATERNE_ORT
+		local licht = Instance.new("PointLight")
+		licht.Range = 12
+		licht.Brightness = 0.8
+		licht.Color = rgb(255, 236, 214)
+		licht.Shadows = false
+		licht.Parent = halter
+		halter.Parent = wurzel
+		laterne = licht
+	end
+	local licht = laterne :: PointLight
+	if not licht.Enabled then
+		licht.Enabled = true
+	end
+end
+
+-- Liegt der Punkt im Glitzerdom?
+local function imDom(w: any, p: Vector3?): boolean
+	if not p then
+		return false
+	end
+	local k = w.imBerg(p.X, p.Y, p.Z)
+	return k ~= nil and k.id == "Glitzerdom"
+end
+
+-- Prüfung (höchstens 10-mal je Sekunde). Liefert true, wenn sich die Stimmung sichtbar geändert hat.
+local function hoehlenSchritt(jetzt: number): boolean
+	local dt = math.min(jetzt - letzteHoehlenPruefung, 0.5)
+	letzteHoehlenPruefung = jetzt
+	local w = holeWeltkarte()
+	local kamera = Workspace.CurrentCamera
+	local ort = if kamera then kamera.CFrame.Position else nil
+	local ziel = 0
+	if w and ort then
+		local k = w.imBerg(ort.X, ort.Y, ort.Z)
+		if k and HOEHLEN[k.id] then
+			ziel = 1
+		end
+	end
+	local vorher = hoehle
+	if hoehle < ziel then
+		hoehle = math.min(ziel, hoehle + dt / HOEHLE_UEBERGANG)
+	elseif hoehle > ziel then
+		hoehle = math.max(ziel, hoehle - dt / HOEHLE_UEBERGANG)
+	end
+	-- Erwachen: das erste Mal im Glitzerdom (Kamera oder eigener Glibb)
+	if w and not erwachtAb then
+		local spieler = Players.LocalPlayer
+		local figur = spieler and spieler.Character
+		local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
+		local glibb = if wurzel and wurzel:IsA("BasePart") then wurzel.Position else nil
+		if imDom(w, ort) or imDom(w, glibb) then
+			erwachtAb = jetzt
+		end
+	end
+	stelleLichter(jetzt)
+	if hoehle > 0.5 or laterne then
+		stelleLaterne(hoehle > 0.5)
+	end
+	return math.abs(hoehle - vorher) > 0.01 or (hoehle > 0 and puls(jetzt) > 0) or (vorher > 0 and hoehle == 0)
+end
+
+-- Mischt die Tageswerte (schon gesetzt) zur Höhlenstimmung, Anteil m (0..1)
+local function mischeHoehle(m: number, jetzt: number)
+	local cc = farbe
+	if cc then
+		cc.TintColor = cc.TintColor:Lerp(HOEHLE.tint, m)
+		cc.Brightness = zahl(cc.Brightness, HOEHLE.helligkeit, m)
+		cc.Contrast = zahl(cc.Contrast, HOEHLE.kontrast, m)
+		cc.Saturation = zahl(cc.Saturation, HOEHLE.saettigung, m)
+	end
+	local bloom = leuchten
+	if bloom then
+		local p = puls(jetzt) * m
+		bloom.Intensity = math.min(1, zahl(bloom.Intensity, HOEHLE.leuchten, m) + PULS_LEUCHTEN * p)
+		bloom.Size = zahl(bloom.Size, HOEHLE.leuchtGroesse, m) + PULS_GROESSE * p
+		bloom.Threshold = zahl(bloom.Threshold, HOEHLE.leuchtSchwelle, m) - PULS_SCHWELLE * p
+	end
+	Lighting.Ambient = Lighting.Ambient:Lerp(HOEHLE.umgebung, m)
+	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(HOEHLE.draussen, m)
+	Lighting.ExposureCompensation = zahl(Lighting.ExposureCompensation, HOEHLE.belichtung, m)
+	-- Dunst: wendeAn schreibt vorher die Tageswerte, beim Hinausgehen kommen sie also von selbst zurück
+	local d = atmosphaere
+	if d then
+		d.Color = d.Color:Lerp(HOEHLE.dunstFarbe, m)
+		d.Density = zahl(d.Density, HOEHLE.dunstDichte, m)
+		d.Haze = zahl(d.Haze, HOEHLE.dunst, m)
+		d.Glare = zahl(d.Glare, HOEHLE.glanz, m)
+	end
+	-- Umgebungs-Spiegelung: Werte von draußen merken und beim Hinausgehen zurückgeben
+	local basis = umweltBasis
+	if not basis then
+		basis = { glanz = Lighting.EnvironmentSpecularScale, licht = Lighting.EnvironmentDiffuseScale }
+		umweltBasis = basis
+	end
+	local b = basis :: { glanz: number, licht: number }
+	Lighting.EnvironmentSpecularScale = zahl(b.glanz, HOEHLE.umweltGlanz, m)
+	Lighting.EnvironmentDiffuseScale = zahl(b.licht, HOEHLE.umweltLicht, m)
+end
+
+local function umweltZurueck()
+	local b = umweltBasis
+	if b then
+		Lighting.EnvironmentSpecularScale = b.glanz
+		Lighting.EnvironmentDiffuseScale = b.licht
+		umweltBasis = nil
+	end
+end
+
 -- Welche zwei Stimmungen gelten gerade, und wie weit ist es von der ersten zur zweiten (0..1)?
 local function abschnitt(uhr: number): (Werte, Werte, number)
 	local anzahl = #VERLAUF
@@ -383,6 +669,13 @@ local function wendeAn(uhr: number)
 	Lighting.ColorShift_Top = a.sonnenTon:Lerp(b.sonnenTon, t)
 	Lighting.ExposureCompensation = zahl(a.belichtung, b.belichtung, t)
 	Lighting.Brightness = zahl(a.lichtStaerke, b.lichtStaerke, t)
+
+	-- Höhlenstimmung obendrauf (weich ein- und ausgeblendet)
+	if hoehle > 0 then
+		mischeHoehle(weich(hoehle), os.clock())
+	else
+		umweltZurueck()
+	end
 end
 
 local letzteUhr = -100
@@ -392,7 +685,21 @@ local fehlerZahl = 0
 local function schritt()
 	local uhr = Lighting.ClockTime
 	local jetzt = os.clock()
-	if kreisAbstand(uhr, letzteUhr) < MIN_AENDERUNG and jetzt < naechstesMal then
+	-- Höhle: höchstens 10-mal je Sekunde nachsehen; ändert sich die Stimmung, gleich neu mischen
+	local hoehleNeu = false
+	if jetzt >= naechsteHoehlenPruefung then
+		naechsteHoehlenPruefung = jetzt + HOEHLE_TAKT
+		local ok, ergebnis = pcall(hoehlenSchritt, jetzt)
+		if ok then
+			hoehleNeu = ergebnis == true
+		else
+			fehlerZahl += 1
+			if fehlerZahl <= 3 then
+				warn("[Stimmung] Höhle: " .. tostring(ergebnis))
+			end
+		end
+	end
+	if not hoehleNeu and kreisAbstand(uhr, letzteUhr) < MIN_AENDERUNG and jetzt < naechstesMal then
 		return -- nichts Neues: keine Arbeit, keine neuen Werte
 	end
 	letzteUhr = uhr
@@ -463,6 +770,17 @@ function Stimmung.start()
 	gestartet = true
 
 	task.spawn(beobachteGelaende)
+	-- Glitzer-Lichter der Höhle, auch die, die erst später ankommen (Streaming)
+	local ok, fehler = pcall(function()
+		CollectionService:GetInstanceAddedSignal(TAG_LICHT):Connect(lichtDazu)
+		CollectionService:GetInstanceRemovedSignal(TAG_LICHT):Connect(lichtWeg)
+		for _, inst in CollectionService:GetTagged(TAG_LICHT) do
+			lichtDazu(inst)
+		end
+	end)
+	if not ok then
+		warn("[Stimmung] Glitzer-Lichter: " .. tostring(fehler))
+	end
 	RunService.Heartbeat:Connect(schritt)
 end
 

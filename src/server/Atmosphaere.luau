@@ -71,7 +71,9 @@ local GELAENDE_FARBEN = {
 	{ material = "Basalt", farbe = Color3.fromRGB(104, 70, 56) }, -- Schokolade (Krater des Puddingvulkans)
 	{ material = "Ground", farbe = Color3.fromRGB(156, 124, 92) },
 	{ material = "Mud", farbe = Color3.fromRGB(124, 98, 78) },
-	{ material = "Slate", farbe = Color3.fromRGB(134, 138, 150) },
+	-- Slate gibt es im Gelände nur als Höhlenwand von Durchgang und Glitzerdom (Gelaende.luau, MAT_RINDE):
+	-- dunkles Violett, damit die Kristalle davor leuchten
+	{ material = "Slate", farbe = Color3.fromRGB(66, 58, 88) },
 	{ material = "Sandstone", farbe = Color3.fromRGB(222, 160, 98) }, -- Karamell (Hänge des Puddingvulkans)
 	{ material = "Limestone", farbe = Color3.fromRGB(232, 224, 206) },
 	{ material = "Cobblestone", farbe = Color3.fromRGB(188, 180, 172) }, -- Kies im Bachbett

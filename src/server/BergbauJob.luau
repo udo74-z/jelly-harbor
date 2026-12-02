@@ -5,6 +5,7 @@
 -- gibt es den Schicht-Bonus und der Job ist fertig (wie Holzfäller und Kisten-Schicht).
 -- Die Adern baut dieser Job auf den Aderplätzen (Tag ErzAderplatz) selbst und lässt sie nachwachsen.
 -- Der letzte Gang einer Schicht führt in die Kristallhöhle (wenn dort eine Ader frei ist).
+-- Kristallhöhle = Glitzerdom hinter der Vorhalle: die Adern K1 .. K6 (Gruppe "Halle") liegen im Dom.
 --
 -- Was der Client daraus macht (Bergbau.luau): Arm-Schwung, Funken und Klang ErzSchlag aus den Ader-
 -- Attributen, Lore-Fahrt aus FahrtStart. Der Server bewegt die Lore nie; er setzt nur Attribute.
@@ -400,7 +401,8 @@ local function zielLore(player: Player, s: Schicht, text: string)
 	Jobs.hinweis(player, text .. " " .. zaehler(s, true))
 end
 
--- Warten: Zielmarke auf die Ader, die als Nächstes fertig wird
+-- Warten: Zielmarke vor die Ader, die als Nächstes fertig wird (wie zielAder 1,5 vor der Ader: basis liegt nur 0,4
+-- vor der Wand, die Navi-Route dorthin lief an der Wand entlang durch die Türstock-Pfosten im Erzgang)
 local function zielWarten(player: Player, s: Schicht)
 	local naechste: Ader? = nil
 	for _, a in adern do
@@ -413,10 +415,11 @@ local function zielWarten(player: Player, s: Schicht)
 		end
 	end
 	if naechste then
-		Jobs.zielSetzen(
-			player,
-			{ pos = naechste.basis + Vector3.new(0, 2.5, 0), name = "Wächst gerade", symbol = SYMBOL_WAECHST }
-		)
+		Jobs.zielSetzen(player, {
+			pos = naechste.basis + naechste.normale * 1.5 + Vector3.new(0, 2.5, 0),
+			name = "Wächst gerade",
+			symbol = SYMBOL_WAECHST,
+		})
 	else
 		Jobs.zielLoeschen(player)
 	end
@@ -1241,7 +1244,7 @@ local function abladen(player: Player)
 	local staende = loreRein(arten)
 
 	if s.abgeladen >= schichtGroesse() then
-		local bonus = math.max(0, math.floor(wert("SchichtBonus", 20)))
+		local bonus = math.max(0, math.floor(wert("SchichtBonus", 50)))
 		PlayerData.addPerlen(player, lohn + bonus)
 		ablageKlaenge(player, staende, lohn + bonus, bonus)
 		Jobs.meldung(

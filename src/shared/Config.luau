@@ -120,7 +120,9 @@ Config.Erz = {
 		Halle = { Kupfer = 15, Eisen = 25, Gold = 30, Kristall = 30 }, -- Kristallhöhle (weiter weg, mehr wert)
 	},
 	Schicht = 9, -- so viele Erze hat eine Schicht
-	SchichtBonus = 20, -- Extra-Perlen, wenn die ganze Schicht geschafft ist
+	-- Extra-Perlen, wenn die ganze Schicht geschafft ist. 50 statt 20, seit der letzte Gang in den Glitzerdom
+	-- führt (rund 90 Studs weiter je Richtung): so bleibt der Lohn bei etwa 1,4 Perlen je Sekunde.
+	SchichtBonus = 50,
 	Bauch = 3, -- so viele Erzbrocken passen in den Bauch
 	Schlaege = 4, -- so viele Schläge braucht eine Ader
 	SchlagPause = 0.22, -- Sekunden: schnellere Schläge zählen nicht (der Client schwingt nur alle 0,3 s)

@@ -13,6 +13,8 @@
 --   Gelaende.bauen()              baut alles (wartet zwischendurch, also mit task.spawn starten)
 --   Gelaende.fertig(): boolean    ist das Gelände fertig?
 --   Gelaende.warten(timeout?)     wartet, bis es fertig ist (true) oder die Zeit um ist (false)
+--   Gelaende.wartenBereich(x0, z0, x1, z1, timeout?)  wie warten, aber nur bis alle Stücke über diesem
+--                                 Rechteck geschrieben sind (Glitzerdom: Einrasten auf die Höhlenwand)
 --   Gelaende.pflasterHinzufuegen(liste)  Flächen der Orte, unter denen Erde statt Gras liegt
 --                                 (vor Gelaende.bauen() aufrufen)
 
@@ -105,6 +107,9 @@ local MAT_TIEF = {
 
 -- Unter Straßen (und ihrem Rand) kein Gras: sonst wachsen Grashalme durch die Fahrbahn.
 local MAT_STRASSENBETT = M.Ground
+
+-- Höhlenwand der Naturhöhlen (Hohlräume mit form): nur dort, Atmosphaere.luau färbt es dunkel-violett
+local MAT_RINDE = M.Slate
 
 ----------------------------------------------------------------------
 -- Gepflasterte Flächen der Orte (Einfahrten, Hauswege, Höfe, Beete)
@@ -559,9 +564,15 @@ local function berechneStueck(s)
 
 	-- Hohlräume (Bergwerk, Weltkarte.Hohlraeume): je Spalte die Höhen merken, die leer bleiben.
 	-- Nur Stücke, die eine Hohlraum-Kiste berühren, bekommen d.hohl; alle anderen bleiben wie vorher.
+	-- Naturhöhlen (Eintrag mit form) bekommen keine Spannen: fuelleSpalte rechnet dort die Füllung je Zelle
+	-- aus dem Abstandsfeld (d.hohlForm).
 	local tiefster = math.min(minB, minRand)
 	for _, k in Weltkarte.Hohlraeume or {} do
-		if k.x1 > x0 and k.x0 < x0 + STUECK and k.z1 > z0 and k.z0 < z0 + STUECK then
+		if k.x1 > x0 and k.x0 < x0 + STUECK and k.z1 > z0 and k.z0 < z0 + STUECK and k.form then
+			d.hohlForm = d.hohlForm or {}
+			table.insert(d.hohlForm, k)
+			tiefster = math.min(tiefster, k.y0 - 8)
+		elseif k.x1 > x0 and k.x0 < x0 + STUECK and k.z1 > z0 and k.z0 < z0 + STUECK then
 			d.hohl = d.hohl or {}
 			for i = 1, N do
 				local x = x0 + (i - 1) * AUFLOESUNG + HALB
@@ -617,6 +628,22 @@ local function fuellungBis(oberkante: number, yb: number): number
 	return if f < MIN_FUELLUNG then 0 else f
 end
 
+-- Größte Komponente der Wandnormalen (1 = Boden oder senkrechte Wand, 0,58 = schräg zu allen Achsen). Roblox
+-- legt die Fläche entlang der Achsen zwischen die Zellen; entlang der dominanten Achse liegt sie s / m von der
+-- Zellmitte weg (s = senkrechter Abstand), darum Füllung s / (4 m) statt s / 4.
+local function formAchse(form, x: number, y: number, z: number): number
+	local e = 0.25
+	local A = Weltkarte.formAbstand
+	local gx = A(form, x + e, y, z) - A(form, x - e, y, z)
+	local gy = A(form, x, y + e, z) - A(form, x, y - e, z)
+	local gz = A(form, x, y, z + e) - A(form, x, y, z - e)
+	local g = math.sqrt(gx * gx + gy * gy + gz * gz)
+	if g < 1e-6 then
+		return 1
+	end
+	return math.max(math.abs(gx), math.abs(gy), math.abs(gz)) / g
+end
+
 -- "kanaele": Terrain:WriteVoxelChannels (Wasser auch in Uferzellen mit etwas Boden)
 -- "alt":     Terrain:WriteVoxels (Rückfall, Wasser nur in Zellen mit mehr Wasser als Boden)
 local modus = "kanaele"
@@ -657,6 +684,27 @@ local function fuelleSpalte(d, idx: number, i: number, j: number, ny: number, fe
 		end
 		local yt = yb + AUFLOESUNG -- Oberkante der Zelle
 		local fest = fuellungBis(h, yb)
+		-- Naturhöhle: Fels-Anteil aus dem Abstandsfeld, Roblox zeichnet die Wand dann bei Abstand 0
+		local rinde = false
+		local formen = d.hohlForm
+		if formen then
+			local mitte = yb + HALBE_ZELLE
+			local x = d.x0 + (i - 1) * AUFLOESUNG + HALB
+			local z = d.z0 + (j - 1) * AUFLOESUNG + HALB
+			for _, k in formen do
+				-- früher Ausstieg: nur Zellen im Grundriss und höchstens 8 Studs unter oder über der Kiste
+				if x > k.x0 and x < k.x1 and z > k.z0 and z < k.z1 and mitte > k.y0 - 8 and mitte < k.y1 + 8 then
+					local s = Weltkarte.formAbstand(k.form, x, mitte, z)
+					if s < 6 then
+						rinde = true -- Höhlenwand: eigenes Material, 6 Studs tief
+						if s < 4 then
+							local f = begrenze(s / (AUFLOESUNG * formAchse(k.form, x, mitte, z)), 0, 1)
+							fest = math.min(fest, if f < MIN_FUELLUNG then 0 else f)
+						end
+					end
+				end
+			end
+		end
 		local fluessig = 0
 		if w > yb then
 			fluessig = fuellungBis(w, yb)
@@ -666,7 +714,9 @@ local function fuelleSpalte(d, idx: number, i: number, j: number, ny: number, fe
 			-- Die Schichten richten sich nach der gezeichneten Höhe (eine halbe Zelle über der Füllung),
 			-- damit unter der Oberfläche weiter genug Oberflächen-Material liegt
 			local ytSicht = yt + HALBE_ZELLE
-			if ytSicht > grenzeOben then
+			if rinde then
+				mat = MAT_RINDE
+			elseif ytSicht > grenzeOben then
 				mat = oben
 			elseif ytSicht > grenzeUnter then
 				mat = unter
@@ -831,6 +881,8 @@ end
 ----------------------------------------------------------------------
 
 local zustand = "neu" -- "neu", "laeuft", "fertig"
+local plan: { { x0: number, z0: number } }? = nil -- alle Stücke in Bau-Reihenfolge (sobald geplant)
+local erledigt = 0 -- so viele Stücke aus plan sind schon bearbeitet
 
 function Gelaende.fertig(): boolean
 	return zustand == "fertig"
@@ -840,6 +892,32 @@ end
 function Gelaende.warten(timeout: number?): boolean
 	local gewartet = 0
 	while zustand ~= "fertig" do
+		if timeout and gewartet >= timeout then
+			return false
+		end
+		local dt = task.wait(0.25)
+		gewartet += (if type(dt) == "number" then dt else 0.25)
+	end
+	return true
+end
+
+-- Wartet, bis alle Stücke über dem Rechteck (x0 .. x1, z0 .. z1) bearbeitet sind (oder alles fertig ist).
+function Gelaende.wartenBereich(x0: number, z0: number, x1: number, z1: number, timeout: number?): boolean
+	local gewartet = 0
+	local letztes: number? = nil -- Nummer des letzten Stücks im Rechteck (Bau-Reihenfolge)
+	while zustand ~= "fertig" do
+		local p = plan
+		if p and not letztes then
+			letztes = 0
+			for i, st in p do
+				if st.x0 < x1 and st.x0 + STUECK > x0 and st.z0 < z1 and st.z0 + STUECK > z0 then
+					letztes = i
+				end
+			end
+		end
+		if letztes and erledigt >= letztes then
+			return true
+		end
 		if timeout and gewartet >= timeout then
 			return false
 		end
@@ -859,6 +937,7 @@ local function baueAlles()
 
 	-- 2) Höhenfeld in Stücken, nahe zuerst
 	local stuecke = planeStuecke()
+	plan = stuecke
 	local gesamt = #stuecke
 	print(string.format("[Gelaende] %d Stücke zu prüfen ...", gesamt))
 	local geschrieben, uebersprungen, fehler = 0, 0, 0
@@ -886,6 +965,7 @@ local function baueAlles()
 			end
 		end
 		rechenZeit += os.clock() - t0
+		erledigt = n
 
 		-- Fortschritt etwa alle 10 %
 		local prozent = math.floor(n / gesamt * 100)

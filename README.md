@@ -57,6 +57,12 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   Gelee-Kristalle bringen verschieden viele Perlen. Der letzte Gang einer Schicht führt in die
   Kristallhöhle, nach 9 Erzen gibt es den Schicht-Bonus. Ist die Lore voll, rollt sie zum Auskippen
   hinaus. Wer umplumpst, verliert einen Brocken. Leere Adern wachsen nach.
+- **Die Kristallhöhle**: Am Ende des Erzgangs liegt die **Vorhalle** mit ein paar Kristallen. In ihrer
+  Nordwand ist ein **Durchbruch** mit Schild. Dahinter windet sich ein enger Felsgang, und dann öffnet sich
+  der **Glitzerdom**: eine riesige Höhle voller leuchtender Kristalle in Rosa, Cyan, Violett und Minze, mit
+  Kristall-Riesen, einem Kristallbaum und einem kleinen Kristallsee. Beim ersten Besuch wacht die Höhle auf
+  und die Lichter gehen an, dann atmen sie langsam. Im Dunkeln leuchtet über dem eigenen Glibb eine kleine
+  Laterne (jeder sieht nur seine eigene). Die sechs Kristall-Adern liegen hier im Dom.
 - **Ein Job auf einmal**: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst eine
   Warnung. Innerhalb von 6 Sekunden nochmal drücken wechselt den Job. Alle Löhne stehen in
   `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`, `Config.Zeitung`,
@@ -268,7 +274,8 @@ src/
   server/Festland.luau          Baut das Festland im Hintergrund (Straßen, Orte, Gelände, Autos, Natur)
   server/Strassen.luau          Straßen, Brücken, Laternen und Wegweiser auf dem Festland
   server/Zonen/*.luau           Die Orte: Wackelhausen, Puddingvulkan, Wackelwald, Wabbel-Werke, ...
-  server/Gelaende.luau          Hügel, Strände, Wiesen und Berge aus Terrain, lässt die Hohlräume (Bergwerk) frei
+  server/Gelaende.luau          Hügel, Strände, Wiesen und Berge aus Terrain, lässt die Hohlräume (Bergwerk) frei,
+                                formt Durchgang und Glitzerdom als Naturhöhle
   server/Natur.luau             Bäume, Büsche, Blumen und Felsen
   server/Atmosphaere.luau       Licht, Himmel, Tag und Nacht, Laternen
   server/Glibb.luau             Verwandelt Spieler und Bewohner in Glibbs
@@ -286,7 +293,8 @@ src/
   server/HolzJob.luau           Job Holzfäller (Wackelwald)
   server/Zonen/Holzlager.luau   Holzfäller-Lager mit Hütte, Holzplatz und Baumplätzen
   server/BergbauJob.luau        Job Bergwerk (Puddingvulkan)
-  server/Zonen/Bergwerk.luau    Bergwerk mit Hof, Grubenhaus, Stollen, Erzgang, Kristallhöhle und Lore
+  server/Zonen/Bergwerk.luau    Bergwerk mit Hof, Grubenhaus, Stollen, Erzgang, Vorhalle, Glitzerdom und Lore
+  server/Zonen/Kristallhoehle.luau  Kristallhöhle (Glitzerdom): rechnet alle Kristalle und Lichter (nur Daten)
   client/Main.client.luau       Startpunkt auf dem Client, Tasten, harte Landung
   client/Hud.luau               Anzeige: Perlen, Job-Hinweis, Meldungen, Zielmarkierung
   client/ShopUi.luau            Shop-Fenster
@@ -297,7 +305,7 @@ src/
   client/Effekte.luau           Staub, Spritzer, Plopp, Booster-Spur
   client/Klaenge.luau           Soundeffekte: Rezepte, Server-Klänge, Figuren-Klänge umstimmen
   client/Kamera.luau            Weiche Kamera mit Federn bei harten Landungen
-  client/Stimmung.luau          Farben und Licht auf dem Client
+  client/Stimmung.luau          Farben und Licht auf dem Client, Höhlenstimmung im Durchgang und Glitzerdom
   client/Leben.luau             Möwen, schaukelnde Boote, Leuchtturm-Licht, Sprechblasen
   client/Drehteile.luau         Riesenrad, Karussells, Windmühle und Zahnräder drehen sich
   client/ZeitungUi.luau         Zeitungsrunde: Werfen, Zielring, Ziel-Schilder, fliegende Zeitungen

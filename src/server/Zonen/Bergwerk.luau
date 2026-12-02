@@ -4,13 +4,20 @@
 --   * Hof (Plateau auf 12) mit Grubenhaus, Hackenbrett, Erzbunker, Zaun, Torbogen, Laterne und Bank
 --   * Kiesweg von der Vulkanstraße bis zum Torbogen
 --   * Mundloch-Vorbau aus Holz mit Satteldach und Schild "Bergwerk", dahinter der Hauptstollen
---   * Erzgang quer zum Hauptstollen und die Kristallhöhle am Westende
+--   * Erzgang quer zum Hauptstollen und die Kristallhöhle am Westende: die alte Halle ist die Vorhalle, in
+--     ihrer Nordwand öffnet sich der Durchbruch, dahinter führt ein natürlicher Gang (S-Kurve mit Engstelle)
+--     in den Glitzerdom, eine große Gelände-Höhle voller Kristalle (Zonen/Kristallhoehle.luau rechnet ihn)
 --   * Gleis mit Prellbock und die Lore (Modell, Tag "ErzLore"), daneben die Rutsche (Tag "ErzAnnahme")
---   * 9 Grubenlampen (immer an) und 19 unsichtbare Aderplätze (Tag "ErzAderplatz")
+--   * 9 Grubenlampen (immer an) und 19 unsichtbare Aderplätze (Tag "ErzAderplatz"), K1 .. K6 im Glitzerdom
+--   * Glitzerdom: Kristalle, Riesen, Kristallbaum, Boden-Drusen, Kristallsee, 11 Lichter (Tag "GlitzerLicht",
+--     die Höhlenstimmung im Client blendet sie), Glitzerstaub; die Kristall-Büschel rasten nach dem Gelände
+--     auf die echte Höhlenwand ein (eine Zeile "[Glitzerdom] eingerastet ..." im Output)
 --   * Hackenbrett (Tag "ErzHackeStelle"): hier beginnt der Job (BergbauJob.luau)
 --
 -- Der Berg selbst ist Gelände: Gelaende.luau lässt die Kisten aus Weltkarte.Hohlraeume leer, und
 -- diese Datei kleidet sie innen mit Teilen aus (Bohlen-Boden mit Oberkante 12,25, Wände, Decken).
+-- Durchgang und Glitzerdom sind Naturhöhlen: Dort schneidet Gelaende.luau die Form (Weltkarte.KristallForm)
+-- aus dem Berg, die Felswand ist das Gelände selbst.
 -- Die Wände stehen 0,2 Studs vor der Stelle, bis zu der das Gelände in den Hohlraum hineinragt.
 -- Alle Maße stammen aus dem Bauplan jobs3/bergbau/rev2/plan.py (spec-bergbau.md 3.3).
 -- Koordinaten: x = Osten, z = Süden (-z = Norden = in den Berg), y = oben.
@@ -29,7 +36,7 @@ local CollectionService = game:GetService("CollectionService")
 local BODEN = 12.25 -- Oberkante der Bohlen im Berg
 local HOF = 12 -- Plateau des Hofs (Weltkarte-Zone Bergwerk, hoehe 12)
 local DECKE = 24 -- Unterkante der Decke in Vorbau, Stollen und Erzgang
-local DECKE_HALLE = 29.8 -- Unterkante der Decke in der Kristallhöhle
+local DECKE_HALLE = 29.8 -- Unterkante der Decke in der Kristallhöhle (Vorhalle)
 
 local AUFRECHT = CFrame.Angles(0, 0, math.rad(90)) -- dreht die Zylinder-Achse (X) nach oben
 local M = Enum.Material
@@ -39,6 +46,8 @@ local NORDWAND = -757.8
 local SUEDWAND = -746.2
 
 -- Die 19 Aderplätze: Wandpunkt (x, z) und Normale (zeigt in den Gang). Gruppe "Gang" oder "Halle".
+-- K1 .. K6 (Gruppe "Halle") liegen im Glitzerdom: Wandpunkt 0,6 vor der Felswand auf y 15 (vor dem
+-- Fels-Buckel), gerechnet von Zonen/Kristallhoehle.luau (Aderplätze, gleiche Zahlen).
 local ADERPLAETZE = {
 	{ id = "E1", x = -38, z = NORDWAND, nx = 0, nz = 1 },
 	{ id = "E2", x = -24, z = NORDWAND, nx = 0, nz = 1 },
@@ -53,19 +62,21 @@ local ADERPLAETZE = {
 	{ id = "E11", x = 41.8, z = -752, nx = -1, nz = 0 },
 	{ id = "H1", x = -5.8, z = -735.5, nx = 1, nz = 0 },
 	{ id = "H2", x = 5.8, z = -735.5, nx = -1, nz = 0 },
-	{ id = "K1", x = -73.8, z = -752, nx = 1, nz = 0, halle = true },
-	{ id = "K2", x = -73.8, z = -746, nx = 1, nz = 0, halle = true },
-	{ id = "K3", x = -66, z = NORDWAND, nx = 0, nz = 1, halle = true },
-	{ id = "K4", x = -56, z = NORDWAND, nx = 0, nz = 1, halle = true },
-	{ id = "K5", x = -66, z = -742.2, nx = 0, nz = -1, halle = true },
-	{ id = "K6", x = -56, z = -742.2, nx = 0, nz = -1, halle = true },
+	{ id = "K1", x = -96.83, z = -811.16, nx = 0.971, nz = 0.24, halle = true }, -- Westnische (rosa)
+	{ id = "K2", x = -82.32, z = -823.82, nx = -0.243, nz = 0.97, halle = true }, -- an der Rippe Nordwest
+	{ id = "K3", x = -71.31, z = -838.08, nx = 1.0, nz = -0.022, halle = true }, -- Nordnische West
+	{ id = "K4", x = -42.8, z = -844.24, nx = -0.753, nz = 0.658, halle = true }, -- Nordnische Ost
+	{ id = "K5", x = -20.8, z = -816.97, nx = -0.997, nz = 0.079, halle = true }, -- Ostnische (cyan)
+	{ id = "K6", x = -33.83, z = -792.29, nx = -0.869, nz = -0.494, halle = true }, -- Südost-Bucht
 }
 local ADER_MITTE_Y = 15 -- Mitte des Ader-Felsens
 local ADER_VOR_WAND = 0.4 -- so weit steht die Felsmitte vor der Wand
 local STAND_VOR_WAND = 3.4 -- hier steht der Spieler beim Hauen
 
 -- Grubenlampen: (x, z, seite). Zahl = an einer Stollenwand (Arm nach +x/-x), "s"/"n" = an der Nord- bzw.
--- Südwand (Arm nach Süden/Norden), "...h" = in der Kristallhöhle (höher, größere Reichweite, Schatten)
+-- Südwand (Arm nach Süden/Norden), "...h" = in der Kristallhöhle (höher, größere Reichweite). Schatten
+-- wirft nur die Lampe "sh" neben dem Durchbruch: Ein Licht ohne Schatten scheint durch Wand und Fels, sie
+-- hellte sonst den dunklen Gang zum Glitzerdom auf. Im Glitzerdom wirft das Licht im Kristallbaum Schatten.
 local LAMPEN: { { any } } = {
 	{ -9.4, -714.5, 1 },
 	{ 5.4, -735.5, -1 },
@@ -74,7 +85,7 @@ local LAMPEN: { { any } } = {
 	{ 18, -757.4, "s" },
 	{ 36, -746.6, "n" },
 	{ -36, -746.6, "n" },
-	{ -64, -757.4, "sh" },
+	{ -70, -757.4, "sh" }, -- neben dem Durchbruch (Nordwand x -66 .. -54 ist offen)
 	{ -64, -742.6, "nh" },
 }
 
@@ -99,6 +110,7 @@ local FARBE = {
 	Balken = Color3.fromRGB(150, 104, 70),
 	Fels = Color3.fromRGB(170, 132, 112),
 	FelsDunkel = Color3.fromRGB(120, 92, 82),
+	HoehlenFels = Color3.fromRGB(66, 58, 88), -- wie das Gelände-Slate der Höhlenwand (Atmosphaere)
 	Dach = Color3.fromRGB(122, 78, 62),
 	Schiene = Color3.fromRGB(150, 158, 178),
 	Schwelle = Color3.fromRGB(126, 90, 64),
@@ -266,13 +278,13 @@ local function nachtlicht(p: BasePart, reichweite: number?)
 	end
 end
 
--- Grubenlampe: immer an (kein Tag "Nachtlicht"), im Berg ist es auch mittags dunkel
-local function grubenlicht(p: BasePart, reichweite: number, schatten: boolean)
+-- Grubenlampe: immer an (kein Tag "Nachtlicht"), im Berg ist es auch mittags dunkel. Schatten nur auf Wunsch.
+local function grubenlicht(p: BasePart, reichweite: number, schatten: boolean?)
 	local licht = Instance.new("PointLight")
 	licht.Range = reichweite
 	licht.Brightness = 1.3
 	licht.Color = FARBE.Licht
-	licht.Shadows = schatten
+	licht.Shadows = schatten == true
 	licht.Enabled = true
 	licht.Parent = p
 	bau.lichter += 1
@@ -337,7 +349,7 @@ function Bergwerk.plan(): { [string]: any }
 	end
 	local adern = {}
 	for nr, a in ADERPLAETZE do
-		local normale = Vector3.new(a.nx, 0, a.nz)
+		local normale = Vector3.new(a.nx, 0, a.nz).Unit
 		local wand = Vector3.new(a.x, 0, a.z)
 		local basis = wand + normale * ADER_VOR_WAND
 		local stand = wand + normale * STAND_VOR_WAND
@@ -381,7 +393,25 @@ local function bauAuskleidung(parent: Instance)
 	kiste("WandStollenWest", V(-7, BODEN, -746.2), V(-5.8, DECKE, -727), art(FARBE.Fels, M.Slate), f)
 	kiste("WandStollenOst", V(5.8, BODEN, -746.2), V(7, DECKE, -727), art(FARBE.Fels, M.Slate), f)
 	kiste("WandNord", V(-46.2, BODEN, -759), V(43, DECKE, -757.8), art(FARBE.Fels, M.Slate), f)
-	kiste("WandNordHalle", V(-75, BODEN, -759), V(-46.2, DECKE_HALLE, -757.8), art(FARBE.Fels, M.Slate), f)
+	-- Nordwand der Halle mit dem Durchbruch (x -66 .. -54, bis 23,2 offen) in den Gang zum Glitzerdom
+	kiste("WandNordHalleWest", V(-75, BODEN, -759), V(-66, DECKE_HALLE, -757.8), art(FARBE.Fels, M.Slate), f)
+	kiste("WandNordHalleOst", V(-54, BODEN, -759), V(-46.2, DECKE_HALLE, -757.8), art(FARBE.Fels, M.Slate), f)
+	kiste("SturzDurchbruch", V(-66, 23.2, -759), V(-54, DECKE_HALLE, -757.8), art(FARBE.Fels, M.Slate), f)
+	-- Hinter der Nordwand lässt das Gelände (Kiste der Vorhalle) bis z -760 eine leere Zellenreihe, der Boden
+	-- liegt dort auf 10. Schwelle unter dem Türstock und dunkle Rückwände links und rechts davon schließen
+	-- den Graben und decken die Rückseite der Wandteile ab. Die Schwelle liegt 0,05 unter Bohlen und
+	-- Höhlenboden (12,25): Hinter dem Türstock reicht der Gelände-Boden bis etwa z -759,75 in dieselbe Ebene,
+	-- gleich hohe Flächen von Teil und Gelände flimmern. Laufen trägt dort die Bodenplatte des Glitzerdoms.
+	kiste("SchwelleDurchbruch", V(-66, 8, -760.6), V(-54, BODEN - 0.05, -757.8), art(FARBE.Balken, M.Wood), f)
+	kiste("RueckwandDurchgangWest", V(-76, 8, -760.6), V(-66, DECKE_HALLE, -759), art(FARBE.HoehlenFels, M.Slate), f)
+	kiste("RueckwandDurchgangOst", V(-54, 8, -760.6), V(-50, DECKE_HALLE, -759), art(FARBE.HoehlenFels, M.Slate), f)
+	-- Fels-Buckel vor der westlichen Rückwand: Dort ist die Südwand der S-Kurve im 4er-Raster ein Loch (zwei
+	-- Luftzellen), man sähe sonst eine glatte Fläche. Nur Deko (die Rückwand hat die Kollision).
+	stueck(f, "BuckelDurchgang", V(-70.5, 17, -760.6), V(9, 11, 3.6), FARBE.HoehlenFels, M.Slate, {
+		deko = true,
+		kugel = true,
+		ohneSchatten = true,
+	})
 	kiste("WandSuedWest", V(-46.2, BODEN, -746.2), V(-5.8, DECKE, -745), art(FARBE.Fels, M.Slate), f)
 	kiste("WandSuedOst", V(5.8, BODEN, -746.2), V(43, DECKE, -745), art(FARBE.Fels, M.Slate), f)
 	kiste("WandOstende", V(41.8, BODEN, -757.8), V(43, DECKE, -746.2), art(FARBE.Fels, M.Slate), f)
@@ -516,24 +546,25 @@ local function bauErzgang(parent: Instance)
 	schrift(w2, "Erzgang →", Enum.NormalId.Back, 30)
 end
 
--- Kristall-Büschel: (x, y, z, wo) mit wo 0 = Westwand, 1 = Decke, 2 = Nordwand, 3 = Südwand
+-- Kristall-Büschel (Vorgeschmack, die Adern sind im Glitzerdom): (x, y, z, wo) mit wo 0 = Westwand,
+-- 1 = Decke, 2 = Nordwand (neben dem Schild über dem Durchbruch), 3 = Südwand
 local KRISTALLE = {
 	{ -73.6, 22, -756, 0 },
 	{ -73.6, 24, -745, 0 },
 	{ -62, 29.6, -748, 1 },
 	{ -50, 29.6, -754, 1 },
-	{ -61, 26, -757.6, 2 },
+	{ -72.5, 26.5, -757.6, 2 },
 	{ -48, 25, -742.4, 3 },
 }
 
 local function bauKristallhoehle(parent: Instance)
 	local f = ordner("Kristallhoehle", parent)
-	-- Stützen neben der Navi-Linie (z -750), zwischen den Adern K3/K4 bzw. K5/K6
-	for _, z in { -755, -745 } do
+	-- Stützen neben der Navi-Linie (z -750); die nördliche steht westlich vom Durchbruch, 3 Studs von der Lampe
+	for _, p in { { -69, -753 }, { -61, -745 } } do
 		stueck(
 			f,
 			"Stuetze",
-			Vector3.new(-61, (BODEN + DECKE_HALLE) / 2, z),
+			Vector3.new(p[1], (BODEN + DECKE_HALLE) / 2, p[2]),
 			Vector3.new(1.3, DECKE_HALLE - BODEN, 1.3),
 			FARBE.Balken,
 			M.Wood
@@ -567,6 +598,219 @@ local function bauKristallhoehle(parent: Instance)
 			})
 		end
 	end
+end
+
+----------------------------------------------------------------------
+-- Glitzerdom: Kristalle, Riesen, Baum, Drusen, See und Lichter aus Zonen/Kristallhoehle.luau
+----------------------------------------------------------------------
+
+local RECHEN_BUDGET = 0.05 -- Sekunden am Stück, dann wartet der Bau einen Frame (der Server hängt nicht)
+local EINRASTEN_WARTEN = 300 -- so lange (Sekunden) wartet das Einrasten höchstens auf das Gelände
+local EINRASTEN_WEIT = 2.5 -- weiter schiebt das Einrasten ein Büschel nicht (sonst bleibt es, wo es ist)
+
+-- Glitzerstaub: Farbverlauf rosa -> cyan -> violett (eingebautes Standardbild, keine Textur gesetzt)
+local function glitzerstaub(p: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Glitzerstaub"
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume -- im ganzen Raum, nicht nur am Rand
+	e.Rate = 10
+	e.Lifetime = NumberRange.new(3, 5)
+	e.Speed = NumberRange.new(0.2, 0.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Size = NumberSequence.new(0.45, 0)
+	e.Transparency = NumberSequence.new(0.2, 1)
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 50, 160)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 190, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 60, 255)),
+	})
+	e.Parent = p
+end
+
+-- Einrasten: Sobald das Gelände über der Höhle steht (Gelaende.wartenBereich, nicht erst die ganze Welt), wird
+-- jedes Büschel längs seiner Wandnormalen auf die echte Höhlenwand geschoben (Strahl nur gegen das Gelände,
+-- höchstens EINRASTEN_WEIT). Ohne Treffer bleibt es, wo es ist.
+-- Der Strahl beginnt 3 vor der Wand, aber nie tiefer als EINRASTEN_UNTEN (sonst startet er in der Kehle
+-- zwischen Boden und Wand). Ein Treffer zählt nur, wenn die Fläche zur Höhle zeigt wie die geplante Wand
+-- (sonst wäre es Boden oder eine Nachbarwand). Die Kränze um die Adern bleiben bei Ader und Aderwand.
+-- Eine Zeile im Output zeigt, wie weit die echte Wand von der geplanten weg ist (Messung für Studio).
+local EINRASTEN_UNTEN = BODEN + 1 -- tiefster Startpunkt eines Strahls
+local EINRASTEN_RICHTUNG = 0.5 -- so gut muss die getroffene Fläche zur geplanten Normale passen (Skalarprodukt)
+local function einrasten(buendel, jeBuendel: { [number]: { BasePart } })
+	local ok, Gelaende = pcall(require, (script.Parent :: any).Parent.Gelaende)
+	-- Rechteck aller Büschel (mit Rand): nur dort muss das Gelände schon stehen
+	local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, b in buendel do
+		x0, z0 = math.min(x0, b.punkt.X - 8), math.min(z0, b.punkt.Z - 8)
+		x1, z1 = math.max(x1, b.punkt.X + 8), math.max(z1, b.punkt.Z + 8)
+	end
+	local bereit = false
+	if ok and type(Gelaende) == "table" then
+		bereit = if type(Gelaende.wartenBereich) == "function"
+			then Gelaende.wartenBereich(x0, z0, x1, z1, EINRASTEN_WARTEN)
+			else Gelaende.warten(EINRASTEN_WARTEN)
+	end
+	if not bereit then
+		print(string.format("[Glitzerdom] Gelände nach %d s nicht fertig: nicht eingerastet", EINRASTEN_WARTEN))
+		return
+	end
+	local Workspace = game:GetService("Workspace")
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { Workspace.Terrain }
+	local ein, gesamt, kranz, schief = 0, 0, 0, 0
+	local werte = {}
+	for nr, b in buendel do
+		local teile = jeBuendel[nr]
+		if teile and b.kranz then
+			kranz += 1
+		elseif teile then
+			gesamt += 1
+			local n: Vector3 = b.normale
+			local vor = 3
+			if n.Y < -1e-3 and b.punkt.Y + n.Y * vor < EINRASTEN_UNTEN then
+				vor = math.max(0, (b.punkt.Y - EINRASTEN_UNTEN) / -n.Y)
+			end
+			local treffer = Workspace:Raycast(b.punkt + n * vor, -n * (vor + 3), params)
+			if treffer and treffer.Normal:Dot(n) <= EINRASTEN_RICHTUNG then
+				schief += 1 -- falsche Fläche getroffen (Boden, Nachbarwand): bleibt, wo es ist
+			elseif treffer then
+				local v = (treffer.Position - b.punkt):Dot(n)
+				table.insert(werte, v)
+				if math.abs(v) <= EINRASTEN_WEIT then
+					local schub = n * v
+					for _, p in teile do
+						p.CFrame += schub
+					end
+					ein += 1
+				end
+			end
+		end
+	end
+	if #werte == 0 then
+		print(
+			string.format(
+				"[Glitzerdom] eingerastet 0 von %d Büscheln, kein passender Treffer (falsche Fläche %d, Kränze %d)",
+				gesamt,
+				schief,
+				kranz
+			)
+		)
+		return
+	end
+	table.sort(werte)
+	print(
+		string.format(
+			"[Glitzerdom] eingerastet %d von %d Büscheln, Versatz Median %.2f, min %.2f, max %.2f (Treffer %d, "
+				.. "falsche Fläche %d, Kränze %d)",
+			ein,
+			gesamt,
+			werte[math.ceil(#werte / 2)],
+			werte[1],
+			werte[#werte],
+			#werte,
+			schief,
+			kranz
+		)
+	)
+end
+
+local function bauGlitzerdom(parent: Instance)
+	local start = os.clock()
+	local stueckStart = start
+	local function pause()
+		if os.clock() - stueckStart > RECHEN_BUDGET then
+			task.wait()
+			stueckStart = os.clock()
+		end
+	end
+	local Kristallhoehle = require((script.Parent :: any).Kristallhoehle)
+	local erg = Kristallhoehle.erzeuge({ pause = pause })
+	local rechnen = os.clock() - start
+	local teileVorher, lichterVorher = bau.teile, bau.lichter
+
+	local modell = Instance.new("Model")
+	modell.Name = "Glitzerdom" -- Standard-Streaming (groß, bewegt sich nicht)
+	modell.Parent = parent
+	local ordnerJe: { [string]: Instance } = {}
+	local jeBuendel: { [number]: { BasePart } } = {}
+	for i, t in erg.teile do
+		if i % 100 == 0 then
+			pause()
+		end
+		local f = ordnerJe[t.gruppe]
+		if not f then
+			f = ordner(t.gruppe, modell)
+			ordnerJe[t.gruppe] = f
+		end
+		local props: { [string]: any } = {
+			Name = t.name,
+			Size = t.size,
+			CFrame = t.cframe,
+			Color = t.farbe,
+			Material = (M :: any)[t.material],
+			Transparency = t.transparenz,
+			CastShadow = t.schatten,
+		}
+		if t.form then
+			props.Shape = (Enum.PartType :: any)[t.form]
+		end
+		if t.nurKollision then
+			props.CanTouch = false -- unsichtbarer Kollisionskörper (Sockel)
+		end
+		local p = if t.kollision then teil(props, f, t.klasse) else deko(props, f, t.klasse)
+		if t.mesh then
+			local mesh = Instance.new("SpecialMesh") -- eingebaute Form, keine Asset-ID
+			mesh.MeshType = (Enum.MeshType :: any)[t.mesh]
+			mesh.Parent = p
+		end
+		if t.buendel then
+			local liste = jeBuendel[t.buendel] or {}
+			jeBuendel[t.buendel] = liste
+			table.insert(liste, p)
+		end
+		if t.name == "SchildKristallhoehle" then
+			schrift(p, "Kristallhöhle", Enum.NormalId.Back, 30) -- Back = +z, zur Vorhalle
+		elseif t.gruppe == "Funkeln" then
+			glitzerstaub(p)
+		end
+	end
+
+	-- Lichter: unsichtbarer Anker mit PointLight; Tag und Grundhelligkeit für die Höhlenstimmung (Client)
+	local lf = ordner("Lichter", modell)
+	for _, l in erg.lichter do
+		local anker = deko({
+			Name = "Licht" .. l.name,
+			Size = Vector3.new(0.2, 0.2, 0.2),
+			CFrame = CFrame.new(l.pos),
+			Transparency = 1,
+			CastShadow = false,
+		}, lf)
+		local licht = Instance.new("PointLight")
+		licht.Color = l.farbe
+		licht.Range = l.range
+		licht.Brightness = l.helligkeit
+		licht.Shadows = l.schatten
+		licht:SetAttribute("Grundhelligkeit", l.helligkeit)
+		licht.Parent = anker
+		markiere(licht, "GlitzerLicht")
+		bau.lichter += 1
+	end
+
+	print(
+		string.format(
+			"[Glitzerdom] %d Teile, %d Lichter, %d Büschel (gerechnet in %.2f s, gebaut in %.2f s)",
+			bau.teile - teileVorher,
+			bau.lichter - lichterVorher,
+			#erg.buendel,
+			rechnen,
+			os.clock() - start - rechnen
+		)
+	)
+	task.spawn(einrasten, erg.buendel, jeBuendel)
 end
 
 ----------------------------------------------------------------------
@@ -612,8 +856,9 @@ local function bauLampen(parent: Instance)
 			form = Enum.PartType.Cylinder,
 			deko = true,
 		})
-		-- Stollen und Erzgang: Reichweite 16 ohne Schatten; Halle: 20 mit Schatten (hohe Decke)
-		grubenlicht(kugel, if inHalle then 20 else 16, inHalle)
+		-- Stollen und Erzgang: Reichweite 16; Halle: 20 (hohe Decke). Die Lampe am Durchbruch mit Schatten
+		-- (Nordwand und Fels halten ihr Licht aus dem Gang zum Glitzerdom; nur durch die Öffnung fällt es)
+		grubenlicht(kugel, if inHalle then 20 else 16, seite == "sh")
 	end
 end
 
@@ -993,6 +1238,9 @@ function Bergwerk.bauen(zonenOrdner: Instance)
 	end)
 	sicher("Kristallhöhle", function()
 		bauKristallhoehle(m)
+	end)
+	sicher("Glitzerdom", function()
+		bauGlitzerdom(m)
 	end)
 	sicher("Lampen", function()
 		bauLampen(m)
