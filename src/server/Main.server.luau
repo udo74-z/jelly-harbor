@@ -27,6 +27,7 @@ local LobbyBau = require(script.Parent.LobbyBau)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Shop = require(script.Parent.Shop)
+local Werkzeuge = require(script.Parent.Werkzeuge)
 local WorldBuilder = require(script.Parent.WorldBuilder)
 local ZeitungJob = require(script.Parent.ZeitungJob)
 
@@ -122,6 +123,8 @@ if welt then
 	starte("BergbauJob", function()
 		BergbauJob.init(welt, remotes, Glibb)
 	end)
+	-- Werkbänke für Axt und Spitzhacke (Holzfäller-Hütte, Schmiede am Bergwerk), Rekorde und Zähler
+	starte("Werkzeuge", Werkzeuge.init)
 	starte("Shop", function()
 		Shop.init(welt, remotes)
 	end)

@@ -15,6 +15,7 @@ local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
 local Holzfaeller = require(script.Parent.Holzfaeller)
 local Hud = require(script.Parent.Hud)
+local JobUhr = require(script.Parent.JobUhr)
 local Kamera = require(script.Parent.Kamera)
 local Klaenge = require(script.Parent.Klaenge)
 local Karte = require(script.Parent.Karte)
@@ -56,6 +57,7 @@ local SYSTEME = {
 	{ "ZeitungUi", if inLobbyServer then nil else ZeitungUi },
 	{ "Holzfaeller", if inLobbyServer then nil else Holzfaeller },
 	{ "Bergbau", if inLobbyServer then nil else Bergbau },
+	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
 	{ "Karte", if inLobbyServer then nil else Karte },
 }

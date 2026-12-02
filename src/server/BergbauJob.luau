@@ -1,19 +1,24 @@
 -- Job Bergwerk am Puddingvulkan (Bergwerk in Zonen/Bergwerk.luau)
--- Ablauf: Am Hackenbrett Spitzhacke und Grubenhelm nehmen (Tag ErzHackeStelle), die markierte Erzader
--- hauen (Config.Erz.Schlaege Schläge), der Erzbrocken springt in den Bauch. Mit vollem Bauch zur Lore am
--- Mundloch und an der Rutsche abladen (Tag ErzAnnahme). Eine Schicht = Config.Erz.Schicht Erze, danach
--- gibt es den Schicht-Bonus und der Job ist fertig (wie Holzfäller und Kisten-Schicht).
+-- Ablauf: Am Hackenbrett Spitzhacke und Grubenhelm nehmen (Tag ErzHackeStelle): Dann läuft die Uhr
+-- (Config.Erz.Dauer, Jobs.uhrStarten). Bis sie abläuft, die markierte Erzader hauen, der Erzbrocken springt in
+-- den Bauch. Mit vollem Bauch zur Lore am Mundloch und an der Rutsche abladen (Tag ErzAnnahme). Jede Ader hat
+-- die Härte ihrer Sorte (Config.Erz.Haerte), ein Schlag zieht den Schaden der Spitzhacke ab (Werkzeuge.luau:
+-- Stufe aus der Schmiede vor dem Bergwerk). Ist die Zeit um, endet die Schicht (Erz im Bauch zählt nicht) mit
+-- einer Zusammenfassung, bei neuem Rekord mit Bonus.
 -- Die Adern baut dieser Job auf den Aderplätzen (Tag ErzAderplatz) selbst und lässt sie nachwachsen.
--- Der letzte Gang einer Schicht führt in die Kristallhöhle (wenn dort eine Ader frei ist).
--- Kristallhöhle = Glitzerdom hinter der Vorhalle: die Adern K1 .. K6 (Gruppe "Halle") liegen im Dom.
+-- Gruppen: "Gang" (Hauptstollen, Erzgang, Nordstollen), "Tiefe" (Tiefe Kammer am Ende des Nordstollens),
+-- "Halle" (Kristallhöhle = Glitzerdom hinter der Vorhalle, Adern K1 .. K6). Die Halle bekommt nur, wer schon
+-- Config.Erz.KristallAb Erze abgeladen hat (Spieler-Attribut ErzGesamt, gespeichert); vorher sperrt ein Gitter am
+-- Durchbruch (Bergbau.luau, nur auf dem eigenen Client). Wer in die Tiefe Kammer oder in die Kristallhöhle geht,
+-- bekommt dort eine Ader markiert, solange er an seiner alten noch nicht gehauen hat.
 --
 -- Was der Client daraus macht (Bergbau.luau): Arm-Schwung, Funken und Klang ErzSchlag aus den Ader-
 -- Attributen, Lore-Fahrt aus FahrtStart. Der Server bewegt die Lore nie; er setzt nur Attribute.
 --
 -- Attribute am Ader-Modell (Tag ErzAder):
---   Nr, Id, Gruppe ("Gang"/"Halle"), Basis, Normale, Zustand ("Bereit", "Reserviert", "Leer", "Waechst"),
---   Besitzer (UserId oder nil), Schlaege, Art ("Kupfer", "Eisen", "Gold", "Kristall"), Stufe (1..3),
---   LetzterHauer (UserId des letzten Schlags)
+--   Nr, Id, Gruppe ("Gang"/"Tiefe"/"Halle"), Basis, Normale, Zustand ("Bereit", "Reserviert", "Leer", "Waechst"),
+--   Besitzer (UserId oder nil), Schlaege, SchlaegeNoetig (mit der Hacke des Besitzers), Art ("Kupfer", "Eisen",
+--   "Gold", "Kristall"), Stufe (1..3), LetzterHauer (UserId des letzten Schlags)
 -- Attribute an der Lore (Tag ErzLore): Fuellung, FahrtStart (Serverzeit oder nil), FahrtDauer
 -- Spieler-Attribut ErzImBauch (Zahl, nil ohne Job), Figur-Attribut ErzHacke (true mit Spitzhacke).
 
@@ -24,10 +29,12 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
 local Jobs = require(script.Parent.Jobs)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Werkzeuge = require(script.Parent.Werkzeuge)
 
 local BergbauJob = {}
 
@@ -72,11 +79,16 @@ local FARBE = {
 }
 
 -- Standardwerte, falls in Config.Erz etwas fehlt (dieselben Zahlen wie dort)
-local STANDARD_PREISE = { Kupfer = 6, Eisen = 8, Gold = 12, Kristall = 20 }
+local STANDARD_PREISE = { Kupfer = 12, Eisen = 16, Gold = 25, Kristall = 45 }
+local STANDARD_HAERTE = { Kupfer = 6, Eisen = 8, Gold = 11, Kristall = 14 }
 local STANDARD_GEWICHTE = {
-	Gang = { Kupfer = 50, Eisen = 35, Gold = 15 },
-	Halle = { Kupfer = 15, Eisen = 25, Gold = 30, Kristall = 30 },
+	Gang = { Kupfer = 55, Eisen = 35, Gold = 10 },
+	Tiefe = { Kupfer = 25, Eisen = 45, Gold = 30 },
+	Halle = { Gold = 30, Kristall = 70 },
 }
+local SCHLAG_LUFT = 0.85 -- der Server zählt Schläge schon ab 85 % der Pause (Netz-Schwankungen)
+-- Bereiche im Berg (Weltkarte.Hohlraeume): Wer dort steht, bekommt eine Ader dieser Gruppe markiert
+local BEREICHE = { Glitzerdom = "Halle", Durchgang = "Halle", TiefeKammer = "Tiefe" }
 
 -- Spitzhacke in der rechten Hand. Gemessen (spec-bergbau Anhang C): Stiel 15° hoch und 40° nach außen,
 -- der Kopf steht quer zur Kamera. So sieht man aus der Standardkamera von hinten den ganzen Kopf.
@@ -111,7 +123,7 @@ local MARKIERUNG_GROESSE = Vector3.new(4.6, 4.0, 0.5)
 type Ader = {
 	nr: number,
 	id: string,
-	gruppe: string, -- "Gang" oder "Halle"
+	gruppe: string, -- "Gang", "Tiefe" oder "Halle"
 	basis: Vector3, -- Mitte des Felsens
 	normale: Vector3, -- zeigt von der Wand in den Gang
 	stand: Vector3, -- hier steht man beim Hauen
@@ -125,6 +137,8 @@ type Ader = {
 	stufe: number,
 	besitzer: Player?,
 	schlaege: number,
+	schlaegeNoetig: number, -- mit der Hacke des Besitzers (beim Reservieren berechnet)
+	schlagPause: number, -- Pause der Hacke des Besitzers (Sekunden)
 	letzterSchlag: number, -- os.clock()
 	ersterSchlag: number, -- os.clock() des ersten Schlags seit dem Reservieren (für bauchStart)
 	reserviertSeit: number,
@@ -134,10 +148,11 @@ type Ader = {
 	entfernt: boolean, -- Marker ist weg (Festland abgeräumt)
 }
 
-type Brocken = { art: string, teil: BasePart? }
+type Brocken = { art: string, teil: BasePart?, hauzeit: number } -- hauzeit: so lange dauerte das Hauen mindestens
 
 type Schicht = {
 	abgeladen: number, -- in dieser Schicht schon abgeladene Erze
+	verdient: number, -- Perlen in dieser Schicht
 	bauch: { Brocken }, -- Brocken im Bauch, in Hau-Reihenfolge
 	ader: Ader?, -- reservierte Ader
 	wartet: boolean, -- keine Ader frei
@@ -147,7 +162,6 @@ type Schicht = {
 	letztesErzSeit: number, -- os.clock() des letzten Brockens (für die Mindestzeit beim Abladen)
 	letztesErzBei: Vector3, -- Basis der Ader dieses Brockens
 	bauchStart: number, -- erster Schlag der Ader, deren Brocken als erster in den leeren Bauch kam
-	letzterGang: boolean, -- dieser Gang beendet die Schicht: Adern der Kristallhöhle zuerst
 	zurLore: boolean, -- nach dem Umplumpsen mit vollem Bauch erst abladen
 }
 
@@ -201,16 +215,26 @@ local function wert(name: string, standard: number): number
 	return zahl(cfg()[name], standard)
 end
 
-local function schichtGroesse(): number
-	return math.max(1, math.floor(wert("Schicht", 9)))
+local function schichtDauer(): number
+	return math.max(1, wert("Dauer", 180))
 end
 
 local function bauchGroesse(): number
 	return math.max(1, math.floor(wert("Bauch", 3)))
 end
 
-local function schlaegeNoetig(): number
-	return math.max(1, math.floor(wert("Schlaege", 4)))
+-- Härte einer Erzsorte (Config.Erz.Haerte)
+local function haerte(art: string): number
+	local h = cfg().Haerte
+	if type(h) ~= "table" then
+		h = STANDARD_HAERTE
+	end
+	return math.max(1, zahl(h[art], STANDARD_HAERTE[art] or 6))
+end
+
+-- Darf der Spieler in die Kristallhöhle? (insgesamt KristallAb Erze abgeladen)
+local function kristallOffen(player: Player): boolean
+	return Werkzeuge.zaehler(player, "ErzGesamt") >= math.max(0, wert("KristallAb", 20))
 end
 
 local function loreVoll(): number
@@ -286,18 +310,14 @@ local function istUmgefallen(player: Player): boolean
 	return character:GetAttribute("Ragdoll") == true or Ragdoll.istUmgefallen(character)
 end
 
--- Ist der Bauch voll oder sind alle Erze der Schicht schon drin? Dann geht es zur Lore.
+-- Ist der Bauch voll? Dann geht es zur Lore.
 local function bauchFertig(s: Schicht): boolean
-	return #s.bauch >= bauchGroesse() or s.abgeladen + #s.bauch >= schichtGroesse()
+	return #s.bauch >= bauchGroesse()
 end
 
--- "(4/9)" für den Hinweis: das Erz, um das es gerade geht (voll = die Erze, die schon im Bauch sind)
-local function zaehler(s: Schicht, voll: boolean?): string
-	local n = s.abgeladen + #s.bauch
-	if not voll then
-		n += 1
-	end
-	return string.format("(%d/%d)", math.clamp(n, 1, schichtGroesse()), schichtGroesse())
+-- "(⛏️ 4)" für den Hinweis: so viele Erze sind in dieser Schicht schon abgeladen
+local function zaehler(s: Schicht, _voll: boolean?): string
+	return string.format("(%s %d)", SYMBOL_ADER, s.abgeladen)
 end
 
 local function zuSchnell(player: Player)
@@ -388,8 +408,8 @@ local function zielAder(player: Player, s: Schicht, a: Ader)
 		name = a.art .. "-Ader",
 		symbol = SYMBOL_ADER,
 	})
-	if s.letzterGang and a.gruppe == "Halle" then
-		Jobs.hinweis(player, "Ab in die Kristallhöhle! " .. zaehler(s))
+	if a.gruppe == "Halle" then
+		Jobs.hinweis(player, "Hau den Gelee-Kristall " .. zaehler(s))
 	else
 		Jobs.hinweis(player, "Hau die markierte Erzader " .. zaehler(s))
 	end
@@ -554,31 +574,43 @@ local function darfReservieren(player: Player, s: Schicht): boolean
 	return schichten[player] == s and Jobs.lebt(player) and not s.zurLore and not bauchFertig(s)
 end
 
+-- In welchem Bereich (Gruppe) steht der Spieler? "Halle" im Glitzerdom und im Gang dorthin, "Tiefe" in der
+-- Tiefen Kammer, sonst nil (Weltkarte.Hohlraeume, BEREICHE)
+local function bereichVon(player: Player): string?
+	local wurzel = wurzelVon(player)
+	if not wurzel then
+		return nil
+	end
+	local p = wurzel.Position
+	for _, h in Weltkarte.Hohlraeume do
+		local gruppe = BEREICHE[h.id]
+		if gruppe and p.X >= h.x0 and p.X < h.x1 and p.Z >= h.z0 and p.Z < h.z1 and p.Y < h.y1 then
+			return gruppe
+		end
+	end
+	return nil
+end
+
 -- Reserviert eine freie Ader für den Spieler: zufällig eine der Auswahl (3) nächsten freien Adern.
--- nurAder: nur diese (Warteliste), dann ohne Meldung, wenn sie nicht geht. true = eine Ader ist markiert.
-local function reserviere(player: Player, s: Schicht, nurAder: Ader?): boolean
+-- nurAder: nur diese (Warteliste), dann ohne Meldung, wenn sie nicht geht. gruppe: nur Adern dieser Gruppe
+-- (ohne Meldung, wenn keine frei ist). Adern der Kristallhöhle nur, wenn sie für den Spieler offen ist.
+-- true = eine Ader ist markiert.
+local function reserviere(player: Player, s: Schicht, nurAder: Ader?, gruppe: string?): boolean
 	if not darfReservieren(player, s) or s.ader ~= nil then
 		return false
 	end
-	-- Letzter Gang: Beginnt ein Gang mit leerem Bauch, in dem die Schicht fertig wird, geht es in die Halle
-	if #s.bauch == 0 and s.abgeladen > 0 and s.abgeladen + bauchGroesse() >= schichtGroesse() then
-		s.letzterGang = true
-	end
+	local halleOffen = kristallOffen(player)
 	local frei = {}
 	for _, a in adern do
-		if a.zustand == "Bereit" and a.modell and not a.entfernt and (nurAder == nil or a == nurAder) then
+		if
+			a.zustand == "Bereit"
+			and a.modell
+			and not a.entfernt
+			and (nurAder == nil or a == nurAder)
+			and (gruppe == nil or a.gruppe == gruppe)
+			and (halleOffen or a.gruppe ~= "Halle")
+		then
 			table.insert(frei, a)
-		end
-	end
-	if s.letzterGang and nurAder == nil then
-		local halle = {}
-		for _, a in frei do
-			if a.gruppe == "Halle" then
-				table.insert(halle, a)
-			end
-		end
-		if #halle > 0 then
-			frei = halle
 		end
 	end
 	if #frei > 0 then
@@ -594,12 +626,18 @@ local function reserviere(player: Player, s: Schicht, nurAder: Ader?): boolean
 		local n = math.clamp(math.floor(wert("Auswahl", 3)), 1, #frei)
 		local a = frei[math.clamp(math.floor(zufall() * n) + 1, 1, n)]
 		a.schlaege = 0
+		a.schlaegeNoetig = Werkzeuge.hiebe(player, "Hacke", haerte(a.art))
+		a.schlagPause = Werkzeuge.pause(player, "Hacke")
 		a.letzterSchlag = 0
 		a.ersterSchlag = 0
 		a.reserviertSeit = os.clock()
 		a.reserviertAb = von
 		besitzerSetzen(a, player)
 		setzeZustand(a, "Reserviert")
+		local m = a.modell
+		if m then
+			m:SetAttribute("SchlaegeNoetig", a.schlaegeNoetig)
+		end
 		baueMarkierung(a, player, hauen)
 		s.ader = a
 		s.wartet = false
@@ -607,7 +645,7 @@ local function reserviere(player: Player, s: Schicht, nurAder: Ader?): boolean
 		zielAder(player, s, a)
 		return true
 	end
-	if nurAder then
+	if nurAder or gruppe then
 		return false
 	end
 	s.wartet = true
@@ -642,6 +680,10 @@ local function freigeben(a: Ader)
 	a.ersterSchlag = 0
 	markierungWeg(a)
 	besitzerSetzen(a, nil)
+	local m = a.modell
+	if m then
+		m:SetAttribute("SchlaegeNoetig", nil)
+	end
 	setzeZustand(a, "Bereit")
 end
 
@@ -787,6 +829,35 @@ local function baueHacke(): Model
 	return m
 end
 
+-- Färbt Kopf und Arme in der Farbe der Werkzeug-Stufe (Config.Werkzeuge.Hacke), die Spitzen heller.
+-- Beste Stufe: die Spitzen leuchten.
+local function faerbeHacke(player: Player, m: Model)
+	local farbe = Werkzeuge.farbe(player, "Hacke")
+	if not farbe then
+		return
+	end
+	local leuchtet = Werkzeuge.stufe(player, "Hacke") >= Werkzeuge.maxStufe("Hacke")
+	for _, name in { "Kopf", "ArmHinten", "ArmVorn" } do
+		local p = m:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			p.Color = farbe
+		end
+	end
+	for _, name in { "SpitzeHinten", "SpitzeVorn" } do
+		local p = m:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			p.Color = farbe:Lerp(Color3.new(1, 1, 1), 0.55)
+			p.Material = if leuchtet then Enum.Material.Neon else Enum.Material.Metal
+		end
+	end
+end
+
+local function baueHackeFuer(player: Player): Model
+	local m = baueHacke()
+	faerbeHacke(player, m)
+	return m
+end
+
 -- Grubenhelm: gelbe Kappe (Ellipsoid), Krempe, Lampe mit Licht vorn. Alles an die Kappe geschweißt.
 local function baueHelm(): Model
 	local m = Instance.new("Model")
@@ -924,8 +995,8 @@ local function bauchPlatz(i: number): Vector3
 end
 
 -- Erzbrocken in den Bauch (an LowerTorso, durch das Gelee zu sehen)
-local function inDenBauch(player: Player, s: Schicht, art: string)
-	local brocken: Brocken = { art = art, teil = nil }
+local function inDenBauch(player: Player, s: Schicht, art: string, hauzeit: number)
+	local brocken: Brocken = { art = art, teil = nil, hauzeit = hauzeit }
 	local character = player.Character
 	local torso = character and character:FindFirstChild("LowerTorso")
 	if character and torso and torso:IsA("BasePart") then
@@ -1127,7 +1198,7 @@ hauen = function(player: Player, a: Ader)
 		return
 	end
 	local jetzt = os.clock()
-	if jetzt - a.letzterSchlag < wert("SchlagPause", 0.22) then
+	if jetzt - a.letzterSchlag < a.schlagPause * SCHLAG_LUFT then
 		return -- zu schnell gedrückt: still ignorieren (Kinder hämmern gern auf die Taste)
 	end
 	if a.schlaege == 0 then
@@ -1148,19 +1219,20 @@ hauen = function(player: Player, a: Ader)
 		m:SetAttribute("LetzterHauer", player.UserId)
 		m:SetAttribute("Schlaege", a.schlaege)
 	end
-	if a.schlaege < schlaegeNoetig() then
+	if a.schlaege < a.schlaegeNoetig then
 		return
 	end
 
 	-- Die Ader ist leer: der Brocken springt in den Bauch
 	local art = a.art
 	local erster = a.ersterSchlag
+	local hauzeit = math.max(0, a.schlaegeNoetig - 1) * a.schlagPause * SCHLAG_LUFT
 	leeren(a)
 	s.ader = nil
 	if #s.bauch == 0 then
 		s.bauchStart = erster
 	end
-	inDenBauch(player, s, art)
+	inDenBauch(player, s, art, hauzeit)
 	s.letztesErzSeit = jetzt
 	s.letztesErzBei = a.basis
 	Jobs.klang(player, "ErzPlopp")
@@ -1226,7 +1298,10 @@ local function abladen(player: Player)
 	local jetzt = os.clock()
 	local reichweite = wert("HauAbstand", 9) + wert("MaxAbstand", 12)
 	local weg = math.max(0, (s.letztesErzBei - stelle.Position).Magnitude - reichweite) / Jobs.MAX_TEMPO
-	local ganz = (#s.bauch * schlaegeNoetig() - 1) * wert("SchlagPause", 0.22)
+	local ganz = 0
+	for _, b in s.bauch do
+		ganz += b.hauzeit
+	end
 	if jetzt - s.letztesErzSeit < weg or jetzt - s.bauchStart < ganz then
 		zuSchnell(player)
 		return
@@ -1238,36 +1313,26 @@ local function abladen(player: Player)
 		table.insert(arten, b.art)
 		lohn += preis(b.art)
 	end
+	local vorher = Werkzeuge.zaehler(player, "ErzGesamt")
 	s.abgeladen += #arten
+	s.verdient += lohn
 	bauchLeeren(player, s)
 	bauchMelden(player, s)
 	local staende = loreRein(arten)
-
-	if s.abgeladen >= schichtGroesse() then
-		local bonus = math.max(0, math.floor(wert("SchichtBonus", 50)))
-		PlayerData.addPerlen(player, lohn + bonus)
-		ablageKlaenge(player, staende, lohn + bonus, bonus)
-		Jobs.meldung(
-			player,
-			string.format(
-				"Schicht geschafft! +%d Perlen (davon %d Schicht-Bonus). "
-					.. "Für die nächste Schicht hol dir wieder die Spitzhacke.",
-				lohn + bonus,
-				bonus
-			)
-		)
-		-- Am Schichtende rollt die Lore hinaus, wenn die letzte Fahrt lange genug her ist
-		if not faehrt and os.clock() - letzteFahrt >= wert("FahrtPause", 30) then
-			fahrt()
-		end
-		beenden(player, nil)
-		return
-	end
 	PlayerData.addPerlen(player, lohn)
 	ablageKlaenge(player, staende, lohn, nil)
-	Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (%d/%d)", lohn, s.abgeladen, schichtGroesse()))
+	Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (schon %d Erze)", lohn, s.abgeladen))
+	-- Gesamtzahl (gespeichert): bei KristallAb öffnet sich die Kristallhöhle (Gitter am Durchbruch, Bergbau.luau)
+	local gesamt = Werkzeuge.zaehlerDazu(player, "ErzGesamt", #arten)
+	local ab = math.max(0, wert("KristallAb", 20))
+	if vorher < ab and gesamt >= ab then
+		Jobs.klang(player, "Bonus", 0)
+		Jobs.meldung(
+			player,
+			"Die Kristallhöhle ist offen! Geh durch den Erzgang nach Westen: Gelee-Kristalle bringen am meisten Perlen."
+		)
+	end
 	s.zurLore = false
-	s.letzterGang = false
 	local a = s.ader
 	if a then
 		zielAder(player, s, a) -- Abladen geht auch mit 1 oder 2 Brocken: die markierte Ader bleibt
@@ -1367,6 +1432,40 @@ beenden = function(player: Player, meldung: string?)
 	end
 end
 
+-- Die Uhr ist abgelaufen: Rekord prüfen, Schicht beenden (Erz im Bauch verfällt), Bilanz zeigen
+local function zeitUm(player: Player)
+	local s = schichten[player]
+	if not s then
+		return
+	end
+	local anzahl, verdient = s.abgeladen, s.verdient
+	local neu, alt = Werkzeuge.rekord(player, "RekordErz", anzahl)
+	local bonus = 0
+	if neu and anzahl > 0 then
+		bonus = math.max(0, math.floor(wert("RekordBonus", 25)))
+		PlayerData.addPerlen(player, bonus)
+	end
+	beenden(player, nil)
+	-- Feierabend-Fahrt: Die Lore fährt hinaus, wenn etwas drin ist und die letzte Fahrt lange genug her ist
+	if anzahl > 0 and loreFuellung > 0 and not faehrt and os.clock() - letzteFahrt >= wert("FahrtPause", 30) then
+		fahrt()
+	end
+	Jobs.klang(player, "ZeitUm")
+	local text = string.format("Schicht vorbei! %d Erz, +%d Perlen.", anzahl, verdient + bonus)
+	if neu and anzahl > 0 then
+		Jobs.klang(player, "Bonus", bonus)
+		text ..= string.format(" Neuer Rekord (vorher %d)! +%d Rekord-Bonus.", alt, bonus)
+	else
+		text ..= string.format(" Dein Rekord: %d.", alt)
+	end
+	local gesamt = Werkzeuge.zaehler(player, "ErzGesamt")
+	local ab = math.max(0, wert("KristallAb", 20))
+	if gesamt < ab then
+		text ..= string.format(" Noch %d Erz bis zur Kristallhöhle.", ab - gesamt)
+	end
+	Jobs.meldung(player, text)
+end
+
 -- Prompt "Spitzhacke nehmen" am Hackenbrett: der Job beginnt
 local function hackeNehmen(player: Player, stelle: BasePart)
 	if schichten[player] then
@@ -1389,14 +1488,14 @@ local function hackeNehmen(player: Player, stelle: BasePart)
 		bauch = {},
 		ader = nil,
 		wartet = false,
-		hacke = baueHacke(),
+		hacke = baueHackeFuer(player),
 		helm = baueHelm(),
 		figur = player.Character,
 		letztesErzSeit = 0,
 		letztesErzBei = Vector3.zero,
 		bauchStart = 0,
-		letzterGang = false,
 		zurLore = false,
+		verdient = 0,
 	}
 	schichten[player] = s
 	halteHacke(player, s)
@@ -1408,10 +1507,12 @@ local function hackeNehmen(player: Player, stelle: BasePart)
 	bauchMelden(player, s)
 	Jobs.klang(player, "HackeAuf")
 	Jobs.klang(player, "JobStart")
-	Jobs.meldung(
-		player,
-		string.format("Bergwerk! Hau %d Erze aus deiner markierten Ader und bring sie zur Lore.", schichtGroesse())
-	)
+	local dauer = schichtDauer()
+	local text = if dauer % 60 == 0
+		then string.format("%d Minuten", math.floor(dauer / 60))
+		else string.format("%d Sekunden", math.floor(dauer))
+	Jobs.meldung(player, "Bergwerk! Du hast " .. text .. ": Hau so viel Erz wie möglich und bring es zur Lore.")
+	Jobs.uhrStarten(player, ART, dauer, zeitUm)
 	reserviere(player, s)
 end
 
@@ -1563,7 +1664,8 @@ local function neuerAderplatz(marker: Instance)
 	end
 	local nr = marker:GetAttribute("Nr")
 	local id = marker:GetAttribute("Id")
-	local gruppe = if marker:GetAttribute("Gruppe") == "Halle" then "Halle" else "Gang"
+	local g = marker:GetAttribute("Gruppe")
+	local gruppe = if g == "Halle" or g == "Tiefe" then g else "Gang"
 	local a: Ader = {
 		nr = if type(nr) == "number" then nr else #adern + 1,
 		id = if type(id) == "string" then id else "?",
@@ -1588,6 +1690,8 @@ local function neuerAderplatz(marker: Instance)
 		bereitAb = 0,
 		bauNr = 0,
 		entfernt = false,
+		schlaegeNoetig = 1,
+		schlagPause = 0.3,
 	}
 	table.insert(adern, a)
 	baueAder(a)
@@ -1661,7 +1765,7 @@ local function aufpassen()
 			if s.hacke then
 				s.hacke:Destroy()
 			end
-			s.hacke = baueHacke()
+			s.hacke = baueHackeFuer(player)
 			halteHacke(player, s)
 		end
 		if not werkzeugDa(s.helm, "Kappe", "HelmWeld", character) then
@@ -1674,6 +1778,29 @@ local function aufpassen()
 		local a = s.ader
 		if a and (a.entfernt or a.besitzer ~= player or a.zustand ~= "Reserviert") then
 			s.ader = nil
+		end
+		-- Bereichswechsel: Wer in die Tiefe Kammer oder die Kristallhöhle geht, bekommt dort eine Ader
+		-- (nur, solange er an der alten noch nicht gehauen hat und nicht zur Lore muss)
+		local bereich = bereichVon(player)
+		local alt = s.ader
+		if
+			bereich
+			and alt
+			and alt.gruppe ~= bereich
+			and alt.schlaege == 0
+			and not s.zurLore
+			and not bauchFertig(s)
+			and (bereich ~= "Halle" or kristallOffen(player))
+		then
+			s.ader = nil
+			if reserviere(player, s, nil, bereich) then
+				freigeben(alt)
+				bedieneWarteliste(alt)
+			else
+				s.ader = alt -- dort ist nichts frei: die alte Ader bleibt
+			end
+		elseif bereich and s.wartet and not s.ader then
+			reserviere(player, s, nil, bereich)
 		end
 		if s.ader == nil and not s.wartet and darfReservieren(player, s) then
 			reserviere(player, s)
@@ -1705,6 +1832,14 @@ function BergbauJob.init(w, r, Glibb)
 			beenden(player, nil) -- ohne eigene Meldung: Jobs.luau meldet "Dein Job im Bergwerk ist beendet."
 		end,
 	})
+
+	-- Hacke verbessert, während die Schicht läuft: neue Farbe sofort (Schläge und Pause ab der nächsten Ader)
+	Werkzeuge.beimVerbessern(function(player: Player, art: string)
+		local s = schichten[player]
+		if art == "Hacke" and s and s.hacke then
+			faerbeHacke(player, s.hacke)
+		end
+	end)
 
 	beobachte(TAG_ADERPLATZ, neuerAderplatz)
 	CollectionService:GetInstanceRemovedSignal(TAG_ADERPLATZ):Connect(function(marker)
@@ -1740,10 +1875,12 @@ end
 --   zufall: (() -> number) | false   ersetzt zufall() für Ader-Wahl, Sorten und Gummi-Wurf
 --                                    (false = zurück auf den echten Zufall; weglassen = unverändert)
 --   leeren: { [number]: true }       Ader Nr. -> sofort leer (nur Bereit-Adern, startet das Nachwachsen)
---   art: { [number]: string }        Sorte einer bereiten oder reservierten Ader setzen (mit Farbe)
+--   art: { [number]: string }        Sorte einer bereiten oder reservierten Ader setzen (mit Farbe; bei einer
+--                                    reservierten auch SchlaegeNoetig neu)
 -- Rückgabe (Kopien, nur lesen):
---   adern      = { { nr, id, gruppe, zustand, besitzer (Player?), schlaege, art, stufe, basis, stand, bereitAb } }
---   schichten  = { [Player] = { abgeladen, bauch = { Sorten }, aderNr, wartet, letzterGang, zurLore, bauchStart } }
+--   adern      = { { nr, id, gruppe, zustand, besitzer (Player?), schlaege, schlaegeNoetig, art, stufe, basis, stand,
+--                  bereitAb } }
+--   schichten  = { [Player] = { abgeladen, verdient, bauch = { Sorten }, aderNr, wartet, zurLore, bauchStart } }
 --   warteliste = Anzahl Wartende
 --   lore       = { fuellung, faehrt, warte = Anzahl wartender Brocken, letzteFahrt }
 function BergbauJob._test(optionen: { [string]: any }?): { [string]: any }?
@@ -1773,6 +1910,15 @@ function BergbauJob._test(optionen: { [string]: any }?): { [string]: any }?
 				then
 					a.art = art
 					zeigeErze(a, true)
+					local besitzer = a.besitzer
+					if a.zustand == "Reserviert" and besitzer then
+						-- Schläge passen zur neuen Sorte (wie beim Reservieren)
+						a.schlaegeNoetig = Werkzeuge.hiebe(besitzer, "Hacke", haerte(art))
+						local m = a.modell
+						if m then
+							m:SetAttribute("SchlaegeNoetig", a.schlaegeNoetig)
+						end
+					end
 					local s = a.besitzer and schichten[a.besitzer]
 					if s and s.ader == a then
 						zielAder(a.besitzer :: Player, s, a)
@@ -1790,6 +1936,7 @@ function BergbauJob._test(optionen: { [string]: any }?): { [string]: any }?
 			zustand = a.zustand,
 			besitzer = a.besitzer,
 			schlaege = a.schlaege,
+			schlaegeNoetig = a.schlaegeNoetig,
 			art = a.art,
 			stufe = a.stufe,
 			basis = a.basis,
@@ -1808,7 +1955,7 @@ function BergbauJob._test(optionen: { [string]: any }?): { [string]: any }?
 			bauch = arten,
 			aderNr = if s.ader then s.ader.nr else nil,
 			wartet = s.wartet,
-			letzterGang = s.letzterGang,
+			verdient = s.verdient,
 			zurLore = s.zurLore,
 			bauchStart = s.bauchStart,
 		}

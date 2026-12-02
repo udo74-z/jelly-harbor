@@ -43,7 +43,7 @@ local TAG_STAPEL = "HolzStapel"
 local ARM_HOCH = math.rad(155)
 local ARM_SCHLAG = math.rad(55)
 local SCHWUNG_DAUER = 0.32 -- Sekunden für einen Schwung
-local HIEB_SPERRE = 0.3 -- der eigene Glibb schwingt höchstens so oft (Server zählt ab 0,22 s)
+local HIEB_SPERRE = 0.3 -- der eigene Glibb schwingt höchstens so oft (mit besserem Werkzeug; sonst seltener)
 
 local NAEHE_HIEB = 80 -- Studs: weiter weg keine Hieb-Effekte
 local NAEHE_KLANG_HIEB = 40 -- Studs: fremde Hiebe nur so weit hören
@@ -74,6 +74,20 @@ local KRONEN_GRUEN = {
 ---------------------------------------------------------------- Kleine Helfer
 
 local spieler = Players.LocalPlayer
+
+-- So oft schwingt der eigene Glibb höchstens: die Pause des eigenen Werkzeugs (Config.Werkzeuge.Axt, Stufe im
+-- Spieler-Attribut Werkzeug_Axt), mindestens HIEB_SPERRE. Schnellere Hiebe zählt der Server ohnehin nicht.
+local function hiebSperre(): number
+	local w = (Config :: any).Werkzeuge
+	local liste = if type(w) == "table" then w.Axt else nil
+	if type(liste) ~= "table" then
+		return HIEB_SPERRE
+	end
+	local stufe = spieler:GetAttribute("Werkzeug_Axt")
+	local eintrag = liste[(if type(stufe) == "number" then math.floor(stufe) else 0) + 1] or liste[1]
+	local pause = if type(eintrag) == "table" then eintrag.pause else nil
+	return if type(pause) == "number" and pause == pause then math.max(HIEB_SPERRE, pause) else HIEB_SPERRE
+end
 local effektOrdner: Folder? = nil
 
 -- Ordner für alle lokalen Effekt-Teile (workspace.HolzEffekte)
@@ -464,7 +478,7 @@ end
 -- Eigener Druck auf "Hacken": sofort schwingen (höchstens alle HIEB_SPERRE Sekunden)
 local function eigenerHieb()
 	local jetzt = os.clock()
-	if jetzt - letzterEigenerSchwung < HIEB_SPERRE then
+	if jetzt - letzterEigenerSchwung < hiebSperre() then
 		return
 	end
 	local figur = spieler.Character
@@ -553,7 +567,7 @@ local function beiHieb(a: BaumAnim)
 	local eigen = hacker == spieler
 	if eigen then
 		-- Der eigene Schwung lief schon beim Drücken; nur nachholen, wenn er älter ist
-		if os.clock() - letzterEigenerSchwung >= HIEB_SPERRE then
+		if os.clock() - letzterEigenerSchwung >= hiebSperre() then
 			letzterEigenerSchwung = os.clock()
 			schwinge(figur)
 		end

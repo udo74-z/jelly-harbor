@@ -1886,6 +1886,28 @@ do
 			unterTage = true,
 			punkte = { Vector3.new(-46, 12.25, -752), Vector3.new(38.9, 12.25, -752) },
 		},
+		-- Nordstollen von der Kreuzung bis an die Tiefe Kammer, dann quer durch die Kammer (zwischen den Adern
+		-- an der Südwand und den Stützen). Start und Ziel in der ganzen Kammer gehören zum Kammer-Weg (flaeche).
+		{
+			id = "Nordstollen",
+			name = "Nordstollen im Bergwerk",
+			breite = 10,
+			anschluss = false,
+			gerade = true,
+			unterTage = true,
+			punkte = { Vector3.new(0, 12.25, -752), Vector3.new(0, 12.25, -791) },
+		},
+		{
+			id = "TiefeKammer",
+			name = "Tiefe Kammer im Bergwerk",
+			breite = 12,
+			anschluss = false,
+			gerade = true,
+			ueberstand = 3,
+			unterTage = true,
+			flaeche = { x0 = -6, z0 = -818, x1 = 42, z1 = -790 },
+			punkte = { Vector3.new(0, 12.25, -791), Vector3.new(0, 12.25, -797), Vector3.new(38, 12.25, -797) },
+		},
 		-- Kristallhöhle am Westende (die alte Halle, jetzt die Vorhalle): Start und Ziel in der Halle gehören zu
 		-- diesem Weg (die Fläche reicht 3 Studs über das Ende hinaus). Am Knoten (-60, -750) beginnt der
 		-- schmale Durchbruch-Weg, an dessen Ende (-60, -762) der Weg in den Glitzerdom.
@@ -2323,11 +2345,13 @@ Weltkarte.Hohlraeume = {
 		z0 = -760,
 		z1 = -744,
 		boden = 12.25,
-		-- Nordwand, Südwand (bis an den Stollen) und Ostende (Zonen/Bergwerk.luau: WandNord, WandSuedWest,
+		-- Nordwand, Südwand (bis an den Stollen) und Ostende (Zonen/Bergwerk.luau: WandNordWest/-Ost, WandSuedWest,
 		-- WandSuedOst, WandOstende; die Kiste reicht bis z -760 und -744) und die Türstock-Pfosten an Nord- und
 		-- Südwand (0,9 × 0,9, x -44,4 / -28 / -6,6 / 6,6 / 28)
 		waende = {
-			{ x0 = -46.2, z0 = -759, x1 = 43, z1 = -757.8 },
+			-- Nordwand mit der Öffnung zum Nordstollen (x -5,8 .. 5,8)
+			{ x0 = -46.2, z0 = -759, x1 = -5.8, z1 = -757.8 },
+			{ x0 = 5.8, z0 = -759, x1 = 43, z1 = -757.8 },
 			{ x0 = -46.2, z0 = -746.2, x1 = -5.8, z1 = -745 },
 			{ x0 = 5.8, z0 = -746.2, x1 = 43, z1 = -745 },
 			{ x0 = 41.8, z0 = -757.8, x1 = 43, z1 = -746.2 },
@@ -2341,6 +2365,45 @@ Weltkarte.Hohlraeume = {
 			{ x0 = 6.15, z0 = -747.1, x1 = 7.05, z1 = -746.2 },
 			{ x0 = 27.55, z0 = -757.8, x1 = 28.45, z1 = -756.9 },
 			{ x0 = 27.55, z0 = -747.1, x1 = 28.45, z1 = -746.2 },
+		},
+	},
+	-- Nordstollen: von der Kreuzung im Erzgang nach Norden in die Tiefe Kammer (Zonen/Bergwerk.luau bauTiefe).
+	-- Seitenwände (die Westwand geht in die der Kammer über) und die Türstock-Pfosten (z -764 und -775)
+	{
+		id = "Nordstollen",
+		x0 = -8,
+		x1 = 8,
+		y0 = 8,
+		y1 = 28,
+		z0 = -788,
+		z1 = -760,
+		boden = 12.25,
+		waende = {
+			{ x0 = -7, z0 = -790.2, x1 = -5.8, z1 = -759 },
+			{ x0 = 5.8, z0 = -789, x1 = 7, z1 = -759 },
+			{ x0 = -5.8, z0 = -764.45, x1 = -4.9, z1 = -763.55 },
+			{ x0 = 4.9, z0 = -764.45, x1 = 5.8, z1 = -763.55 },
+			{ x0 = -5.8, z0 = -775.45, x1 = -4.9, z1 = -774.55 },
+			{ x0 = 4.9, z0 = -775.45, x1 = 5.8, z1 = -774.55 },
+		},
+	},
+	-- Tiefe Kammer am Ende des Nordstollens (Decke 29,8 wie in der Vorhalle): vier Wände, zwei Stützen
+	{
+		id = "TiefeKammer",
+		x0 = -8,
+		x1 = 44,
+		y0 = 8,
+		y1 = 32,
+		z0 = -820,
+		z1 = -788,
+		boden = 12.25,
+		waende = {
+			{ x0 = -7, z0 = -819, x1 = -5.8, z1 = -790.2 }, -- Westwand
+			{ x0 = -7, z0 = -819, x1 = 43, z1 = -817.8 }, -- Nordwand
+			{ x0 = 41.8, z0 = -819, x1 = 43, z1 = -789 }, -- Ostwand
+			{ x0 = 5.8, z0 = -790.2, x1 = 43, z1 = -789 }, -- Südwand (östlich vom Stollen)
+			{ x0 = 11.35, z0 = -804.65, x1 = 12.65, z1 = -803.35 }, -- Stützen
+			{ x0 = 27.35, z0 = -804.65, x1 = 28.65, z1 = -803.35 },
 		},
 	},
 	{

@@ -104,6 +104,14 @@ function Faehigkeiten.anwenden(player: Player)
 	if Faehigkeiten.boosterRest(player) > 0 then
 		laufen += Config.Robux.BoosterBonus
 	end
+	-- Mit einem Baumstamm auf der Schulter geht es langsamer (Config.Holz.TrageTempo, HolzJob setzt HolzTraegt)
+	if player:GetAttribute("HolzTraegt") == true then
+		local holz = (Config :: any).Holz
+		local faktor = if type(holz) == "table" then holz.TrageTempo else nil
+		if type(faktor) == "number" and faktor == faktor and faktor > 0 and faktor <= 1 then
+			laufen *= faktor
+		end
+	end
 
 	humanoid.WalkSpeed = laufen
 	humanoid.UseJumpPower = false

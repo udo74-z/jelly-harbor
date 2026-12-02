@@ -1,7 +1,10 @@
 -- Job Holzfäller im Wackelwald (Holzfäller-Lager, Zonen/Holzlager.luau)
--- Ablauf: Axt am Hackklotz nehmen (Tag HolzAxtStelle), den markierten Baum umhacken, den Stamm
--- auf der Schulter zum Holzplatz tragen (Tag HolzAblage). Ein Auftrag = Config.Holz.Auftrag Stämme,
--- danach gibt es den Auftrags-Bonus und der Job ist fertig (wie die Kisten-Schicht).
+-- Ablauf: Axt am Hackklotz nehmen (Tag HolzAxtStelle): Dann läuft die Uhr (Config.Holz.Dauer, Jobs.uhrStarten).
+-- Bis sie abläuft, so viele markierte Bäume wie möglich umhacken und die Stämme auf der Schulter zum
+-- Holzplatz tragen (Tag HolzAblage). Jeder Stamm bringt Lohn; mit dem Stamm läuft man langsamer
+-- (Faehigkeiten.luau, Config.Holz.TrageTempo). Ein Baum hat die Härte Config.Holz.Haerte, ein Hieb zieht den
+-- Schaden der Axt ab (Werkzeuge.luau: Stufe aus der Werkbank in der Hütte). Ist die Zeit um, endet der Job
+-- (ein Stamm auf der Schulter zählt nicht mehr) und es gibt eine Zusammenfassung, bei neuem Rekord einen Bonus.
 -- Die Bäume baut dieser Job auf den Baumplätzen (Tag HolzBaumplatz) selbst und lässt sie nachwachsen.
 -- Der Fall wird nur über Attribute gemeldet, die Clients spielen ihn ab (Holzfaeller.luau).
 --
@@ -14,9 +17,11 @@
 -- Spieler-Attribut HolzTraegt (true, solange er einen Stamm trägt), Figur-Attribut HolzAxt (true mit Axt).
 -- Die Axt (Shared/Axt.luau) hängt mit dem Weld "AxtWeld" an der rechten Hand (C0 = Griffpunkt,
 -- C1 = Stiel-Mitte) oder beim Tragen am UpperTorso.
--- Abgeladene Stämme (Tag HolzStapel, Modell StapelStamm): Attribute Besitzer (UserId), Platz (1 … 10) und
--- Abholen (Serverzeit, ab der sie verschwinden). Endet ein Auftrag (geschafft oder abgebrochen), holt
--- abholenNach 1,5 s später die Stämme dieses Spielers ab.
+-- Abgeladene Stämme (Tag HolzStapel, Modell StapelStamm): Attribute Besitzer (UserId), Platz (1 … 15) und
+-- Abholen (Serverzeit, ab der sie verschwinden). Sie stapeln sich zur Pyramide 5-4-3-2-1 (alle Spieler
+-- gemeinsam). Wer den 15. Stamm auflegt, bekommt den Pyramiden-Bonus; 1,5 s später wird die ganze Pyramide
+-- abgeholt und ein neuer Stapel beginnt. Die Stämme bleiben auch liegen, wenn eine Runde endet.
+-- Baum-Attribut HiebeNoetig: so viele Hiebe braucht der reservierte Baum mit der Axt seines Besitzers.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -31,6 +36,7 @@ local Faehigkeiten = require(script.Parent.Faehigkeiten)
 local Jobs = require(script.Parent.Jobs)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Werkzeuge = require(script.Parent.Werkzeuge)
 
 local HolzJob = {}
 
@@ -49,8 +55,9 @@ local TRAGE_STAMM = CFrame.new(0, 1.35, 0.25)
 local STAMM = 9 -- Länge des liegenden Stamms (beginnt 1 Stud neben der Stumpfmitte)
 local KRONE = 13 -- so weit reicht die Krone beim Fallen
 local FREI_ABSTAND = 2.6 -- so weit muss ein fallender Baum von anderen liegenden Stämmen bleiben
-local MAX_STAPEL = 10 -- so viele Plätze hat der Holzplatz (4 unten, darüber 3, 2 und 1 oben)
-local ABHOL_WARTEN = 1.5 -- Sekunden nach dem Ende eines Auftrags, bis die Stämme des Spielers abgeholt werden
+local MAX_STAPEL = 15 -- so viele Plätze hat die Pyramide auf dem Holzplatz (5 unten, darüber 4, 3, 2 und 1)
+local ABHOL_WARTEN = 1.5 -- Sekunden nach dem letzten Stamm der Pyramide, bis sie abgeholt wird
+local HIEB_LUFT = 0.85 -- der Server zählt Hiebe schon ab 85 % der Pause (Netz-Schwankungen)
 local ABHOL_DAUER = 0.7 -- so lange schrumpfen sie (Holzfaeller.luau: ABHOL_ANIM 0,6), dann löscht der Server sie
 local AUFRECHT = CFrame.Angles(0, 0, math.rad(90)) -- dreht die Zylinder-Achse (X) nach oben
 
@@ -128,6 +135,8 @@ type Baum = {
 	besitzer: Player?,
 	hiebe: number,
 	letzterHieb: number, -- os.clock()
+	hiebeNoetig: number, -- mit der Axt des Besitzers (beim Reservieren berechnet)
+	hiebPause: number, -- Pause der Axt des Besitzers (Sekunden)
 	reserviertSeit: number,
 	reserviertAb: Vector3, -- wo der Spieler beim Reservieren stand (für die Zeitprüfung)
 	fallWinkel: number?,
@@ -138,11 +147,13 @@ type Baum = {
 }
 
 type Auftrag = {
-	geschafft: number, -- abgeladene Stämme im Auftrag
+	geschafft: number, -- abgeladene Stämme in dieser Runde
+	verdient: number, -- Perlen in dieser Runde
 	baum: Baum?, -- reservierter, fallender oder gefällter Baum (bis zum Aufheben des Stamms)
 	stamm: Model?, -- liegender oder getragener Stamm
 	stammStart: number, -- os.clock() beim Reservieren des Baums, aus dem dieser Stamm ist
 	stammBasis: Vector3, -- Basis dieses Baums (für die Mindestzeit beim Abladen)
+	stammHacken: number, -- so lange dauerte das Hacken dieses Baums mindestens (Hiebe × Pause)
 	stammLage: CFrame?, -- Lage des liegenden oder heruntergefallenen Stamms (nie aus Teilen gelesen)
 	traegt: boolean,
 	verloren: boolean, -- Stamm liegt nach dem Umplumpsen herum
@@ -168,12 +179,12 @@ type StapelStamm = {
 	nr: number, -- Ankunft (stapelZahl), kleiner = älter
 	weg: boolean, -- wird gerade abgeholt
 	zeit: number, -- Workspace:GetServerTimeNow() beim Ablegen
-	abholSoll: number?, -- Serverzeit, ab der abholenNach ihn abholt (nil = noch nicht geplant)
+	abholSoll: number?, -- Serverzeit, ab der er mit seiner Pyramide abgeholt wird (nil = noch nicht geplant)
 }
 local stapel: { StapelStamm } = {} -- Stämme auf dem Holzplatz (älteste zuerst)
 local stapelZahl = 0
--- Zähler für die Test-API: abgeholt = nach dem Auftragsende gelöscht, verdraengt = vom Sicherheitsnetz
-local abgeholt, verdraengt = 0, 0
+-- Zähler für die Test-API: abgeholt = mit einer fertigen Pyramide gelöscht, pyramiden = fertige Pyramiden
+local abgeholt, pyramiden = 0, 0
 local welt = nil
 
 -- Ein Zufallsgenerator für alle Entscheidungen des Jobs (die Test-API kann ihn ersetzen)
@@ -207,8 +218,8 @@ local function wert(name: string, standard: number): number
 	return zahl(cfg()[name], standard)
 end
 
-local function auftragGroesse(): number
-	return math.max(1, math.floor(wert("Auftrag", 5)))
+local function rundenDauer(): number
+	return math.max(1, wert("Dauer", 180))
 end
 
 local function flach(v: Vector3): Vector3
@@ -231,9 +242,15 @@ local function istUmgefallen(player: Player): boolean
 	return character ~= nil and Ragdoll.istUmgefallen(character)
 end
 
--- "(2/5)" für den Hinweis: der Stamm, um den es gerade geht
+-- "(🪵 2)" für den Hinweis: so viele Stämme sind in dieser Runde schon abgeladen
 local function zaehler(a: Auftrag): string
-	return string.format("(%d/%d)", math.min(a.geschafft + 1, auftragGroesse()), auftragGroesse())
+	return string.format("(%s %d)", SYMBOL_STAMM, a.geschafft)
+end
+
+-- HolzTraegt setzen und das Lauftempo neu rechnen (mit Stamm langsamer, Faehigkeiten.luau)
+local function traegtSetzen(player: Player, traegt: boolean)
+	player:SetAttribute("HolzTraegt", if traegt then true else nil)
+	Faehigkeiten.anwenden(player)
 end
 
 local function zuSchnell(player: Player)
@@ -645,9 +662,19 @@ local function faeustlingC0(character: Model, hand: BasePart): CFrame
 	return CFrame.new()
 end
 
--- Die getragene Axt: 9 lose, masselose Teile, mit Welds "AxtTeil" am "Stiel" (Shared/Axt.luau)
-local function baueAxt(): Model
-	return Axt.baue(1, false)
+-- Die getragene Axt: 9 lose, masselose Teile, mit Welds "AxtTeil" am "Stiel" (Shared/Axt.luau).
+-- Der Kopf hat die Farbe der Axt-Stufe (Config.Werkzeuge.Axt), die beste Stufe leuchtet.
+local function faerbeAxt(player: Player, axt: Model)
+	local farbe = Werkzeuge.farbe(player, "Axt")
+	if farbe then
+		Axt.faerbe(axt, farbe, Werkzeuge.stufe(player, "Axt") >= Werkzeuge.maxStufe("Axt"))
+	end
+end
+
+local function baueAxt(player: Player): Model
+	local axt = Axt.baue(1, false)
+	faerbeAxt(player, axt)
+	return axt
 end
 
 -- Axt in die rechte Hand (inHand = true) oder auf den Rücken (beim Tragen, oder wenn die Hand fehlt)
@@ -762,11 +789,14 @@ local function reserviere(player: Player, a: Auftrag, nurBaum: Baum?): boolean
 		b.besitzer = player
 		b.hiebe = 0
 		b.letzterHieb = 0
+		b.hiebeNoetig = Werkzeuge.hiebe(player, "Axt", math.max(1, wert("Haerte", 12)))
+		b.hiebPause = Werkzeuge.pause(player, "Axt")
 		b.reserviertSeit = os.clock()
 		b.reserviertAb = if wurzel then wurzel.Position else b.basis
 		setzeZustand(b, "Reserviert")
 		local m = b.modell :: Model
 		m:SetAttribute("Besitzer", player.UserId)
+		m:SetAttribute("HiebeNoetig", b.hiebeNoetig)
 		m:SetAttribute("Hiebe", 0)
 		baueMarkierung(b, player, hacken)
 		a.baum = b
@@ -817,6 +847,7 @@ local function freigeben(b: Baum)
 		end
 		m:SetAttribute("Besitzer", 0)
 		m:SetAttribute("Hiebe", 0)
+		m:SetAttribute("HiebeNoetig", nil)
 	end
 	setzeZustand(b, "Bereit")
 end
@@ -951,6 +982,7 @@ local function faellen(b: Baum, player: Player)
 	if a then
 		a.stammStart = b.reserviertSeit
 		a.stammBasis = b.basis
+		a.stammHacken = math.max(0, b.hiebeNoetig - 1) * b.hiebPause * HIEB_LUFT
 	end
 	Jobs.meldung(player, "Achtung, Baum fällt!")
 	local nr = b.bauNr
@@ -1000,7 +1032,7 @@ hacken = function(player: Player, b: Baum)
 		return
 	end
 	local jetzt = os.clock()
-	if jetzt - b.letzterHieb < wert("HiebPause", 0.22) then
+	if jetzt - b.letzterHieb < b.hiebPause * HIEB_LUFT then
 		return -- zu schnell gedrückt: still ignorieren (Kinder hämmern gern auf die Taste)
 	end
 	if b.hiebe == 0 then
@@ -1017,7 +1049,7 @@ hacken = function(player: Player, b: Baum)
 	if m then
 		m:SetAttribute("Hiebe", b.hiebe)
 	end
-	if b.hiebe >= math.max(1, math.floor(wert("Hiebe", 6))) then
+	if b.hiebe >= b.hiebeNoetig then
 		faellen(b, player)
 	end
 end
@@ -1073,7 +1105,7 @@ aufheben = function(player: Player, stamm: Model)
 	a.stammLage = nil
 	a.aufgehobenSeit = os.clock()
 	a.aufgehobenBei = wurzel.Position
-	player:SetAttribute("HolzTraegt", true)
+	traegtSetzen(player, true)
 	Jobs.klang(player, "StammAuf")
 	zielHolzplatz(player, a)
 	-- War es der Stamm am Stumpf: Der Platz ist frei, der Baum wächst nach
@@ -1083,21 +1115,25 @@ aufheben = function(player: Player, stamm: Model)
 	end
 end
 
--- Abgeladene Stämme liegen auf dem untersten freien Platz: 4 unten, 3 darüber, dann 2 und 1 oben.
+-- Abgeladene Stämme liegen auf dem untersten freien Platz der Pyramide: 5 unten, darüber 4, 3, 2 und 1.
 -- Jeder obere Stamm liegt in der Mulde zwischen zwei unteren (1,6 Studs Abstand, 1,3 höher).
--- Platz für zwei volle Aufträge (2 × 5 Stämme) gleichzeitig, ohne dass einer verdrängt wird.
--- Nach dem Auftrag holt abholenNach sie ab, die übrigen rutschen nach.
+-- Ist die Pyramide voll (15), wird sie nach ABHOL_WARTEN abgeholt und ein neuer Stapel beginnt.
 local PLAETZE = {
-	Vector3.new(0, 0, -2.4),
-	Vector3.new(0, 0, -0.8),
-	Vector3.new(0, 0, 0.8),
-	Vector3.new(0, 0, 2.4),
-	Vector3.new(0, 1.3, -1.6),
-	Vector3.new(0, 1.3, 0),
-	Vector3.new(0, 1.3, 1.6),
-	Vector3.new(0, 2.6, -0.8),
-	Vector3.new(0, 2.6, 0.8),
-	Vector3.new(0, 3.9, 0),
+	Vector3.new(0, 0, -3.2),
+	Vector3.new(0, 0, -1.6),
+	Vector3.new(0, 0, 0),
+	Vector3.new(0, 0, 1.6),
+	Vector3.new(0, 0, 3.2),
+	Vector3.new(0, 1.3, -2.4),
+	Vector3.new(0, 1.3, -0.8),
+	Vector3.new(0, 1.3, 0.8),
+	Vector3.new(0, 1.3, 2.4),
+	Vector3.new(0, 2.6, -1.6),
+	Vector3.new(0, 2.6, 0),
+	Vector3.new(0, 2.6, 1.6),
+	Vector3.new(0, 3.9, -0.8),
+	Vector3.new(0, 3.9, 0.8),
+	Vector3.new(0, 5.2, 0),
 }
 
 -- Lage eines Stapel-Platzes (nil, solange der Holzplatz fehlt)
@@ -1129,35 +1165,9 @@ local function freierPlatz(): number?
 	return nil
 end
 
--- Löcher schließen: der Stamm auf dem höchsten Platz rutscht auf das unterste freie Loch darunter.
--- Stämme, die gerade abgeholt werden, haben schon Platz 0 (sie schrumpfen dort, wo sie lagen).
-local function nachrutschen()
-	while true do
-		local loch = freierPlatz()
-		local oben: StapelStamm? = nil
-		for _, e in stapel do
-			if not e.weg and e.platz > 0 and (oben == nil or e.platz > (oben :: StapelStamm).platz) then
-				oben = e
-			end
-		end
-		if not loch or not oben or oben.platz < loch then
-			return
-		end
-		local lage = stapelLage(loch, oben.drehung)
-		if not lage then
-			return
-		end
-		oben.platz = loch
-		stammHinlegen(oben.modell, lage)
-		oben.modell:SetAttribute("Platz", loch) -- der Client pufft etwas Staub
-	end
-end
-
 -- Stämme abholen: Attribut Abholen setzen (die Clients spielen den Effekt), nach ABHOL_DAUER löschen.
--- Ihr Platz ist sofort frei: Stämme darüber rutschen gleich nach, damit keiner in der Luft hängt,
--- während die abgeholten schrumpfen. sofortFrei (Sicherheitsnetz): der neue Stamm kommt genau auf
--- den frei gewordenen Platz, darum rutscht dann nichts nach (aufDenStapel legt ihn gleich hin).
-local function abholen(liste: { StapelStamm }, sofortFrei: boolean)
+-- Ihr Platz ist sofort frei (Platz 0): Der nächste Stamm beginnt gleich die neue Pyramide unten.
+local function abholen(liste: { StapelStamm })
 	local jetzt = Workspace:GetServerTimeNow()
 	local los: { StapelStamm } = {}
 	for _, e in liste do
@@ -1171,9 +1181,6 @@ local function abholen(liste: { StapelStamm }, sofortFrei: boolean)
 	if #los == 0 then
 		return
 	end
-	if not sofortFrei then
-		nachrutschen()
-	end
 	task.delay(ABHOL_DAUER, function()
 		for _, e in los do
 			local i = table.find(stapel, e)
@@ -1181,36 +1188,31 @@ local function abholen(liste: { StapelStamm }, sofortFrei: boolean)
 				table.remove(stapel, i)
 			end
 			e.modell:Destroy()
-			if not sofortFrei then
-				abgeholt += 1
-			end
+			abgeholt += 1
 		end
-		nachrutschen()
 	end)
 end
 
--- Auftrag vorbei (geschafft oder abgebrochen): die Stämme dieses Spielers nach ABHOL_WARTEN abholen.
--- Die Liste wird JETZT festgehalten: Stämme eines späteren Auftrags bleiben liegen. Schon geplante
--- Stämme (beenden kommt manchmal zweimal kurz hintereinander) bleiben bei ihrer ersten Zeit.
-local function abholenNach(player: Player)
+-- Die Pyramide ist voll: alle Stämme darauf nach ABHOL_WARTEN abholen (die Liste wird JETZT festgehalten).
+local function pyramideAbholen()
 	local liste: { StapelStamm } = {}
 	local soll = Workspace:GetServerTimeNow() + ABHOL_WARTEN
 	for _, e in stapel do
-		if e.besitzer == player and not e.weg and e.abholSoll == nil then
-			e.abholSoll = soll -- für die Test-API (die Sim-Prüfung 15c rechnet ab hier)
+		if not e.weg and e.platz > 0 and e.abholSoll == nil then
+			e.abholSoll = soll
 			table.insert(liste, e)
 		end
 	end
 	if #liste > 0 then
-		task.delay(ABHOL_WARTEN, abholen, liste, false)
+		task.delay(ABHOL_WARTEN, abholen, liste)
 	end
 end
 
--- Abgeladenen Stamm auf den untersten freien Platz legen. Alles voll: ein anderer macht sofort Platz
--- (zuerst ein fertiger, dann ein eigener, erst zuletzt ein fremder Stamm).
-local function aufDenStapel(player: Player)
+-- Abgeladenen Stamm auf den untersten freien Platz legen. Liefert true, wenn damit die Pyramide fertig ist.
+-- Ist die Pyramide gerade voll und wartet aufs Abholen, wird sie sofort abgeholt (der neue Stamm liegt unten).
+local function aufDenStapel(player: Player): boolean
 	if not ablage or not ablagePos then
-		return
+		return false
 	end
 	-- Einträge, deren Modell nicht mehr da ist (Festland neu gebaut), geben ihren Platz frei
 	for i = #stapel, 1, -1 do
@@ -1220,41 +1222,24 @@ local function aufDenStapel(player: Player)
 	end
 	local platz = freierPlatz()
 	if not platz then
-		-- Wer macht Platz? Zuerst ein Stamm, dessen Auftrag schon vorbei ist (er wird gleich ohnehin
-		-- abgeholt). Dann ein EIGENER Stamm des Ablegenden, damit kein Kind wegen eines anderen mitten im
-		-- Auftrag einen Stamm verliert (beim 5. Stamm ist das ohnehin der eigene Auftrag, der gleich
-		-- abgeholt wird). Erst danach ein fremder. Innerhalb einer Stufe der älteste.
-		-- (Stämme, die schon abgeholt werden, haben Platz 0 und zählen hier nicht.)
-		local function stufe(e: StapelStamm): number
-			if e.abholSoll ~= nil then
-				return 1
-			elseif e.besitzer == player then
-				return 2
-			end
-			return 3
-		end
-		local alt: StapelStamm? = nil
+		local voll = {}
 		for _, e in stapel do
 			if e.platz > 0 and not e.weg then
-				local a = alt
-				if a == nil or stufe(e) < stufe(a) or (stufe(e) == stufe(a) and e.nr < a.nr) then
-					alt = e
-				end
+				table.insert(voll, e)
 			end
 		end
-		if not alt then
-			return
+		abholen(voll)
+		platz = freierPlatz()
+		if not platz then
+			return false
 		end
-		platz = alt.platz
-		verdraengt += 1
-		abholen({ alt }, true) -- setzt seinen Platz auf 0, der neue Stamm bekommt ihn
 	end
 	local hier = platz :: number
 	stapelZahl += 1
 	local drehung = (zufall() - 0.5) * 2
 	local lage = stapelLage(hier, drehung)
 	if not lage then
-		return
+		return false
 	end
 	local m = baueStammModell(lage, player, 0)
 	m.Name = "StapelStamm"
@@ -1271,6 +1256,12 @@ local function aufDenStapel(player: Player)
 		zeit = Workspace:GetServerTimeNow(),
 		abholSoll = nil,
 	})
+	if hier == MAX_STAPEL then
+		pyramiden += 1
+		pyramideAbholen()
+		return true
+	end
+	return false
 end
 
 -- Prompt "Stamm abladen" am Holzplatz
@@ -1296,7 +1287,7 @@ local function abladen(player: Player)
 	-- Schutz vor Tricks: Tragen und der ganze Stamm (Hacken, Fall, Weg) brauchen Zeit
 	local jetzt = os.clock()
 	local tragen = math.max(wert("MinZeit", 1), ((a.aufgehobenBei - pos).Magnitude - 19) / Jobs.MAX_TEMPO)
-	local ganz = wert("Hiebe", 6) * wert("HiebPause", 0.22)
+	local ganz = a.stammHacken
 		+ wert("FallDauer", 1.4)
 		+ math.max(0, flach(a.stammBasis - pos).Magnitude - 19) / Jobs.MAX_TEMPO
 		+ 0.5
@@ -1312,32 +1303,24 @@ local function abladen(player: Player)
 	a.stamm = nil
 	a.traegt = false
 	a.geschafft += 1
-	player:SetAttribute("HolzTraegt", nil)
-	aufDenStapel(player)
+	traegtSetzen(player, false)
+	local fertig = aufDenStapel(player)
 
-	local lohn = math.floor(wert("LohnProStamm", 10))
-	if a.geschafft >= auftragGroesse() then
-		local bonus = math.floor(wert("AuftragBonus", 30))
-		PlayerData.addPerlen(player, lohn + bonus)
-		Jobs.klang(player, "StammAb", a.geschafft)
-		Jobs.klang(player, "Abgeliefert", lohn + bonus)
+	local lohn = math.max(0, math.floor(wert("LohnProStamm", 20)))
+	local bonus = if fertig then math.max(0, math.floor(wert("PyramideBonus", 30))) else 0
+	PlayerData.addPerlen(player, lohn + bonus)
+	a.verdient += lohn + bonus
+	Jobs.klang(player, "StammAb", math.min(a.geschafft, MAX_STAPEL))
+	Jobs.klang(player, "Abgeliefert", lohn + bonus)
+	if fertig then
 		Jobs.klang(player, "Bonus", bonus)
 		Jobs.meldung(
 			player,
-			string.format(
-				"Auftrag geschafft! +%d Perlen (davon %d Auftrags-Bonus). "
-					.. "Für den nächsten Auftrag hol dir wieder die Axt.",
-				lohn + bonus,
-				bonus
-			)
+			string.format("Die Pyramide ist fertig! +%d Perlen (davon %d Pyramiden-Bonus)", lohn + bonus, bonus)
 		)
-		beenden(player, nil)
-		return
+	else
+		Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (schon %d Stämme)", lohn, a.geschafft))
 	end
-	PlayerData.addPerlen(player, lohn)
-	Jobs.klang(player, "StammAb", a.geschafft)
-	Jobs.klang(player, "Abgeliefert", lohn)
-	Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (%d/%d)", lohn, a.geschafft, auftragGroesse()))
 	halteAxt(player, a, true)
 	reserviere(player, a)
 end
@@ -1357,7 +1340,7 @@ local function stammWeg(player: Player, a: Auftrag, text: string)
 	a.stammLage = nil
 	a.traegt = false
 	a.verloren = false
-	player:SetAttribute("HolzTraegt", nil)
+	traegtSetzen(player, false)
 	Jobs.meldung(player, text)
 	Jobs.klang(player, "Nein")
 	halteAxt(player, a, true)
@@ -1385,7 +1368,7 @@ local function fallenLassen(player: Player, a: Auftrag)
 		end
 	end
 	a.traegt = false
-	player:SetAttribute("HolzTraegt", nil)
+	traegtSetzen(player, false)
 
 	-- Wo landet er? Strahl von der Figur nach unten (Figuren und Job-Teile zählen nicht)
 	local treffer = nil
@@ -1430,8 +1413,7 @@ end
 -- Räumt alles auf, was zum Auftrag gehört, und beendet den Job bei Jobs.luau.
 -- Jobs.beenden ruft abbrechen NICHT auf, darum muss das Aufräumen hier passieren.
 beenden = function(player: Player, meldung: string?)
-	-- Die abgeladenen Stämme dieses Spielers holen wir gleich ab (Auftrag geschafft oder abgebrochen)
-	abholenNach(player)
+	-- Die abgeladenen Stämme bleiben auf der Pyramide liegen (sie gehört allen)
 	local a = auftraege[player]
 	local frei: { Baum } = {}
 	if a then
@@ -1463,7 +1445,9 @@ beenden = function(player: Player, meldung: string?)
 		end
 	end
 	ausWarteliste(player)
-	player:SetAttribute("HolzTraegt", nil)
+	if player:GetAttribute("HolzTraegt") ~= nil then
+		traegtSetzen(player, false)
+	end
 	if a or Jobs.aktiv(player) == ART then
 		Jobs.anzeigeLoeschen(player)
 	end
@@ -1474,6 +1458,36 @@ beenden = function(player: Player, meldung: string?)
 	for _, b in frei do
 		bedieneWarteliste(b)
 	end
+end
+
+-- Die Uhr ist abgelaufen: Zusammenfassung, Rekord (mit Bonus) und Feierabend
+local function zeitUm(player: Player)
+	local a = auftraege[player]
+	if not a then
+		return
+	end
+	local anzahl, verdient = a.geschafft, a.verdient
+	local neu, alt = Werkzeuge.rekord(player, "RekordHolz", anzahl)
+	local bonus = 0
+	if neu and anzahl > 0 then
+		bonus = math.max(0, math.floor(wert("RekordBonus", 25)))
+		PlayerData.addPerlen(player, bonus)
+	end
+	beenden(player, nil)
+	Jobs.klang(player, "ZeitUm")
+	local text = string.format(
+		"Zeit um! %d %s, +%d Perlen.",
+		anzahl,
+		if anzahl == 1 then "Stamm" else "Stämme",
+		verdient + bonus
+	)
+	if neu and anzahl > 0 then
+		Jobs.klang(player, "Bonus", bonus)
+		text ..= string.format(" Neuer Rekord (vorher %d)! +%d Rekord-Bonus.", alt, bonus)
+	else
+		text ..= string.format(" Dein Rekord: %d.", alt)
+	end
+	Jobs.meldung(player, text)
 end
 
 -- Prompt "Axt nehmen" am Hackklotz: der Job beginnt
@@ -1495,17 +1509,19 @@ local function axtNehmen(player: Player, stelle: BasePart)
 	end
 	local a: Auftrag = {
 		geschafft = 0,
+		verdient = 0,
 		baum = nil,
 		stamm = nil,
 		stammStart = 0,
 		stammBasis = Vector3.zero,
+		stammHacken = 0,
 		stammLage = nil,
 		traegt = false,
 		verloren = false,
 		verlorenSeit = 0,
 		aufgehobenSeit = 0,
 		aufgehobenBei = Vector3.zero,
-		axt = baueAxt(),
+		axt = baueAxt(player),
 		wartet = false,
 	}
 	auftraege[player] = a
@@ -1515,9 +1531,16 @@ local function axtNehmen(player: Player, stelle: BasePart)
 		character:SetAttribute("HolzAxt", true)
 	end
 	Jobs.klang(player, "JobStart")
+	local dauer = rundenDauer()
+	Jobs.uhrStarten(player, ART, dauer, zeitUm)
 	Jobs.meldung(
 		player,
-		string.format("Holzfäller! Fäll %d markierte Bäume und bring die Stämme zum Holzplatz.", auftragGroesse())
+		string.format(
+			"Holzfäller! Du hast %s: Fäll so viele markierte Bäume wie möglich und bring die Stämme zum Holzplatz.",
+			if dauer % 60 == 0
+				then string.format("%d Minuten", math.floor(dauer / 60))
+				else string.format("%d Sekunden", math.floor(dauer))
+		)
 	)
 	reserviere(player, a)
 end
@@ -1661,6 +1684,8 @@ local function neuerBaumplatz(marker: Instance)
 		besitzer = nil,
 		hiebe = 0,
 		letzterHieb = 0,
+		hiebeNoetig = 1,
+		hiebPause = 0.3,
 		reserviertSeit = 0,
 		reserviertAb = basis,
 		fallWinkel = nil,
@@ -1756,6 +1781,15 @@ function HolzJob.init(w, r, Glibb)
 	beobachte(TAG_BAUMPLATZ, neuerBaumplatz)
 	beobachte(TAG_AXTSTELLE, neueAxtStelle)
 
+	-- Axt verbessert, während die Runde läuft: die Axt in der Hand bekommt gleich die neue Farbe
+	-- (Hiebe und Pause gelten ab dem nächsten markierten Baum)
+	Werkzeuge.beimVerbessern(function(player: Player, art: string)
+		local a = auftraege[player]
+		if art == "Axt" and a and a.axt then
+			faerbeAxt(player, a.axt)
+		end
+	end)
+
 	Glibb.beimSpawnen(beiFigur)
 	Players.PlayerRemoving:Connect(function(player)
 		beenden(player, nil)
@@ -1776,15 +1810,15 @@ end
 --   zufall: (() -> number) | false   ersetzt zufall() für Reservierung, Gummi-Wurf und Farben
 --                                    (false = zurück auf den echten Zufall; weglassen = unverändert)
 --   setzeZustand: { [number]: "Stumpf" }   Baum Nr. -> sofort Stumpf (nur Bereit-Bäume, startet nachwachsen)
---   stapelDazu: { spieler: Player, anzahl: number }   legt anzahl Stämme (1 … 10) für spieler auf den Stapel
---                                                      (wie abladen, ohne Lohn)
+--   stapelDazu: { spieler: Player, anzahl: number }   legt anzahl Stämme (1 … 15) für spieler auf den Stapel
+--                                                      (wie abladen, ohne Lohn und Bonus)
 -- Rückgabe (Kopien, nur lesen):
 --   baeume    = { { nr, zustand, besitzer (Player?), hiebe, basis, bereitAb, liegeCFrame } }
---   auftraege = { [Player] = { geschafft, baumNr, traegt, verloren, wartet } }
+--   auftraege = { [Player] = { geschafft, verdient, baumNr, hiebeNoetig, traegt, verloren, wartet } }
 --   stapel    = Anzahl Stämme auf dem Holzplatz (auch die, die gerade abgeholt werden),
 --   warteliste = Anzahl Wartende
 --   stapelListe = { { besitzer = UserId (0 = keiner), platz, weg, nr, zeit, abholSoll } } (älteste zuerst)
---   abgeholt, verdraengt = Zähler seit Serverstart
+--   abgeholt, pyramiden = Zähler seit Serverstart (abgeholte Stämme, fertige Pyramiden)
 function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 	if not RunService:IsStudio() then
 		return nil
@@ -1806,7 +1840,7 @@ function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 		end
 		local dazu = optionen.stapelDazu
 		if type(dazu) == "table" and typeof(dazu.spieler) == "Instance" and dazu.spieler:IsA("Player") then
-			for _ = 1, math.clamp(math.floor(tonumber(dazu.anzahl) or 1), 1, 10) do
+			for _ = 1, math.clamp(math.floor(tonumber(dazu.anzahl) or 1), 1, MAX_STAPEL) do
 				aufDenStapel(dazu.spieler)
 			end
 		end
@@ -1827,7 +1861,9 @@ function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 	for player, a in auftraege do
 		kopieA[player] = {
 			geschafft = a.geschafft,
+			verdient = a.verdient,
 			baumNr = if a.baum then a.baum.nr else nil,
+			hiebeNoetig = if a.baum then a.baum.hiebeNoetig else nil,
 			traegt = a.traegt,
 			verloren = a.verloren,
 			wartet = a.wartet,
@@ -1850,7 +1886,7 @@ function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 		stapel = #stapel,
 		stapelListe = liste,
 		abgeholt = abgeholt,
-		verdraengt = verdraengt,
+		pyramiden = pyramiden,
 		warteliste = #warteliste,
 	}
 end

@@ -28,6 +28,8 @@ export type Daten = {
 	Faehigkeiten: { [string]: number },
 	BoosterRest: number, -- verbleibende Booster-Sekunden (zählt nur, während man online ist)
 	Kaeufe: { string }, -- zuletzt verarbeitete PurchaseIds (älteste zuerst)
+	-- Werkzeug-Stufen, Rekorde und Zähler der Jobs (Werkzeuge.luau): z. B. Axt = 2, RekordHolz = 11, ErzGesamt = 37
+	Fortschritt: { [string]: number },
 	Version: number,
 }
 
@@ -60,6 +62,7 @@ local function standardDaten(): Daten
 		Faehigkeiten = standardFaehigkeiten(),
 		BoosterRest = 0,
 		Kaeufe = {},
+		Fortschritt = {},
 		Version = 2,
 	}
 end
@@ -127,6 +130,16 @@ local function uebernehmen(geladen: { [any]: any }): Daten
 		end
 		while #daten.Kaeufe > MAX_KAEUFE do
 			table.remove(daten.Kaeufe, 1)
+		end
+	end
+
+	-- Fortschritt: nur Zahlen ab 0 (ganze Zahlen), Unbekanntes wird ausgelassen
+	daten.Fortschritt = {}
+	if type(geladen.Fortschritt) == "table" then
+		for k, v in geladen.Fortschritt do
+			if type(k) == "string" and istZahl(v) then
+				daten.Fortschritt[k] = math.max(0, math.floor(v))
+			end
 		end
 	end
 
@@ -489,6 +502,27 @@ function PlayerData.ausgeben(player: Player, anzahl: number): boolean
 	end
 	d.Perlen -= anzahl
 	zeigePerlen(player)
+	return true
+end
+
+-- Fortschritt (Werkzeug-Stufen, Rekorde, Zähler): Wert unter diesem Namen, 0, wenn es ihn noch nicht gibt
+function PlayerData.getFortschritt(player: Player, name: string): number
+	local d = cache[player]
+	local f = d and d.Fortschritt
+	local v = if type(f) == "table" then f[name] else nil
+	return if istZahl(v) then v else 0
+end
+
+-- Fortschritt setzen (ganze Zahl ab 0). false, wenn die Daten noch nicht geladen sind.
+function PlayerData.setFortschritt(player: Player, name: string, wert: number): boolean
+	local d = cache[player]
+	if not d or not istZahl(wert) then
+		return false
+	end
+	if type(d.Fortschritt) ~= "table" then
+		d.Fortschritt = {}
+	end
+	d.Fortschritt[name] = math.max(0, math.floor(wert))
 	return true
 end
 

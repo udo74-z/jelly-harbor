@@ -454,6 +454,10 @@ local function ordneObenAn()
 	if hinweisGruppe.Visible then
 		y += math.floor((46 + 10) * skalaWert + 0.5)
 	end
+	-- Darunter steht während einer Runde mit Countdown die Uhr (JobUhr.luau, 42 hoch)
+	if spieler:GetAttribute("JobEnde") ~= nil then
+		y += math.floor((42 + 10) * skalaWert + 0.5)
+	end
 	boosterGruppe.Position = UDim2.new(0.5, 0, 0, y)
 end
 
@@ -1812,6 +1816,9 @@ function Hud.start()
 	end)
 	spieler:GetAttributeChangedSignal("JobSymbol"):Connect(function()
 		geschuetzt("Ziel", aktualisiereZiel)
+	end)
+	spieler:GetAttributeChangedSignal("JobEnde"):Connect(function()
+		geschuetzt("Hinweis", ordneObenAn)
 	end)
 	spieler:GetAttributeChangedSignal("JobArt"):Connect(function()
 		geschuetzt("JobPrompts", pruefeAlleJobPrompts)

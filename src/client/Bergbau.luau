@@ -43,7 +43,7 @@ local ABLADEN_WEITE = 10 -- so weit reicht "Erz abladen", solange Erz im Bauch i
 local ARM_HOCH = math.rad(130)
 local ARM_SCHLAG = math.rad(10)
 local SCHWUNG_DAUER = 0.32 -- Sekunden für einen Schwung
-local HIEB_SPERRE = 0.3 -- der eigene Glibb schwingt höchstens so oft (Server zählt ab 0,22 s)
+local HIEB_SPERRE = 0.3 -- der eigene Glibb schwingt höchstens so oft (mit besserem Werkzeug; sonst seltener)
 local TREFFER = 0.7 -- in diesem Moment des Schwungs (Anteil 0..1) trifft die Spitze die Ader
 
 -- Handgelenk: Kopien aus BergbauJob.luau (Ruhe-Griff) und spec-bergbau 4.3 (Hieb-Griff), relativ zum
@@ -94,6 +94,20 @@ local FARBE_STAUB = Color3.fromRGB(176, 166, 156)
 ---------------------------------------------------------------- Kleine Helfer
 
 local spieler = Players.LocalPlayer
+
+-- So oft schwingt der eigene Glibb höchstens: die Pause des eigenen Werkzeugs (Config.Werkzeuge.Hacke, Stufe im
+-- Spieler-Attribut Werkzeug_Hacke), mindestens HIEB_SPERRE. Schnellere Hiebe zählt der Server ohnehin nicht.
+local function hiebSperre(): number
+	local w = (Config :: any).Werkzeuge
+	local liste = if type(w) == "table" then w.Hacke else nil
+	if type(liste) ~= "table" then
+		return HIEB_SPERRE
+	end
+	local stufe = spieler:GetAttribute("Werkzeug_Hacke")
+	local eintrag = liste[(if type(stufe) == "number" then math.floor(stufe) else 0) + 1] or liste[1]
+	local pause = if type(eintrag) == "table" then eintrag.pause else nil
+	return if type(pause) == "number" and pause == pause then math.max(HIEB_SPERRE, pause) else HIEB_SPERRE
+end
 local effektOrdner: Folder? = nil
 
 -- Ordner für alle lokalen Effekt-Teile (workspace.BergbauEffekte)
@@ -119,8 +133,9 @@ local function erzWert(name: string, standard: number): number
 	return zahl(if type(e) == "table" then e[name] else nil, standard)
 end
 
-local function schlaegeNoetig(): number
-	return math.max(1, math.floor(erzWert("Schlaege", 4)))
+-- Schläge bis die Ader leer ist: setzt der Server beim Reservieren ans Modell (hängt von der Hacke ab)
+local function schlaegeNoetig(m: Instance): number
+	return math.max(1, math.floor(zahl(m:GetAttribute("SchlaegeNoetig"), 4)))
 end
 
 local function serverZeit(): number
@@ -567,7 +582,7 @@ end
 -- Eigener Druck auf "Hauen": sofort schwingen (höchstens alle HIEB_SPERRE Sekunden)
 local function eigenerHieb()
 	local jetzt = os.clock()
-	if jetzt - letzterEigenerSchwung < HIEB_SPERRE then
+	if jetzt - letzterEigenerSchwung < hiebSperre() then
 		return
 	end
 	local figur = spieler.Character
@@ -739,7 +754,7 @@ local function hieb(a: AderAnim, wert: number, letzter: boolean)
 	local eigen = hauer == spieler
 	if eigen then
 		-- Der eigene Schwung lief schon beim Drücken; nur nachholen, wenn er älter ist
-		if os.clock() - letzterEigenerSchwung >= HIEB_SPERRE then
+		if os.clock() - letzterEigenerSchwung >= hiebSperre() then
 			letzterEigenerSchwung = os.clock()
 			schwinge(figur)
 		end
@@ -802,8 +817,8 @@ local function beiZustand(a: AderAnim)
 	local zustand = m:GetAttribute("Zustand")
 	if zustand == "Leer" then
 		-- Den letzten Schlag hat der Server im selben Schritt schon auf 0 zurückgesetzt: hier nachholen
-		if a.gezeigt < schlaegeNoetig() then
-			hieb(a, schlaegeNoetig(), true)
+		if a.gezeigt < schlaegeNoetig(m) then
+			hieb(a, schlaegeNoetig(m), true)
 		else
 			local hauer = spielerMitId(m:GetAttribute("LetzterHauer"))
 			sprung(a, hauer and hauer.Character, m:GetAttribute("Art"))
@@ -1508,12 +1523,104 @@ local function beobachte(tag: string, dazu: (Instance) -> (), weg: (Instance) ->
 	end
 end
 
+-- Abschnitt: Gitter vor der Kristallhöhle -------------------------------------------------------
+
+-- Nur bei diesem Spieler (lokale Teile): Ein Gitter versperrt den Durchbruch in der Nordwand der Vorhalle
+-- (x -66 .. -54, bis 23,2 offen; Zonen/Bergwerk.luau), bis das Spieler-Attribut ErzGesamt (Werkzeuge.luau)
+-- Config.Erz.KristallAb erreicht. Das Schild zählt mit. Der Server markiert dort vorher auch keine Adern.
+local GITTER_Z = -758.4
+local gitter: Model? = nil
+local gitterSchrift: TextLabel? = nil
+
+local function baueGitter(): Model
+	local m = Instance.new("Model")
+	m.Name = "KristallGitter"
+	local function stab(name: string, mitte: Vector3, groesse: Vector3, farbe: Color3, material: Enum.Material)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = groesse
+		p.CFrame = CFrame.new(mitte)
+		p.Color = farbe
+		p.Material = material
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = m
+		return p
+	end
+	local eisen = Color3.fromRGB(90, 92, 110)
+	-- unsichtbare Sperre über die ganze Öffnung (nur sie hat Kollision)
+	local sperre =
+		stab("Sperre", Vector3.new(-60, 17.725, GITTER_Z), Vector3.new(12, 10.95, 0.6), eisen, Enum.Material.Metal)
+	sperre.Transparency = 1
+	sperre.CanCollide = true
+	for x = -65.4, -54.5, 1.2 do
+		stab("Stab", Vector3.new(x, 17.725, GITTER_Z), Vector3.new(0.25, 10.95, 0.25), eisen, Enum.Material.Metal)
+	end
+	for _, y in { 14, 18, 22.4 } do
+		stab("Riegel", Vector3.new(-60, y, GITTER_Z), Vector3.new(12, 0.3, 0.3), eisen, Enum.Material.Metal)
+	end
+	local schild = stab(
+		"Schild",
+		Vector3.new(-60, 19.6, -757.95),
+		Vector3.new(7.4, 1.8, 0.2),
+		Color3.fromRGB(255, 240, 214),
+		Enum.Material.Wood
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back -- nach Süden, in die Vorhalle
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.3
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(0.94, 0.86)
+	t.Position = UDim2.fromScale(0.03, 0.07)
+	t.BackgroundTransparency = 1
+	t.TextScaled = true
+	t.TextWrapped = true
+	t.Font = Enum.Font.FredokaOne
+	t.TextColor3 = Color3.fromRGB(92, 58, 34)
+	t.Parent = gui
+	gui.Parent = schild
+	gitterSchrift = t
+	m.Parent = Workspace
+	return m
+end
+
+local function gitterPruefen()
+	local ab = math.max(0, math.floor(erzWert("KristallAb", 20)))
+	local wert = spieler:GetAttribute("ErzGesamt")
+	local hat = if type(wert) == "number" then wert else -1
+	if hat >= ab then
+		if gitter then
+			gitter:Destroy()
+			gitter, gitterSchrift = nil, nil
+		end
+		return
+	end
+	if not gitter then
+		gitter = baueGitter()
+	end
+	local t = gitterSchrift
+	if t then
+		t.Text = if hat < 0
+			then string.format("Kristallhöhle: ab %d Erz", ab)
+			else string.format("Kristallhöhle: ab %d Erz (du hast %d)", ab, hat)
+	end
+end
+
 function Bergbau.start()
 	if gestartet then
 		return
 	end
 	gestartet = true
 	ordner()
+	gitterPruefen()
+	spieler:GetAttributeChangedSignal("ErzGesamt"):Connect(gitterPruefen)
 
 	beobachte(TAG_ADER, neueAder, vergissAder)
 	beobachte(TAG_LORE, neueLore, vergissLore)

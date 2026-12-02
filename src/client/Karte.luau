@@ -178,13 +178,13 @@ local JOB_INFO = {
 	Holz = {
 		titel = "Holzfäller",
 		kurz = "Holz",
-		text = "Bäume fällen und die Stämme zum Holzplatz tragen",
+		text = "3 Minuten lang Bäume fällen und die Stämme zum Holzplatz tragen",
 		lohn = nil :: string?,
 	},
 	Erz = {
 		titel = "Bergwerk",
 		kurz = "Erz",
-		text = "Im Bergwerk Erz hauen und zur Lore bringen",
+		text = "3 Minuten lang im Bergwerk Erz hauen und zur Lore bringen",
 		lohn = nil :: string?,
 	},
 }
@@ -226,10 +226,10 @@ local function ladeJobLohn()
 	end
 	local stamm = zahl(C.Holz, "LohnProStamm")
 	if stamm then
-		local bonus = if zahl(C.Holz, "AuftragBonus") then " + Auftrags-Bonus" else ""
+		local bonus = if zahl(C.Holz, "PyramideBonus") then " + Pyramiden-Bonus" else ""
 		JOB_INFO.Holz.lohn = string.format("%d Perlen pro Stamm%s", stamm, bonus)
 	end
-	-- Bergwerk: Preise je Erzsorte (Tabelle), darum "6 bis 20 Perlen pro Erz"
+	-- Bergwerk: Preise je Erzsorte (Tabelle), darum "12 bis 45 Perlen pro Erz"
 	local preise = if type(C.Erz) == "table" and type(C.Erz.Preise) == "table" then C.Erz.Preise else nil
 	if preise then
 		local klein, gross = math.huge, -math.huge
@@ -239,7 +239,7 @@ local function ladeJobLohn()
 			end
 		end
 		if klein <= gross then
-			local bonus = if zahl(C.Erz, "SchichtBonus") then " + Schicht-Bonus" else ""
+			local bonus = if zahl(C.Erz, "RekordBonus") then " + Rekord-Bonus" else ""
 			local spanne = if klein == gross then tostring(klein) else string.format("%d bis %d", klein, gross)
 			JOB_INFO.Erz.lohn = string.format("%s Perlen pro Erz%s", spanne, bonus)
 		end

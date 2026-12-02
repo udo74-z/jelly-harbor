@@ -44,19 +44,24 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   bringt Perlen, ein Volltreffer extra, alle 6 Häuser den Runden-Bonus. Daneben gegangene Zeitungen
   kann man wieder aufheben.
 - **Job Holzfäller** (Wackelwald): Im Holzfäller-Lager an der Waldstraße die Axt vom Hackklotz nehmen.
-  Ein Baum bekommt ein oranges Band: Hack ihn um (6 Hiebe), er fällt von dir weg. Trag den Stamm auf
-  der Schulter zum Holzplatz. Eine Runde (ein Auftrag) hat 5 Stämme: Für jeden Stamm gibt es Perlen und
-  nach dem 5. Stamm einen Auftrags-Bonus, dann ist der Auftrag fertig. Kurz danach verschwinden deine 5
-  Stämme vom Holzplatz (sie schrumpfen mit Staub und Funken), und der Platz ist frei für die nächsten.
-  Wer umplumpst, lässt den Stamm fallen ("Stamm aufheben" nimmt ihn wieder auf die Schulter). Gefällte
-  Bäume wachsen nach. Die Axt hat einen roten Griff und eine breite Schneide; beim Tragen hängt sie
-  schräg auf dem Rücken.
+  Dann läuft eine Uhr (oben in der Mitte): Du hast 3 Minuten, um so viele Stämme wie möglich zu fällen
+  und zum Holzplatz zu tragen. Ein Baum bekommt ein oranges Band: Hack ihn um (mit der alten Axt
+  12 Hiebe), er fällt von dir weg. Mit dem Stamm auf der Schulter läufst du langsamer. Für jeden Stamm
+  gibt es Perlen. Die Stämme stapeln sich zur Pyramide 5-4-3-2-1; wer den 15. Stamm legt, bekommt den
+  Pyramiden-Bonus, dann verschwindet der Stapel und ein neuer beginnt. Ist die Zeit um, gibt es die
+  Bilanz, und wer seinen Rekord schlägt, einen Rekord-Bonus. An der Werkbank der Hütte verbessert man die
+  Axt mit Perlen (5 Stufen bis zur Gelee-Axt: mehr Schaden, schnellere Hiebe). Wer umplumpst, lässt den
+  Stamm fallen ("Stamm aufheben" nimmt ihn wieder auf die Schulter). Gefällte Bäume wachsen nach.
 - **Job Bergwerk** (Puddingvulkan): Am Südfuß des Vulkans liegt ein Bergwerk. Am Grubenhaus Spitzhacke
-  und Helm nehmen, im Stollen die markierte Erzader hauen (4 Schläge). Der Erzbrocken springt in den
-  Bauch; mit vollem Bauch (3 Brocken) zur Lore am Eingang und abladen. Kupfer, Eisen, Gold und seltene
-  Gelee-Kristalle bringen verschieden viele Perlen. Der letzte Gang einer Schicht führt in die
-  Kristallhöhle, nach 9 Erzen gibt es den Schicht-Bonus. Ist die Lore voll, rollt sie zum Auskippen
-  hinaus. Wer umplumpst, verliert einen Brocken. Leere Adern wachsen nach.
+  und Helm nehmen. Dann läuft eine Uhr: Du hast 3 Minuten, um so viel Erz wie möglich abzubauen. Im
+  Stollen die markierte Erzader hauen; wie viele Schläge es braucht, hängt vom Erz (Kupfer, Eisen, Gold,
+  Gelee-Kristall) und von der Hacke ab. Der Brocken springt in den Bauch; mit vollem Bauch (3 Brocken)
+  zur Lore am Eingang und abladen. Die Mine hat den Erzgang, den Nordstollen und die Tiefe Kammer
+  (viel Gold). Die Kristallhöhle ist mit einem Gitter verschlossen, bis man insgesamt 20 Erz abgebaut
+  hat; dort gibt es die wertvollen Gelee-Kristalle. In der Schmiede vor dem Bergwerk verbessert man die
+  Spitzhacke mit Perlen. Ist die Zeit um, gibt es die Bilanz und für einen neuen Rekord einen Bonus; Erz,
+  das noch im Bauch ist, zählt nicht. Ist die Lore voll, rollt sie zum Auskippen hinaus. Wer umplumpst,
+  verliert einen Brocken. Leere Adern wachsen nach.
 - **Die Kristallhöhle**: Am Ende des Erzgangs liegt die **Vorhalle** mit ein paar Kristallen. In ihrer
   Nordwand ist ein **Durchbruch** mit Schild. Dahinter windet sich ein enger Felsgang, und dann öffnet sich
   der **Glitzerdom**: eine riesige Höhle voller leuchtender Kristalle in Rosa, Cyan, Violett und Minze, mit
@@ -291,6 +296,7 @@ src/
   server/ZeitungJob.luau        Job Zeitungsrunde (Wackelhausen)
   server/ZeitungPlan.luau       Zeitungsrunde: welche Häuser, in welcher Reihenfolge
   server/HolzJob.luau           Job Holzfäller (Wackelwald)
+  server/Werkzeuge.luau         Axt und Spitzhacke verbessern (Werkbank, Schmiede), Rekorde
   server/Zonen/Holzlager.luau   Holzfäller-Lager mit Hütte, Holzplatz und Baumplätzen
   server/BergbauJob.luau        Job Bergwerk (Puddingvulkan)
   server/Zonen/Bergwerk.luau    Bergwerk mit Hof, Grubenhaus, Stollen, Erzgang, Vorhalle, Glitzerdom und Lore
@@ -310,7 +316,8 @@ src/
   client/Drehteile.luau         Riesenrad, Karussells, Windmühle und Zahnräder drehen sich
   client/ZeitungUi.luau         Zeitungsrunde: Werfen, Zielring, Ziel-Schilder, fliegende Zeitungen
   client/Holzfaeller.luau       Holzfäller: Fall der Bäume, Arm-Schwung, Splitter
-  client/Bergbau.luau           Bergwerk: Hacken-Schwung, Funken, Adern, Lore-Fahrt
+  client/Bergbau.luau           Bergwerk: Hacken-Schwung, Funken, Adern, Lore-Fahrt, Gitter der Kristallhöhle
+  client/JobUhr.luau            Countdown der Job-Runden, Texte an Werkbank und Schmiede
   client/LobbyUi.luau           Lobby-Anzeige: Willkommen, Plätze und Countdown an Bord, Fahrt-Bildschirm
   first/Ankunft.client.luau     Zeigt den Fahrt-Bildschirm nach der Fahrt weiter, bis das Spiel geladen ist
 ```

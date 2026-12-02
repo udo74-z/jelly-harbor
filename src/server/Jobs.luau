@@ -13,10 +13,13 @@
 --   JobZielPos  (Vector3) Zielmarke in der Welt, Randpfeil und Stecknadel auf der Karte
 --   JobZielName (string)  Text auf der Zielmarke, z. B. "Laderampe" (sonst "Haus N" bzw. "Ziel")
 --   JobSymbol   (string)  Emoji in der Zielmarke, z. B. "📦" (sonst "📮")
+--   JobEnde     (number)  Serverzeit, zu der die Runde endet (Jobs mit Countdown: Holzfäller, Bergwerk);
+--                         Hud.luau zeigt daraus die Uhr
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
@@ -44,6 +47,9 @@ type JobInfo = {
 
 local arten: { [string]: JobInfo } = {}
 local aktiveJobs: { [Player]: string } = {}
+-- Laufende Countdowns: Nummer der Uhr je Spieler (eine alte task.delay erkennt sich an einer anderen Nummer)
+local uhren: { [Player]: number } = {}
+local uhrZahl = 0
 -- Letzte Warnung je Spieler: zu welchem Job wollte er wechseln und wann
 local warnungen: { [Player]: { art: string, zeit: number } } = {}
 
@@ -61,6 +67,7 @@ function Jobs.init(r)
 	Players.PlayerRemoving:Connect(function(player)
 		aktiveJobs[player] = nil
 		warnungen[player] = nil
+		uhren[player] = nil
 	end)
 end
 
@@ -81,7 +88,7 @@ end
 -- Klang-Signal an den Client (Remote "Klang"), der spielt dazu einen passenden Ton.
 -- Namen: JobStart, Schlupp, Pflueck, KisteAuf, KisteAb, Plopp, Abgeliefert, Bonus, Nein,
 -- ZeitungWurf, ZeitungLand, ZeitungRein, ZeitungVoll, ZeitungAuf, StammAuf, StammPlumps, StammAb, AxtAuf,
--- ErzPlopp, ErzKling, ErzRein, HackeAuf.
+-- ErzPlopp, ErzKling, ErzRein, HackeAuf, ZeitUm.
 -- wert (Zahl, darf fehlen): z. B. Beeren im Bauch, abgeladene Kisten oder bezahlte Perlen.
 function Jobs.klang(player: Player, name: string, wert: number?)
 	local r = remotes and remotes.Klang
@@ -265,7 +272,50 @@ function Jobs.beenden(player: Player, art: string)
 	if aktiveJobs[player] == art then
 		aktiveJobs[player] = nil
 		player:SetAttribute("JobArt", nil)
+		Jobs.uhrStoppen(player)
 	end
+end
+
+-- Abschnitt: Countdown (Runden mit fester Dauer: Holzfäller, Bergwerk) -------------------------------
+
+-- Startet die Uhr: nach sekunden ruft sie beiEnde(player) auf, wenn dann noch derselbe Job (art) läuft
+-- und die Uhr nicht inzwischen gestoppt oder neu gestartet wurde. Setzt das Spieler-Attribut JobEnde.
+function Jobs.uhrStarten(player: Player, art: string, sekunden: number, beiEnde: (Player) -> ())
+	uhrZahl += 1
+	local nr = uhrZahl
+	uhren[player] = nr
+	player:SetAttribute("JobEnde", Workspace:GetServerTimeNow() + sekunden)
+	task.delay(sekunden, function()
+		if uhren[player] ~= nr then
+			return
+		end
+		uhren[player] = nil
+		player:SetAttribute("JobEnde", nil)
+		if aktiveJobs[player] ~= art or not player.Parent then
+			return
+		end
+		local ok, fehler = pcall(beiEnde, player)
+		if not ok then
+			warn("[Jobs] Ende der Runde (" .. art .. ") fehlgeschlagen: " .. tostring(fehler))
+		end
+	end)
+end
+
+-- Uhr anhalten und ausblenden (Job abgebrochen oder beendet)
+function Jobs.uhrStoppen(player: Player)
+	uhren[player] = nil
+	if player:GetAttribute("JobEnde") ~= nil then
+		player:SetAttribute("JobEnde", nil)
+	end
+end
+
+-- Sekunden bis zum Ende der Runde (nil = keine Uhr läuft)
+function Jobs.restzeit(player: Player): number?
+	local ende = player:GetAttribute("JobEnde")
+	if uhren[player] == nil or type(ende) ~= "number" then
+		return nil
+	end
+	return math.max(0, ende - Workspace:GetServerTimeNow())
 end
 
 return Jobs

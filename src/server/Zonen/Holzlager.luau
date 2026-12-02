@@ -2,9 +2,10 @@
 --
 -- Was hier entsteht:
 --   * Tor "Holzfäller-Lager" am Weg von der Waldstraße, Weg aus Holzscheiben bis zum Lagerplatz
---   * Hütte mit Vordach, Bank, Sägebock, Axtbrett mit drei Deko-Äxten und Brennholz
+--   * Hütte mit Vordach, Bank, Sägebock, Axtbrett mit drei Deko-Äxten und Brennholz; drinnen die Axt-Werkbank
+--     mit Schleifstein (Tag "WerkzeugBank", Attribut Werkzeug = "Axt"): hier verbessert man die Axt (Werkzeuge.luau)
 --   * Hackklotz mit Deko-Axt (Shared/Axt.luau, Tag "HolzAxtStelle"): hier beginnt der Job (HolzJob.luau)
---   * Holzplatz mit Unterlegern und Haltepfählen (Tag "HolzAblage"): hier kommen die Stämme hin
+--   * Holzplatz mit Unterlegern und Haltepfählen (Tag "HolzAblage"): hier stapeln sich die Stämme zur Pyramide
 --   * 17 unsichtbare Baumplätze (Tag "HolzBaumplatz"): die Job-Bäume selbst baut HolzJob.luau
 --
 -- Die Bauflächen in Weltkarte.luau (Zone Wackelwald) halten den Platz frei: Die Natur setzt dort
@@ -41,7 +42,7 @@ local ZUGANG = { x0 = -446, z0 = -562, x1 = -432, z1 = -548 }
 local BAUTEN = {
 	{ name = "Huette", x0 = -446, z0 = -632.5, x1 = -434, z1 = -620.5, rand = 1.5 }, -- samt Vordach
 	{ name = "Hackklotz", x0 = -437.1, z0 = -617.1, x1 = -434.9, z1 = -614.9, rand = 1 },
-	{ name = "Holzplatz", x0 = -461, z0 = -602, x1 = -451, z1 = -594, rand = 2 },
+	{ name = "Holzplatz", x0 = -461, z0 = -603, x1 = -451, z1 = -593, rand = 2 },
 	{ name = "Platz", x0 = -449, z0 = -618, x1 = -428, z1 = -592, rand = 0 },
 	{ name = "Weg", x0 = -442, z0 = -592, x1 = -438, z1 = -548, rand = 1 },
 	{ name = "Tor", x0 = -444.5, z0 = -557, x1 = -435.5, z1 = -555, rand = 2 },
@@ -83,7 +84,7 @@ local TOR_Z = -556
 local TOR_X = { -443.6, -436.4 }
 local WEG = { x0 = -442, z0 = -592, x1 = -438, z1 = -548 }
 local LAGERPLATZ = { x0 = -449, z0 = -618, x1 = -428, z1 = -592 }
-local HOLZPLATZ = { x0 = -461, z0 = -602, x1 = -451, z1 = -594 }
+local HOLZPLATZ = { x0 = -461, z0 = -603, x1 = -451, z1 = -593 }
 
 ----------------------------------------------------------------------
 -- Farben
@@ -649,6 +650,98 @@ local function bauHuettenKram(parent: Instance, yF: number)
 	end
 end
 
+-- Axt-Werkbank in der Hütte an der Rückwand: Tisch mit Schleifstein, Feile und Schild, eine kleine Lampe.
+-- Die Tischplatte trägt den Tag WerkzeugBank (Werkzeuge.luau macht daraus den Prompt "Axt verbessern").
+local function bauWerkbank(parent: Instance, yF: number)
+	local m = modell("Werkbank", parent)
+	local H = HUETTE
+	local zr = H.z0 + 0.4 -- Innenseite der Rückwand
+	local holz = { Color = FARBE.Holz, Material = Enum.Material.Wood }
+	-- Tischplatte (x -442,2 … -437,8, 1,4 tief), Oberkante 1,6 über dem Hüttenboden
+	local platte = block(
+		"Werkbank",
+		Vector3.new(-442.2, yF + 1.3, zr),
+		Vector3.new(-437.8, yF + 1.6, zr + 1.4),
+		{ Color = FARBE.Planke, Material = Enum.Material.WoodPlanks },
+		m
+	)
+	for _, x in { -442, -438 } do
+		for _, z in { zr + 0.2, zr + 1.2 } do
+			local bein = table.clone(holz)
+			bein.Name = "Tischbein"
+			bein.Size = Vector3.new(0.3, 1.3, 0.3)
+			bein.CFrame = CFrame.new(x, yF + 0.65, z)
+			teil(bein, m)
+		end
+	end
+	-- Schleifstein: graues Rad auf einem Holzbock, Achse entlang Z
+	local mitte = Vector3.new(-441.4, yF + 2.45, zr + 0.7)
+	teil({
+		Name = "Schleifstein",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.35, 1.5, 1.5),
+		CFrame = CFrame.new(mitte) * CFrame.Angles(0, math.rad(90), 0),
+		Color = FARBE.MetallHell:Lerp(FARBE.Metall, 0.5),
+		Material = Enum.Material.Slate,
+		CanCollide = false,
+	}, m)
+	deko({
+		Name = "Schleifbock",
+		Size = Vector3.new(0.8, 0.9, 0.9),
+		CFrame = CFrame.new(-441.4, yF + 2.05, zr + 0.7),
+		Color = FARBE.RindeDunkel,
+		Material = Enum.Material.Wood,
+	}, m)
+	deko({
+		Name = "Kurbel",
+		Size = Vector3.new(0.12, 0.7, 0.12),
+		CFrame = CFrame.new(-441.4, yF + 2.45, zr + 1.0) * CFrame.Angles(0, 0, math.rad(30)),
+		Color = FARBE.Metall,
+		Material = Enum.Material.Metal,
+	}, m)
+	-- Feile und eine kleine Deko-Axt auf dem Tisch
+	deko({
+		Name = "Feile",
+		Size = Vector3.new(1.2, 0.08, 0.18),
+		CFrame = CFrame.new(-439.4, yF + 1.65, zr + 1.0) * CFrame.Angles(0, math.rad(20), 0),
+		Color = FARBE.Metall,
+		Material = Enum.Material.Metal,
+	}, m)
+	-- Deko-Axt flach auf dem Tisch: Stiel nach Osten, Schneide zur Tür (Kopf-Dicke zeigt nach oben)
+	local Axt = axtModul()
+	local lage = Axt.lage(Vector3.new(-440, yF + 1.75, zr + 0.4), Vector3.new(0, 0, 1), Vector3.new(1, 0, 0))
+	local dekoAxt = Axt.baue(0.6, true, lage)
+	dekoAxt.Parent = m
+	bau.teile += Axt.TEILE_ZAHL
+	-- Schild an der Rückwand über dem Tisch
+	local schild = deko({
+		Name = "Schild",
+		Size = Vector3.new(3.6, 0.9, 0.12),
+		CFrame = CFrame.new(-440, yF + 3.6, zr + 0.07),
+		Color = FARBE.Schild,
+		Material = Enum.Material.Wood,
+	}, m)
+	schrift(schild, "Axt verbessern", FARBE.Schrift, Enum.NormalId.Back)
+	-- Kleine Lampe über dem Tisch (immer an: drinnen ist es dunkel)
+	local lampe = deko({
+		Name = "Werkbanklampe",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(0.5, 0.5, 0.5),
+		CFrame = CFrame.new(-438.2, yF + 4.6, zr + 0.5),
+		Color = FARBE.Lampe,
+		Material = Enum.Material.Neon,
+	}, m)
+	local licht = Instance.new("PointLight")
+	licht.Range = 10
+	licht.Brightness = 0.8
+	licht.Color = Color3.fromRGB(255, 214, 150)
+	licht.Shadows = false
+	licht.Parent = lampe
+	bau.lichter += 1
+	platte:SetAttribute("Werkzeug", "Axt")
+	markiere(platte, "WerkzeugBank")
+end
+
 -- Hackklotz mit Axt (Tag HolzAxtStelle): hier nimmt man die Axt und hängt sie zurück
 local function bauHackklotz(parent: Instance): BasePart
 	local m = modell("Hackklotz", parent)
@@ -683,7 +776,8 @@ local function bauHackklotz(parent: Instance): BasePart
 end
 
 -- Holzplatz: zwei Unterleger quer zu den Stämmen, vier Haltepfähle, Schild, Laterne.
--- Platz für 4 Stämme nebeneinander (HolzJob: 4 unten, 3, 2, 1 oben; Stamm-Mitten bei z ±0,8 und ±2,4).
+-- Platz für die Pyramide aus 15 Stämmen (HolzJob: 5 unten, 4, 3, 2, 1 oben; Stamm-Mitten unten bei z 0,
+-- ±1,6 und ±3,2).
 -- Das unsichtbare Teil "Ablage" trägt den Tag HolzAblage; Attribut Auflage = Oberkante der Unterleger
 -- (dort legt HolzJob.luau die abgeladenen Stämme hin).
 local function bauHolzplatz(parent: Instance): BasePart
@@ -695,7 +789,7 @@ local function bauHolzplatz(parent: Instance): BasePart
 	for _, x in { mx - 3, mx + 3 } do
 		rolle(
 			Vector3.new(x, auflage - 0.5, mz),
-			8,
+			9.6,
 			1,
 			90,
 			{ Name = "Unterleger", Color = FARBE.RindeDunkel, Material = Enum.Material.Wood, CanCollide = false },
@@ -703,8 +797,8 @@ local function bauHolzplatz(parent: Instance): BasePart
 		)
 	end
 	for _, x in { mx - 4.2, mx + 4.2 } do
-		-- außen an den Stämmen (Rand bei ±3,15), 0,3 Luft, ganz innerhalb der Grundfläche (±4)
-		for _, z in { mz - 3.7, mz + 3.7 } do
+		-- außen an den Stämmen (Rand bei ±3,95), 0,25 Luft, ganz innerhalb der Grundfläche (±5)
+		for _, z in { mz - 4.45, mz + 4.45 } do
 			local unten = boden(x, z) - 0.2
 			zylinder(
 				Vector3.new(x, unten + 1.5, z),
@@ -748,7 +842,7 @@ local function bauHolzplatz(parent: Instance): BasePart
 
 	local ablage = deko({
 		Name = "Ablage",
-		Size = Vector3.new(10, 3, 8),
+		Size = Vector3.new(10, 3, 10),
 		CFrame = CFrame.new(mx, tief + 1.5, mz),
 		Transparency = 1,
 		CastShadow = false,
@@ -825,6 +919,7 @@ function Holzlager.bauen(ordner: Instance)
 	sicher("Hütte", function()
 		local yF = bauHuette(lager)
 		bauHuettenKram(lager, yF)
+		bauWerkbank(lager, yF)
 	end)
 	sicher("Holzplatz", function()
 		bauHolzplatz(lager)

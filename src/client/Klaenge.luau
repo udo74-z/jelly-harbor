@@ -306,9 +306,28 @@ REZEPTE.StammAb = {
 	tempo = { 0.95, 1.02 },
 	abstand = 0.2,
 	ort = "Figur",
-	proWert = 0.05,
-	wertMax = 6,
+	proWert = 0.03,
+	wertMax = 15,
 	folge = { { nach = 0, tempo = 1 }, { nach = 0.1, tempo = 1.2, laut = 0.6, datei = "electronicpingshort.wav" } },
+}
+-- Runden mit Countdown (Holzfäller, Bergwerk; JobUhr.luau): in den letzten 10 Sekunden jede Sekunde ein
+-- leises Ticken (wert = Restsekunden: zum Ende hin höher), am Ende vom Server "ZeitUm" (drei Töne abwärts)
+REZEPTE.UhrTick = {
+	datei = "electronicpingshort.wav",
+	laut = 0.14,
+	tempo = { 1.6, 1.6 },
+	abstand = 0.5,
+	ort = "Oberflaeche",
+	proWert = -0.03,
+	wertMax = 10,
+}
+REZEPTE.ZeitUm = {
+	datei = "electronicpingshort.wav",
+	laut = 0.24,
+	tempo = { 1.2, 1.2 },
+	abstand = 1,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.16, tempo = 0.84 }, { nach = 0.32, tempo = 0.67, laut = 1.2 } },
 }
 -- Axt zurückgehängt: kurzes Metall-Klirren
 REZEPTE.AxtAuf = { datei = "metal2.mp3", laut = 0.2, tempo = { 1.35, 1.45 }, abstand = 0.4, ort = "Figur" }
@@ -454,6 +473,8 @@ local SERVER_KLAENGE = {
 	ErzKling = true,
 	ErzRein = true,
 	HackeAuf = true,
+	-- Ende einer Runde mit Countdown (Jobs.uhrStarten)
+	ZeitUm = true,
 }
 
 -- Standard-Klänge der Figuren (Roblox-Skript "RbxCharacterSounds"), weich und wabbelig umgestimmt.

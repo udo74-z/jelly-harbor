@@ -165,4 +165,21 @@ function Axt.baue(massstab: number?, verankert: boolean?, lage: CFrame?): Model
 	return m
 end
 
+-- Färbt den Kopf einer Axt (Werkzeug-Stufe, Config.Werkzeuge.Axt): Kopf in der Farbe, die Schneide heller.
+-- leuchtet = true: die Schneide leuchtet (beste Stufe).
+local KOPF_TEILE = { "Auge", "Nacken", "Blatt", "BartOben", "BartUnten" }
+function Axt.faerbe(m: Model, farbe: Color3, leuchtet: boolean?)
+	for _, name in KOPF_TEILE do
+		local p = m:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			p.Color = farbe
+		end
+	end
+	local schneide = m:FindFirstChild("Schneide")
+	if schneide and schneide:IsA("BasePart") then
+		schneide.Color = farbe:Lerp(Color3.new(1, 1, 1), 0.6)
+		schneide.Material = if leuchtet then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	end
+end
+
 return Axt

@@ -89,15 +89,17 @@ Config.Zeitung = {
 }
 
 -- Job: Holzfäller im Wackelwald (HolzJob.luau, Holzfäller-Lager in Zonen/Holzlager.luau)
--- Am Hackklotz die Axt nehmen, den markierten Baum umhacken und den Stamm zum Holzplatz tragen.
--- Ein Auftrag hat "Auftrag" Stämme, danach gibt es den Auftrags-Bonus und der Job ist fertig.
--- Gefällte Bäume wachsen nach.
+-- Am Hackklotz die Axt nehmen: Dann läuft die Uhr (Dauer). Bis sie abläuft, so viele markierte Bäume wie
+-- möglich umhacken und die Stämme zum Holzplatz tragen. Dort stapeln sie sich zur Pyramide 5-4-3-2-1
+-- (15 Stämme); wer den letzten Stamm auflegt, bekommt den Pyramiden-Bonus, dann wird der Stapel abgeholt.
+-- Gefällte Bäume wachsen nach. Die Axt kann man in der Holzfäller-Hütte verbessern (Config.Werkzeuge.Axt).
 Config.Holz = {
-	LohnProStamm = 10, -- Perlen pro abgeladenem Stamm
-	Auftrag = 5, -- so viele Stämme hat ein Auftrag (eine Runde)
-	AuftragBonus = 30, -- Extra-Perlen, wenn der ganze Auftrag geschafft ist (5 × 10 + 30 = 80 Perlen)
-	Hiebe = 6, -- so viele Hiebe braucht ein Baum
-	HiebPause = 0.22, -- Sekunden: schnellere Hiebe zählen nicht (der Client schwingt nur alle 0,3 s)
+	Dauer = 180, -- Sekunden: so lange dauert eine Runde (Countdown ab dem Axt-Nehmen)
+	LohnProStamm = 20, -- Perlen pro abgeladenem Stamm
+	PyramideBonus = 30, -- Extra-Perlen für den, der die Pyramide (15 Stämme) fertig macht
+	RekordBonus = 25, -- Extra-Perlen am Rundenende für einen neuen eigenen Rekord
+	Haerte = 12, -- so viel hält ein Baum aus (jeder Hieb zieht den Schaden der Axt ab: alte Axt 12 Hiebe)
+	TrageTempo = 0.8, -- mit einem Stamm auf der Schulter läuft man so viel langsamer (0,8 = 80 %)
 	HackAbstand = 9, -- Studs: so nah muss man beim Hacken am Stamm stehen
 	MaxAbstand = 12, -- Studs: so nah muss man beim Axt-Nehmen, Aufheben und Abladen sein
 	BaumAbstandMin = 25, -- Studs: neue Bäume am liebsten so weit vom Holzplatz weg ...
@@ -110,22 +112,23 @@ Config.Holz = {
 }
 
 -- Job: Bergwerk am Puddingvulkan (BergbauJob.luau, Bergwerk in Zonen/Bergwerk.luau)
--- Am Hackenbrett Spitzhacke und Helm nehmen, die markierte Erzader hauen, das Erz im Bauch zur Lore bringen.
--- Eine Schicht hat "Schicht" Erze, danach gibt es den Schicht-Bonus und der Job ist fertig.
--- Der letzte Gang einer Schicht führt in die Kristallhöhle. Leere Adern wachsen nach.
+-- Am Hackenbrett Spitzhacke und Helm nehmen: Dann läuft die Uhr (Dauer). Bis sie abläuft, so viel Erz wie
+-- möglich hauen und im Bauch zur Lore bringen. Härteres Erz braucht mehr Schläge (Haerte durch den Schaden
+-- der Spitzhacke), bringt aber mehr. Die Kristallhöhle (Glitzerdom) öffnet sich erst, wenn man insgesamt
+-- KristallAb Erze abgeladen hat (wird gespeichert). Die Spitzhacke kann man in der Schmiede vor dem
+-- Bergwerk verbessern (Config.Werkzeuge.Hacke). Leere Adern wachsen nach.
 Config.Erz = {
-	Preise = { Kupfer = 6, Eisen = 8, Gold = 12, Kristall = 20 }, -- Perlen pro abgeladenem Erz
+	Dauer = 180, -- Sekunden: so lange dauert eine Schicht (Countdown ab dem Hacke-Nehmen)
+	Preise = { Kupfer = 12, Eisen = 16, Gold = 25, Kristall = 45 }, -- Perlen pro abgeladenem Erz
+	Haerte = { Kupfer = 6, Eisen = 8, Gold = 11, Kristall = 14 }, -- so viel hält eine Ader aus
 	Gewichte = { -- wie oft eine nachwachsende Ader welche Sorte wird (Summe egal)
-		Gang = { Kupfer = 50, Eisen = 35, Gold = 15 }, -- Hauptstollen und Erzgang
-		Halle = { Kupfer = 15, Eisen = 25, Gold = 30, Kristall = 30 }, -- Kristallhöhle (weiter weg, mehr wert)
+		Gang = { Kupfer = 55, Eisen = 35, Gold = 10 }, -- Hauptstollen, Erzgang und Nordstollen
+		Tiefe = { Kupfer = 25, Eisen = 45, Gold = 30 }, -- Tiefe Kammer (weiter weg, mehr wert)
+		Halle = { Gold = 30, Kristall = 70 }, -- Kristallhöhle (Glitzerdom): fast nur Gelee-Kristalle
 	},
-	Schicht = 9, -- so viele Erze hat eine Schicht
-	-- Extra-Perlen, wenn die ganze Schicht geschafft ist. 50 statt 20, seit der letzte Gang in den Glitzerdom
-	-- führt (rund 90 Studs weiter je Richtung): so bleibt der Lohn bei etwa 1,4 Perlen je Sekunde.
-	SchichtBonus = 50,
+	KristallAb = 20, -- so viele Erze muss man insgesamt abgeladen haben, dann öffnet sich die Kristallhöhle
+	RekordBonus = 25, -- Extra-Perlen am Schichtende für einen neuen eigenen Rekord
 	Bauch = 3, -- so viele Erzbrocken passen in den Bauch
-	Schlaege = 4, -- so viele Schläge braucht eine Ader
-	SchlagPause = 0.22, -- Sekunden: schnellere Schläge zählen nicht (der Client schwingt nur alle 0,3 s)
 	HauAbstand = 9, -- Studs: so nah muss man beim Hauen an der Ader stehen
 	MaxAbstand = 12, -- Studs: so nah muss man beim Hacke-Nehmen und Abladen sein
 	Auswahl = 3, -- die neue Ader ist zufällig eine der so vielen nächsten freien Adern
@@ -133,6 +136,36 @@ Config.Erz = {
 	LoreVoll = 12, -- so viele Brocken passen in die Lore; ist sie voll, fährt sie zum Auskippen hinaus
 	FahrtDauer = 6, -- Sekunden: Lore rollt hinaus, kippt aus und rollt zurück (nur zum Ansehen)
 	FahrtPause = 30, -- Sekunden: am Schichtende fährt die Lore nur, wenn die letzte Fahrt so lange her ist
+}
+
+-- Werkzeuge, die man mit Perlen verbessert: Axt (Holzfäller-Hütte) und Spitzhacke (Schmiede am Bergwerk).
+-- Stufe 0 ist das Werkzeug, mit dem jeder anfängt (erster Eintrag), danach kommen die Stufen 1 bis 4.
+--   schaden = so viel zieht ein Hieb von der Härte ab (Hiebe = Härte / Schaden, aufgerundet)
+--   pause   = Sekunden zwischen zwei Hieben (schnellere zählen nicht; das Werkzeug schwingt so oft)
+--   preis   = Perlen für diese Stufe
+--   farbe   = Farbe der Schneide bzw. des Hacken-Kopfs
+-- Die Stufen werden gespeichert (PlayerData: Werkzeuge).
+Config.Werkzeuge = {
+	Axt = {
+		{ name = "Alte Axt", schaden = 1, pause = 0.45, preis = 0, farbe = Color3.fromRGB(170, 176, 186) },
+		{ name = "Scharfe Axt", schaden = 1.5, pause = 0.38, preis = 200, farbe = Color3.fromRGB(214, 222, 236) },
+		{ name = "Stahl-Axt", schaden = 2, pause = 0.32, preis = 500, farbe = Color3.fromRGB(150, 196, 255) },
+		{ name = "Gold-Axt", schaden = 3, pause = 0.27, preis = 1000, farbe = Color3.fromRGB(255, 210, 70) },
+		{ name = "Gelee-Axt", schaden = 4, pause = 0.22, preis = 2000, farbe = Color3.fromRGB(255, 120, 210) },
+	},
+	Hacke = {
+		{ name = "Alte Spitzhacke", schaden = 1, pause = 0.45, preis = 0, farbe = Color3.fromRGB(150, 160, 184) },
+		{
+			name = "Scharfe Spitzhacke",
+			schaden = 1.5,
+			pause = 0.38,
+			preis = 200,
+			farbe = Color3.fromRGB(214, 222, 236),
+		},
+		{ name = "Stahl-Spitzhacke", schaden = 2, pause = 0.32, preis = 500, farbe = Color3.fromRGB(150, 196, 255) },
+		{ name = "Gold-Spitzhacke", schaden = 3, pause = 0.27, preis = 1000, farbe = Color3.fromRGB(255, 210, 70) },
+		{ name = "Gelee-Spitzhacke", schaden = 4, pause = 0.22, preis = 2000, farbe = Color3.fromRGB(255, 120, 210) },
+	},
 }
 
 -- Umfallen (Ragdoll)
