@@ -4,13 +4,15 @@
 --   * Hof (Plateau auf 12) mit Grubenhaus, Hackenbrett, Erzbunker, Zaun, Torbogen, Laterne und Bank
 --   * Kiesweg von der Vulkanstraße bis zum Torbogen
 --   * Mundloch-Vorbau aus Holz mit Satteldach und Schild "Bergwerk", dahinter der Hauptstollen
---   * Nordstollen von der Kreuzung im Erzgang in die Tiefe Kammer (zehn Adern, Gruppe "Tiefe": mehr Gold)
+--   * Nordstollen von der Kreuzung im Erzgang in die Tiefe Kammer (60 Studs lang, fällt 10 Studs ab; vier Adern
+--     am Hang, zehn in der Kammer, Gruppe "Tiefe": mehr Gold)
 --   * Schmiede auf dem Hof (Amboss mit Tag "WerkzeugBank", Werkzeug = "Hacke"): Spitzhacke verbessern
 --   * Erzgang quer zum Hauptstollen und die Kristallhöhle am Westende: die alte Halle ist die Vorhalle, in
 --     ihrer Nordwand öffnet sich der Durchbruch, dahinter führt ein natürlicher Gang (S-Kurve mit Engstelle)
 --     in den Glitzerdom, eine große Gelände-Höhle voller Kristalle (Zonen/Kristallhoehle.luau rechnet ihn)
 --   * Gleis mit Prellbock und die Lore (Modell, Tag "ErzLore"), daneben die Rutsche (Tag "ErzAnnahme")
---   * 15 Grubenlampen (immer an) und 31 unsichtbare Aderplätze (Tag "ErzAderplatz"), K1 .. K6 im Glitzerdom
+--   * 15 Grubenlampen (nur die am Mundloch brennt, die Mine ist dunkel: Helmlampe, Stimmung.luau) und
+--     33 unsichtbare Aderplätze (Tag "ErzAderplatz"), K1 .. K6 im Glitzerdom
 --   * Glitzerdom: Kristalle, Riesen, Kristallbaum, Boden-Drusen, Kristallsee, 11 Lichter (Tag "GlitzerLicht",
 --     die Höhlenstimmung im Client blendet sie), Glitzerstaub; die Kristall-Büschel rasten nach dem Gelände
 --     auf die echte Höhlenwand ein (eine Zeile "[Glitzerdom] eingerastet ..." im Output)
@@ -47,10 +49,29 @@ local M = Enum.Material
 local NORDWAND = -757.8
 local SUEDWAND = -746.2
 -- Wandflächen der Tiefen Kammer (x -5,8 .. 41,8, Weltkarte.Hohlraeume "TiefeKammer")
-local KAMMER_NORD = -817.8
-local KAMMER_SUED = -790.2
+-- Runde 6: Der Nordstollen ist doppelt so lang (bis z -820,2 statt -790,2) und fällt dabei 10 Studs ab
+-- (etwa 9,4 Grad): Die Tiefe Kammer liegt jetzt 10 tiefer und 30 weiter im Berg.
+local KAMMER_NORD = -847.8
+local KAMMER_SUED = -820.2
+local GEFAELLE = 10 -- so viel tiefer liegt der Boden der Tiefen Kammer
+local GEFAELLE_AB = -760 -- hier (am Ende der Kreuzung mit dem Erzgang) beginnt das Gefälle des Nordstollens
+local KAMMER_BODEN = BODEN - GEFAELLE -- 2,25
+local DECKE_KAMMER = DECKE_HALLE - GEFAELLE -- 19,8
 
--- Die 31 Aderplätze: Wandpunkt (x, z) und Normale (zeigt in den Gang). Gruppe "Gang", "Tiefe" (T1 .. T10 in
+-- Bodenhöhe (Oberkante der Bohlen) im Nordstollen und in der Tiefen Kammer an z (sonst BODEN)
+-- Türstöcke im Nordstollen (z), Pfosten 0,9 dick (Weltkarte.Hohlraeume "Nordstollen": waende)
+local TUERSTOECKE_NORD = { -764, -775, -786, -797, -808 }
+
+local function bodenBei(z: number): number
+	if z >= GEFAELLE_AB then
+		return BODEN
+	elseif z <= KAMMER_SUED then
+		return KAMMER_BODEN
+	end
+	return BODEN - GEFAELLE * (GEFAELLE_AB - z) / (GEFAELLE_AB - KAMMER_SUED)
+end
+
+-- Die 33 Aderplätze: Wandpunkt (x, z) und Normale (zeigt in den Gang). Gruppe "Gang", "Tiefe" (T1 .. T10 in
 -- der Tiefen Kammer) oder "Halle".
 -- K1 .. K6 (Gruppe "Halle") liegen im Glitzerdom: Wandpunkt 0,6 vor der Felswand auf y 15 (vor dem
 -- Fels-Buckel), gerechnet von Zonen/Kristallhoehle.luau (Aderplätze, gleiche Zahlen).
@@ -68,18 +89,20 @@ local ADERPLAETZE = {
 	{ id = "E11", x = 41.8, z = -752, nx = -1, nz = 0 },
 	{ id = "H1", x = -5.8, z = -735.5, nx = 1, nz = 0 },
 	{ id = "H2", x = 5.8, z = -735.5, nx = -1, nz = 0 },
-	-- Nordstollen (zwischen den Türstöcken bei z -764 und -775)
+	-- Nordstollen (zwischen den Türstöcken, am Hang: Höhe nach bodenBei)
 	{ id = "N1", x = 5.8, z = -769.5, nx = -1, nz = 0 },
 	{ id = "N2", x = -5.8, z = -782, nx = 1, nz = 0 },
+	{ id = "N3", x = 5.8, z = -793, nx = -1, nz = 0 },
+	{ id = "N4", x = -5.8, z = -804, nx = 1, nz = 0 },
 	-- Tiefe Kammer: Nordwand, Westwand, Ostwand, Südwand (östlich vom Stollen)
 	{ id = "T1", x = 2, z = KAMMER_NORD, nx = 0, nz = 1, tiefe = true },
 	{ id = "T2", x = 14, z = KAMMER_NORD, nx = 0, nz = 1, tiefe = true },
 	{ id = "T3", x = 26, z = KAMMER_NORD, nx = 0, nz = 1, tiefe = true },
 	{ id = "T4", x = 38, z = KAMMER_NORD, nx = 0, nz = 1, tiefe = true },
-	{ id = "T5", x = -5.8, z = -798, nx = 1, nz = 0, tiefe = true },
-	{ id = "T6", x = -5.8, z = -810, nx = 1, nz = 0, tiefe = true },
-	{ id = "T7", x = 41.8, z = -798, nx = -1, nz = 0, tiefe = true },
-	{ id = "T8", x = 41.8, z = -810, nx = -1, nz = 0, tiefe = true },
+	{ id = "T5", x = -5.8, z = -828, nx = 1, nz = 0, tiefe = true },
+	{ id = "T6", x = -5.8, z = -840, nx = 1, nz = 0, tiefe = true },
+	{ id = "T7", x = 41.8, z = -828, nx = -1, nz = 0, tiefe = true },
+	{ id = "T8", x = 41.8, z = -840, nx = -1, nz = 0, tiefe = true },
 	{ id = "T9", x = 18, z = KAMMER_SUED, nx = 0, nz = -1, tiefe = true },
 	{ id = "T10", x = 32, z = KAMMER_SUED, nx = 0, nz = -1, tiefe = true },
 	{ id = "K1", x = -96.83, z = -811.16, nx = 0.971, nz = 0.24, halle = true }, -- Westnische (rosa)
@@ -107,14 +130,14 @@ local LAMPEN: { { any } } = {
 	{ -36, -746.6, "n" },
 	{ -70, -757.4, "sh", true }, -- neben dem Durchbruch (Nordwand x -66 .. -54 ist offen)
 	{ -64, -742.6, "nh" },
-	-- Nordstollen und Tiefe Kammer
+	-- Nordstollen und Tiefe Kammer (Höhe nach bodenBei)
 	{ 5.4, -761, -1 },
-	{ -5.4, -770, 1 },
-	{ 10, -790.6, "nh" },
-	{ 26, -790.6, "nh" },
-	{ 20, -817.4, "sh" },
-	{ -5.4, -804, 1 },
-	{ 41.4, -804, -1 },
+	{ -5.4, -790, 1 },
+	{ 10, -820.6, "nh" },
+	{ 26, -820.6, "nh" },
+	{ 20, -847.4, "sh" },
+	{ -5.4, -834, 1 },
+	{ 41.4, -834, -1 },
 }
 
 local LORE = Vector3.new(0, 0, -714) -- Lore auf dem Gleis (x, z)
@@ -146,6 +169,7 @@ local FARBE = {
 	LoreRand = Color3.fromRGB(236, 186, 96),
 	Rad = Color3.fromRGB(90, 92, 110),
 	Lampe = Color3.fromRGB(255, 226, 160),
+	LampeAus = Color3.fromRGB(120, 96, 70), -- erloschene Grubenlampe (Runde 6: die Mine ist dunkel)
 	Zaun = Color3.fromRGB(244, 228, 216),
 	Kies = Color3.fromRGB(214, 196, 150),
 	Kristall = Color3.fromRGB(255, 140, 214),
@@ -381,13 +405,15 @@ function Bergwerk.plan(): { [string]: any }
 		local wand = Vector3.new(a.x, 0, a.z)
 		local basis = wand + normale * ADER_VOR_WAND
 		local stand = wand + normale * STAND_VOR_WAND
+		-- im Nordstollen und in der Tiefen Kammer tiefer (der Glitzerdom liegt zwar auch weit im Norden, aber auf BODEN)
+		local boden = if a.halle then BODEN else bodenBei(a.z)
 		table.insert(adern, {
 			nr = nr,
 			id = a.id,
 			gruppe = if a.halle then "Halle" elseif a.tiefe then "Tiefe" else "Gang",
-			basis = Vector3.new(basis.X, ADER_MITTE_Y, basis.Z),
+			basis = Vector3.new(basis.X, ADER_MITTE_Y + boden - BODEN, basis.Z),
 			normale = normale,
-			stand = Vector3.new(stand.X, BODEN, stand.Z),
+			stand = Vector3.new(stand.X, if a.halle then BODEN else bodenBei(stand.Z), stand.Z),
 		})
 	end
 	planCache = {
@@ -454,41 +480,57 @@ local function bauAuskleidung(parent: Instance)
 	kiste("DeckeStollen", V(-7, DECKE, -746.2), V(7, DECKE + 0.6, -725.8), art(FARBE.Bohle, M.WoodPlanks), f)
 	kiste("DeckeErzgang", V(-46.2, DECKE, -759), V(43, DECKE + 0.6, -745), art(FARBE.Bohle, M.WoodPlanks), f)
 	kiste("DeckeHalle", V(-75, DECKE_HALLE, -759), V(-45, DECKE_HALLE + 0.6, -741), art(FARBE.FelsDunkel, M.Slate), f)
-	-- Nordstollen (x -5,8 .. 5,8) und Tiefe Kammer (x -5,8 .. 41,8, z -817,8 .. -790,2). Die Westwand des Stollens
-	-- geht gerade in die der Kammer über; der Stollen mündet in deren Südwestecke.
+	-- Nordstollen (x -5,8 .. 5,8) und Tiefe Kammer (x -5,8 .. 41,8, z -847,8 .. -820,2). Die Westwand des Stollens
+	-- geht gerade in die der Kammer über; der Stollen mündet in deren Südwestecke. Ab z -760 fällt der Stollen
+	-- gleichmäßig um GEFAELLE ab (Boden und Decke als schräge Platten), die Kammer liegt um GEFAELLE tiefer.
 	local fels = art(FARBE.Fels, M.Slate)
-	kiste(
-		"BodenNordstollen",
-		V(-5.8, BODEN - 0.5, KAMMER_SUED),
-		V(5.8, BODEN, NORDWAND),
-		art(FARBE.Bohle, M.WoodPlanks),
-		f
-	)
+	local bohle = art(FARBE.Bohle, M.WoodPlanks)
+	kiste("BodenNordstollen", V(-5.8, BODEN - 0.5, GEFAELLE_AB), V(5.8, BODEN, NORDWAND), table.clone(bohle), f)
+	-- schräge Platte: Oberkante von (z GEFAELLE_AB, y BODEN) bis (z KAMMER_SUED, y KAMMER_BODEN)
+	local laenge = GEFAELLE_AB - KAMMER_SUED
+	local winkel = math.atan2(GEFAELLE, laenge)
+	local schraeg = CFrame.Angles(-winkel, 0, 0) -- lokales +Z zeigt nach Süden und bergauf
+	local schraegLang = math.sqrt(laenge * laenge + GEFAELLE * GEFAELLE)
+	local mitteZ = (GEFAELLE_AB + KAMMER_SUED) / 2
+	local mitteBoden = (BODEN + KAMMER_BODEN) / 2
+	local function platte(name: string, oberkante: number, dicke: number, props)
+		props.Name = name
+		props.Size = Vector3.new(11.6, dicke, schraegLang + 0.4)
+		local lage = CFrame.new(0, oberkante, mitteZ) * schraeg
+		props.CFrame = lage * CFrame.new(0, -dicke / 2, 0)
+		return teil(props, f)
+	end
+	platte("BodenGefaelle", mitteBoden, 0.5, table.clone(bohle))
+	-- Decke parallel zum Boden, 11,75 darüber (wie DECKE über BODEN), etwas breiter bis über die Wände
+	local decke = platte("DeckeGefaelle", mitteBoden + (DECKE - BODEN) + 0.6, 0.6, table.clone(bohle))
+	decke.Size = Vector3.new(14, decke.Size.Y, decke.Size.Z)
 	kiste(
 		"BodenKammer",
-		V(5.8, BODEN - 0.5, KAMMER_NORD),
-		V(41.8, BODEN, KAMMER_SUED),
-		art(FARBE.Bohle, M.WoodPlanks),
+		V(5.8, KAMMER_BODEN - 0.5, KAMMER_NORD),
+		V(41.8, KAMMER_BODEN, KAMMER_SUED),
+		table.clone(bohle),
 		f
 	)
 	kiste(
 		"BodenKammerWest",
-		V(-5.8, BODEN - 0.5, KAMMER_NORD),
-		V(5.8, BODEN, KAMMER_SUED),
-		art(FARBE.Bohle, M.WoodPlanks),
+		V(-5.8, KAMMER_BODEN - 0.5, KAMMER_NORD),
+		V(5.8, KAMMER_BODEN, KAMMER_SUED),
+		table.clone(bohle),
 		f
 	)
-	kiste("WandNordstollenWest", V(-7, BODEN, KAMMER_SUED), V(-5.8, DECKE, -759), table.clone(fels), f)
-	kiste("WandNordstollenOst", V(5.8, BODEN, -789), V(7, DECKE, -759), table.clone(fels), f)
-	kiste("WandKammerWest", V(-7, BODEN, -819), V(-5.8, DECKE_HALLE, KAMMER_SUED), table.clone(fels), f)
-	kiste("WandKammerNord", V(-7, BODEN, -819), V(43, DECKE_HALLE, KAMMER_NORD), table.clone(fels), f)
-	kiste("WandKammerOst", V(41.8, BODEN, KAMMER_NORD), V(43, DECKE_HALLE, -789), table.clone(fels), f)
-	kiste("WandKammerSued", V(5.8, BODEN, KAMMER_SUED), V(41.8, DECKE_HALLE, -789), table.clone(fels), f)
-	-- über dem Stollenende: von der Stollendecke bis zur Kammerdecke, und das Stück Westwand darüber
-	kiste("SturzKammer", V(-5.8, DECKE, KAMMER_SUED), V(5.8, DECKE_HALLE, -789), table.clone(fels), f)
-	kiste("WandKammerWestOben", V(-7, DECKE, KAMMER_SUED), V(-5.8, DECKE_HALLE, -789), table.clone(fels), f)
-	kiste("DeckeNordstollen", V(-7, DECKE, -789), V(7, DECKE + 0.6, -759), art(FARBE.Bohle, M.WoodPlanks), f)
-	kiste("DeckeKammer", V(-7, DECKE_HALLE, -819), V(43, DECKE_HALLE + 0.6, -789), art(FARBE.FelsDunkel, M.Slate), f)
+	-- Wände des Stollens vom tiefsten Boden bis zur oberen Decke (die schräge Decke liegt dazwischen)
+	kiste("WandNordstollenWest", V(-7, KAMMER_BODEN, KAMMER_SUED), V(-5.8, DECKE, -759), table.clone(fels), f)
+	kiste("WandNordstollenOst", V(5.8, KAMMER_BODEN, KAMMER_SUED - 1.2), V(7, DECKE, -759), table.clone(fels), f)
+	kiste("DeckeNordstollen", V(-7, DECKE, GEFAELLE_AB), V(7, DECKE + 0.6, -759), table.clone(bohle), f)
+	local kn, ks = KAMMER_NORD - 1.2, KAMMER_SUED - 1.2 -- Außenseiten von Nord- und Südwand
+	kiste("WandKammerWest", V(-7, KAMMER_BODEN, kn), V(-5.8, DECKE_KAMMER, KAMMER_SUED), table.clone(fels), f)
+	kiste("WandKammerNord", V(-7, KAMMER_BODEN, kn), V(43, DECKE_KAMMER, KAMMER_NORD), table.clone(fels), f)
+	kiste("WandKammerOst", V(41.8, KAMMER_BODEN, KAMMER_NORD), V(43, DECKE_KAMMER, ks), table.clone(fels), f)
+	kiste("WandKammerSued", V(5.8, KAMMER_BODEN, KAMMER_SUED), V(41.8, DECKE_KAMMER, ks), table.clone(fels), f)
+	-- über dem Stollenende: von der Stollendecke (dort 11,75 über dem Kammerboden) bis zur Kammerdecke
+	local deckeEnde = KAMMER_BODEN + (DECKE - BODEN)
+	kiste("SturzKammer", V(-5.8, deckeEnde, KAMMER_SUED), V(5.8, DECKE_KAMMER, ks), table.clone(fels), f)
+	kiste("DeckeKammer", V(-7, DECKE_KAMMER, kn), V(43, DECKE_KAMMER + 0.6, ks), art(FARBE.FelsDunkel, M.Slate), f)
 end
 
 -- Holzrahmen (Türstock): zwei Pfosten an den Wänden, Kappe oben. laengsX = Gang verläuft in x (Erzgang)
@@ -499,19 +541,21 @@ local function tuerstock(
 	z: number,
 	laengsX: boolean,
 	breite: number?,
-	staerke: number?
+	staerke: number?,
+	boden: number? -- Bodenhöhe hier (Standard BODEN; im Nordstollen tiefer, bodenBei)
 )
 	local b = breite or 11.6
 	local d = staerke or 0.9
+	local y0 = boden or BODEN
 	local h = DECKE - BODEN
 	for _, s in { -1, 1 } do
 		local pos = if laengsX
-			then Vector3.new(x, BODEN + h / 2, z + s * (b / 2 - d / 2))
-			else Vector3.new(x + s * (b / 2 - d / 2), BODEN + h / 2, z)
+			then Vector3.new(x, y0 + h / 2, z + s * (b / 2 - d / 2))
+			else Vector3.new(x + s * (b / 2 - d / 2), y0 + h / 2, z)
 		stueck(parent, name .. "Pfosten", pos, Vector3.new(d, h, d), FARBE.Balken, M.Wood)
 	end
 	local kappe = if laengsX then Vector3.new(d, d, b) else Vector3.new(b, d, d)
-	stueck(parent, name .. "Kappe", Vector3.new(x, DECKE - d / 2, z), kappe, FARBE.Balken, M.Wood)
+	stueck(parent, name .. "Kappe", Vector3.new(x, y0 + h - d / 2, z), kappe, FARBE.Balken, M.Wood)
 end
 
 ----------------------------------------------------------------------
@@ -631,22 +675,22 @@ end
 -- Nordstollen (Türstöcke) und Tiefe Kammer (zwei Stützen, Erzhaufen und Werkzeugkiste als Deko)
 local function bauTiefe(parent: Instance)
 	local f = ordner("TiefeKammer", parent)
-	for _, z in { -764, -775 } do
-		tuerstock(f, "Tuerstock", 0, z, false)
+	for _, z in TUERSTOECKE_NORD do
+		tuerstock(f, "Tuerstock", 0, z, false, nil, nil, bodenBei(z))
 	end
 	for _, x in { 12, 28 } do
 		stueck(
 			f,
 			"Stuetze",
-			Vector3.new(x, (BODEN + DECKE_HALLE) / 2, -804),
-			Vector3.new(1.3, DECKE_HALLE - BODEN, 1.3),
+			Vector3.new(x, (KAMMER_BODEN + DECKE_KAMMER) / 2, -834),
+			Vector3.new(1.3, DECKE_KAMMER - KAMMER_BODEN, 1.3),
 			FARBE.Balken,
 			M.Wood
 		)
 		stueck(
 			f,
 			"StuetzeKopf",
-			Vector3.new(x, DECKE_HALLE - 0.4, -804),
+			Vector3.new(x, DECKE_KAMMER - 0.4, -834),
 			Vector3.new(4, 0.8, 1.6),
 			FARBE.Balken,
 			M.Wood,
@@ -657,20 +701,28 @@ local function bauTiefe(parent: Instance)
 	end
 	-- Schild am Eingang der Kammer (an der Südwand, Schrift nach Norden)
 	local schild =
-		stueck(f, "SchildKammer", Vector3.new(10, 22.4, -790.05), Vector3.new(7, 1.4, 0.25), FARBE.Schild, M.Wood, {
+		stueck(f, "SchildKammer", Vector3.new(10, 12.4, -820.05), Vector3.new(7, 1.4, 0.25), FARBE.Schild, M.Wood, {
 			deko = true,
 		})
 	schrift(schild, "Tiefe Kammer · viel Gold", Enum.NormalId.Front, 30)
 	-- Erzhaufen in der Mitte (Deko ohne Kollision) mit ein paar Brocken
-	stueck(f, "Erzhaufen", Vector3.new(20, BODEN + 0.7, -808), Vector3.new(5, 1.8, 3.6), FARBE.Erzfels, M.Slate, {
-		kugel = true,
-		deko = true,
-	})
+	stueck(
+		f,
+		"Erzhaufen",
+		Vector3.new(20, KAMMER_BODEN + 0.7, -838),
+		Vector3.new(5, 1.8, 3.6),
+		FARBE.Erzfels,
+		M.Slate,
+		{
+			kugel = true,
+			deko = true,
+		}
+	)
 	for _, b in { { -1.2, "Gold" }, { 0.3, "Eisen" }, { 1.4, "Gold" } } do
 		stueck(
 			f,
 			"HaufenErz",
-			Vector3.new(20 + b[1], BODEN + 1.5, -807.6),
+			Vector3.new(20 + b[1], KAMMER_BODEN + 1.5, -837.6),
 			Vector3.new(0.8, 0.8, 0.8),
 			FARBE[b[2]],
 			M.SmoothPlastic,
@@ -955,10 +1007,13 @@ end
 
 local function bauLampen(parent: Instance)
 	local f = ordner("Lampen", parent)
-	for _, l in LAMPEN do
+	for i, l in LAMPEN do
 		local x, z, seite = l[1], l[2], l[3]
+		-- Runde 6: Die Mine ist dunkel, nur die erste Lampe im Vorbau (am Mundloch) brennt. Die übrigen sind
+		-- erloschen; man sieht nur, was die eigene Helmlampe ausleuchtet (Stimmung.luau, Grubenstimmung).
+		local brennt = i == 1
 		local inHalle = type(seite) == "string" and string.sub(seite, -1) == "h"
-		local y = if inHalle then 24 else 21.5
+		local y = (if inHalle then 24 else 21.5) + bodenBei(z) - BODEN
 		local lampe: Vector3
 		if type(seite) == "number" then
 			-- an einer Stollenwand: Arm in den Gang (x)
@@ -982,11 +1037,19 @@ local function bauLampen(parent: Instance)
 				deko = true,
 			})
 		end
-		local kugel = stueck(f, "Lampe", lampe, Vector3.new(0.9, 0.9, 0.9), FARBE.Lampe, M.Neon, {
-			form = Enum.PartType.Ball,
-			ohneSchatten = true,
-			deko = true,
-		})
+		local kugel = stueck(
+			f,
+			"Lampe",
+			lampe,
+			Vector3.new(0.9, 0.9, 0.9),
+			if brennt then FARBE.Lampe else FARBE.LampeAus,
+			if brennt then M.Neon else M.Glass,
+			{
+				form = Enum.PartType.Ball,
+				ohneSchatten = true,
+				deko = true,
+			}
+		)
 		stueck(f, "Lampenhut", lampe + Vector3.new(0, 0.5, 0), Vector3.new(0.25, 1, 1), FARBE.Rad, M.Metal, {
 			r = AUFRECHT,
 			form = Enum.PartType.Cylinder,
@@ -994,7 +1057,9 @@ local function bauLampen(parent: Instance)
 		})
 		-- Stollen und Erzgang: Reichweite 16; hohe Hallen: 20. Die Lampe am Durchbruch mit Schatten
 		-- (Nordwand und Fels halten ihr Licht aus dem Gang zum Glitzerdom; nur durch die Öffnung fällt es)
-		grubenlicht(kugel, if inHalle then 20 else 16, l[4] == true)
+		if brennt then
+			grubenlicht(kugel, if inHalle then 20 else 16, l[4] == true)
+		end
 	end
 end
 
@@ -1383,7 +1448,7 @@ local function bauKiesweg(parent: Instance)
 	end
 end
 
--- Unsichtbare Marker der 19 Aderplätze (Tag ErzAderplatz). Attribute: Nr, Id, Gruppe, Basis, Normale, Stand.
+-- Unsichtbare Marker der 33 Aderplätze (Tag ErzAderplatz). Attribute: Nr, Id, Gruppe, Basis, Normale, Stand.
 -- Die Adern selbst baut BergbauJob.luau.
 local function bauAderplaetze(plan, parent: Instance)
 	local f = ordner("Aderplaetze", parent)

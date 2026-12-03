@@ -1895,7 +1895,7 @@ do
 			anschluss = false,
 			gerade = true,
 			unterTage = true,
-			punkte = { Vector3.new(0, 12.25, -752), Vector3.new(0, 12.25, -791) },
+			punkte = { Vector3.new(0, 12.25, -752), Vector3.new(0, 12.25, -760), Vector3.new(0, 2.25, -821) },
 		},
 		{
 			id = "TiefeKammer",
@@ -1905,8 +1905,8 @@ do
 			gerade = true,
 			ueberstand = 3,
 			unterTage = true,
-			flaeche = { x0 = -6, z0 = -818, x1 = 42, z1 = -790 },
-			punkte = { Vector3.new(0, 12.25, -791), Vector3.new(0, 12.25, -797), Vector3.new(38, 12.25, -797) },
+			flaeche = { x0 = -6, z0 = -848, x1 = 42, z1 = -820 },
+			punkte = { Vector3.new(0, 2.25, -821), Vector3.new(0, 2.25, -827), Vector3.new(38, 2.25, -827) },
 		},
 		-- Kristallhöhle am Westende (die alte Halle, jetzt die Vorhalle): Start und Ziel in der Halle gehören zu
 		-- diesem Weg (die Fläche reicht 3 Studs über das Ende hinaus). Am Knoten (-60, -750) beginnt der
@@ -2368,42 +2368,50 @@ Weltkarte.Hohlraeume = {
 		},
 	},
 	-- Nordstollen: von der Kreuzung im Erzgang nach Norden in die Tiefe Kammer (Zonen/Bergwerk.luau bauTiefe).
-	-- Seitenwände (die Westwand geht in die der Kammer über) und die Türstock-Pfosten (z -764 und -775)
+	-- Runde 6: 60 Studs lang, ab z -760 fällt der Boden gleichmäßig von 12,25 auf 2,25 (bei z -820,2); die Kiste
+	-- reicht darum bis y0 0. boden gilt nur, wo der Nordstollen-Weg nicht hinreicht (der Weg kennt das Gefälle).
+	-- Seitenwände (die Westwand geht in die der Kammer über) und die Türstock-Pfosten (z -764, -775 … -808)
 	{
 		id = "Nordstollen",
 		x0 = -8,
 		x1 = 8,
-		y0 = 8,
+		y0 = 0,
 		y1 = 28,
-		z0 = -788,
+		z0 = -820,
 		z1 = -760,
 		boden = 12.25,
 		waende = {
-			{ x0 = -7, z0 = -790.2, x1 = -5.8, z1 = -759 },
-			{ x0 = 5.8, z0 = -789, x1 = 7, z1 = -759 },
+			{ x0 = -7, z0 = -820.2, x1 = -5.8, z1 = -759 },
+			{ x0 = 5.8, z0 = -821.4, x1 = 7, z1 = -759 },
 			{ x0 = -5.8, z0 = -764.45, x1 = -4.9, z1 = -763.55 },
 			{ x0 = 4.9, z0 = -764.45, x1 = 5.8, z1 = -763.55 },
 			{ x0 = -5.8, z0 = -775.45, x1 = -4.9, z1 = -774.55 },
 			{ x0 = 4.9, z0 = -775.45, x1 = 5.8, z1 = -774.55 },
+			{ x0 = -5.8, z0 = -786.45, x1 = -4.9, z1 = -785.55 },
+			{ x0 = 4.9, z0 = -786.45, x1 = 5.8, z1 = -785.55 },
+			{ x0 = -5.8, z0 = -797.45, x1 = -4.9, z1 = -796.55 },
+			{ x0 = 4.9, z0 = -797.45, x1 = 5.8, z1 = -796.55 },
+			{ x0 = -5.8, z0 = -808.45, x1 = -4.9, z1 = -807.55 },
+			{ x0 = 4.9, z0 = -808.45, x1 = 5.8, z1 = -807.55 },
 		},
 	},
-	-- Tiefe Kammer am Ende des Nordstollens (Decke 29,8 wie in der Vorhalle): vier Wände, zwei Stützen
+	-- Tiefe Kammer am Ende des Nordstollens (Boden 2,25, Decke 19,8): vier Wände, zwei Stützen
 	{
 		id = "TiefeKammer",
 		x0 = -8,
 		x1 = 44,
-		y0 = 8,
-		y1 = 32,
-		z0 = -820,
-		z1 = -788,
-		boden = 12.25,
+		y0 = 0,
+		y1 = 24,
+		z0 = -852,
+		z1 = -820,
+		boden = 2.25,
 		waende = {
-			{ x0 = -7, z0 = -819, x1 = -5.8, z1 = -790.2 }, -- Westwand
-			{ x0 = -7, z0 = -819, x1 = 43, z1 = -817.8 }, -- Nordwand
-			{ x0 = 41.8, z0 = -819, x1 = 43, z1 = -789 }, -- Ostwand
-			{ x0 = 5.8, z0 = -790.2, x1 = 43, z1 = -789 }, -- Südwand (östlich vom Stollen)
-			{ x0 = 11.35, z0 = -804.65, x1 = 12.65, z1 = -803.35 }, -- Stützen
-			{ x0 = 27.35, z0 = -804.65, x1 = 28.65, z1 = -803.35 },
+			{ x0 = -7, z0 = -849, x1 = -5.8, z1 = -820.2 }, -- Westwand
+			{ x0 = -7, z0 = -849, x1 = 43, z1 = -847.8 }, -- Nordwand
+			{ x0 = 41.8, z0 = -849, x1 = 43, z1 = -819 }, -- Ostwand
+			{ x0 = 5.8, z0 = -820.2, x1 = 43, z1 = -819 }, -- Südwand (östlich vom Stollen)
+			{ x0 = 11.35, z0 = -834.65, x1 = 12.65, z1 = -833.35 }, -- Stützen
+			{ x0 = 27.35, z0 = -834.65, x1 = 28.65, z1 = -833.35 },
 		},
 	},
 	{

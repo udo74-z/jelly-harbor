@@ -10,7 +10,8 @@
 -- ändern. In VERLAUF steht, um wie viel Uhr welche Stimmung erreicht ist.
 --
 -- Im Bergwerk hinter der Kristallhöhle (Durchgang und Glitzerdom) kommt die Höhlenstimmung dazu
--- (Abschnitt "Höhlenstimmung"): dunkel, damit die Kristalle leuchten, dazu die Glibb-Laterne.
+-- (Abschnitt "Höhlenstimmung"): dunkel, damit die Kristalle leuchten. In den Stollen der Mine ist es ganz
+-- dunkel (Grubenstimmung). In beiden leuchtet die Helmlampe der eigenen Figur einen kleinen Umkreis aus.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -339,7 +340,9 @@ end
 --   * Höhle erwacht: Die Lichter mit Tag GlitzerLicht leuchten mit 15 % ihrer Grundhelligkeit, bis man zum
 --     ersten Mal (je Sitzung) im Glitzerdom ist; dann werden sie in 2 s hell und das Leuchten pulst einmal.
 --   * Atmen: In der Höhle schwankt jedes Licht leicht (je Licht eigener Takt).
---   * Glibb-Laterne: ein schwaches warmes Licht über dem eigenen Glibb, nur in der Höhle, nur für einen selbst.
+--   * Helmlampe: ein warmes Licht am Kopf des eigenen Glibbs, nur im Berg, nur für einen selbst (lokal).
+-- Grubenstimmung (Hauptstollen, Erzgang, Vorhalle, Nordstollen, Tiefe Kammer): kein Himmels- und Umgebungslicht,
+-- die Mine ist stockdunkel. Nur die eigene Helmlampe leuchtet einen kleinen Umkreis aus (GRUBE_LAMPE).
 -- Geprüft wird höchstens 10-mal je Sekunde; ohne Figur, Kamera oder Lichter passiert einfach nichts.
 
 local HOEHLE = {
@@ -363,6 +366,30 @@ local HOEHLE = {
 	glanz = 0,
 }
 local HOEHLEN = { Durchgang = true, Glitzerdom = true } -- Ids aus Weltkarte.Hohlraeume
+-- Grubenstimmung: stockdunkel, nur die Helmlampe leuchtet (gleiche Felder wie HOEHLE)
+local GRUBE = {
+	tint = rgb(255, 244, 230),
+	helligkeit = 0,
+	kontrast = 0.12,
+	saettigung = -0.05,
+	leuchten = 0.5,
+	leuchtGroesse = 18,
+	leuchtSchwelle = 1.6,
+	umgebung = rgb(0, 0, 0),
+	draussen = rgb(0, 0, 0),
+	belichtung = -0.2,
+	umweltGlanz = 0,
+	umweltLicht = 0,
+	dunstFarbe = rgb(0, 0, 0),
+	dunstDichte = 0,
+	dunst = 0,
+	glanz = 0,
+}
+local GRUBEN = { Hauptstollen = true, Erzgang = true, Kristallhoehle = true, Nordstollen = true, TiefeKammer = true }
+-- Helmlampe: in der Grube kräftig mit kleinem Umkreis und Schatten (scheint nicht durch Wände), in der Höhle
+-- schwächer (dort leuchten die Kristalle)
+local GRUBE_LAMPE = { reichweite = 11, staerke = 1.8, schatten = true }
+local HOEHLE_LAMPE = { reichweite = 12, staerke = 0.8, schatten = false }
 local HOEHLE_UEBERGANG = 1.2 -- Sekunden für den Wechsel hinein oder hinaus
 local HOEHLE_TAKT = 0.1 -- Sekunden zwischen zwei Prüfungen (Kamera-Ort, Lichter, Laterne)
 local TAG_LICHT = "GlitzerLicht"
@@ -375,9 +402,10 @@ local PULS_LEUCHTEN = 0.3 -- Intensity 0,7 -> 1,0 -> 0,7
 local PULS_SCHWELLE = 0.5 -- Threshold 1,3 -> 0,8 -> 1,3
 local PULS_GROESSE = 16 -- Size 24 -> 40 -> 24
 local ATMEN = 0.12 -- Lichter schwanken um 12 %
-local LATERNE_ORT = Vector3.new(0, 3, 1.5) -- über dem Kopf, etwas zur Kamera hin (HumanoidRootPart)
+local LATERNE_ORT = Vector3.new(0, 2.6, -0.6) -- Helmlampe: auf Kopfhöhe, etwas nach vorn (HumanoidRootPart)
 
 local hoehle = 0 -- 0 = draußen, 1 = ganz in der Höhle (geht linear, gezeigt wird weich)
+local grube = 0 -- 0 = draußen, 1 = ganz in der dunklen Grube
 local erwachtAb: number? = nil -- os.clock(), als die Höhle erwacht ist (nil = schläft noch)
 local naechsteHoehlenPruefung = 0
 local letzteHoehlenPruefung = os.clock()
@@ -479,8 +507,8 @@ local function stelleLichter(jetzt: number)
 	end
 end
 
--- Glibb-Laterne am eigenen HumanoidRootPart (nur lokal), an in der Höhle
-local function stelleLaterne(an: boolean)
+-- Helmlampe am eigenen HumanoidRootPart (nur lokal, die anderen sehen sie nicht), an im Berg
+local function stelleLaterne(an: boolean, werte: { reichweite: number, staerke: number, schatten: boolean }?)
 	local spieler = Players.LocalPlayer
 	local figur = spieler and spieler.Character
 	local wurzel = figur and figur:FindFirstChild("HumanoidRootPart")
@@ -503,8 +531,8 @@ local function stelleLaterne(an: boolean)
 		halter.Name = "GlibbLaterne"
 		halter.Position = LATERNE_ORT
 		local licht = Instance.new("PointLight")
-		licht.Range = 12
-		licht.Brightness = 0.8
+		licht.Range = HOEHLE_LAMPE.reichweite
+		licht.Brightness = HOEHLE_LAMPE.staerke
 		licht.Color = rgb(255, 236, 214)
 		licht.Shadows = false
 		licht.Parent = halter
@@ -512,6 +540,16 @@ local function stelleLaterne(an: boolean)
 		laterne = licht
 	end
 	local licht = laterne :: PointLight
+	local w = werte or HOEHLE_LAMPE
+	if licht.Range ~= w.reichweite then
+		licht.Range = w.reichweite
+	end
+	if licht.Brightness ~= w.staerke then
+		licht.Brightness = w.staerke
+	end
+	if licht.Shadows ~= w.schatten then
+		licht.Shadows = w.schatten
+	end
 	if not licht.Enabled then
 		licht.Enabled = true
 	end
@@ -533,18 +571,25 @@ local function hoehlenSchritt(jetzt: number): boolean
 	local w = holeWeltkarte()
 	local kamera = Workspace.CurrentCamera
 	local ort = if kamera then kamera.CFrame.Position else nil
-	local ziel = 0
+	local ziel, zielGrube = 0, 0
 	if w and ort then
 		local k = w.imBerg(ort.X, ort.Y, ort.Z)
 		if k and HOEHLEN[k.id] then
 			ziel = 1
+		elseif k and GRUBEN[k.id] then
+			zielGrube = 1
 		end
 	end
-	local vorher = hoehle
+	local vorher, vorherGrube = hoehle, grube
 	if hoehle < ziel then
 		hoehle = math.min(ziel, hoehle + dt / HOEHLE_UEBERGANG)
 	elseif hoehle > ziel then
 		hoehle = math.max(ziel, hoehle - dt / HOEHLE_UEBERGANG)
+	end
+	if grube < zielGrube then
+		grube = math.min(zielGrube, grube + dt / HOEHLE_UEBERGANG)
+	elseif grube > zielGrube then
+		grube = math.max(zielGrube, grube - dt / HOEHLE_UEBERGANG)
 	end
 	-- Erwachen: das erste Mal im Glitzerdom (Kamera oder eigener Glibb)
 	if w and not erwachtAb then
@@ -557,38 +602,43 @@ local function hoehlenSchritt(jetzt: number): boolean
 		end
 	end
 	stelleLichter(jetzt)
-	if hoehle > 0.5 or laterne then
-		stelleLaterne(hoehle > 0.5)
+	if hoehle > 0.5 or grube > 0.5 or laterne then
+		stelleLaterne(hoehle > 0.5 or grube > 0.5, if grube > 0.5 then GRUBE_LAMPE else HOEHLE_LAMPE)
 	end
-	return math.abs(hoehle - vorher) > 0.01 or (hoehle > 0 and puls(jetzt) > 0) or (vorher > 0 and hoehle == 0)
+	return math.abs(hoehle - vorher) > 0.01
+		or (hoehle > 0 and puls(jetzt) > 0)
+		or (vorher > 0 and hoehle == 0)
+		or math.abs(grube - vorherGrube) > 0.01
+		or (vorherGrube > 0 and grube == 0)
 end
 
--- Mischt die Tageswerte (schon gesetzt) zur Höhlenstimmung, Anteil m (0..1)
-local function mischeHoehle(m: number, jetzt: number)
+-- Mischt die Tageswerte (schon gesetzt) zur Höhlen- oder Grubenstimmung, Anteil m (0..1)
+local function mischeHoehle(m: number, jetzt: number, ziel: typeof(HOEHLE)?)
+	local werte = ziel or HOEHLE
 	local cc = farbe
 	if cc then
-		cc.TintColor = cc.TintColor:Lerp(HOEHLE.tint, m)
-		cc.Brightness = zahl(cc.Brightness, HOEHLE.helligkeit, m)
-		cc.Contrast = zahl(cc.Contrast, HOEHLE.kontrast, m)
-		cc.Saturation = zahl(cc.Saturation, HOEHLE.saettigung, m)
+		cc.TintColor = cc.TintColor:Lerp(werte.tint, m)
+		cc.Brightness = zahl(cc.Brightness, werte.helligkeit, m)
+		cc.Contrast = zahl(cc.Contrast, werte.kontrast, m)
+		cc.Saturation = zahl(cc.Saturation, werte.saettigung, m)
 	end
 	local bloom = leuchten
 	if bloom then
 		local p = puls(jetzt) * m
-		bloom.Intensity = math.min(1, zahl(bloom.Intensity, HOEHLE.leuchten, m) + PULS_LEUCHTEN * p)
-		bloom.Size = zahl(bloom.Size, HOEHLE.leuchtGroesse, m) + PULS_GROESSE * p
-		bloom.Threshold = zahl(bloom.Threshold, HOEHLE.leuchtSchwelle, m) - PULS_SCHWELLE * p
+		bloom.Intensity = math.min(1, zahl(bloom.Intensity, werte.leuchten, m) + PULS_LEUCHTEN * p)
+		bloom.Size = zahl(bloom.Size, werte.leuchtGroesse, m) + PULS_GROESSE * p
+		bloom.Threshold = zahl(bloom.Threshold, werte.leuchtSchwelle, m) - PULS_SCHWELLE * p
 	end
-	Lighting.Ambient = Lighting.Ambient:Lerp(HOEHLE.umgebung, m)
-	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(HOEHLE.draussen, m)
-	Lighting.ExposureCompensation = zahl(Lighting.ExposureCompensation, HOEHLE.belichtung, m)
+	Lighting.Ambient = Lighting.Ambient:Lerp(werte.umgebung, m)
+	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(werte.draussen, m)
+	Lighting.ExposureCompensation = zahl(Lighting.ExposureCompensation, werte.belichtung, m)
 	-- Dunst: wendeAn schreibt vorher die Tageswerte, beim Hinausgehen kommen sie also von selbst zurück
 	local d = atmosphaere
 	if d then
-		d.Color = d.Color:Lerp(HOEHLE.dunstFarbe, m)
-		d.Density = zahl(d.Density, HOEHLE.dunstDichte, m)
-		d.Haze = zahl(d.Haze, HOEHLE.dunst, m)
-		d.Glare = zahl(d.Glare, HOEHLE.glanz, m)
+		d.Color = d.Color:Lerp(werte.dunstFarbe, m)
+		d.Density = zahl(d.Density, werte.dunstDichte, m)
+		d.Haze = zahl(d.Haze, werte.dunst, m)
+		d.Glare = zahl(d.Glare, werte.glanz, m)
 	end
 	-- Umgebungs-Spiegelung: Werte von draußen merken und beim Hinausgehen zurückgeben
 	local basis = umweltBasis
@@ -597,8 +647,8 @@ local function mischeHoehle(m: number, jetzt: number)
 		umweltBasis = basis
 	end
 	local b = basis :: { glanz: number, licht: number }
-	Lighting.EnvironmentSpecularScale = zahl(b.glanz, HOEHLE.umweltGlanz, m)
-	Lighting.EnvironmentDiffuseScale = zahl(b.licht, HOEHLE.umweltLicht, m)
+	Lighting.EnvironmentSpecularScale = zahl(b.glanz, werte.umweltGlanz, m)
+	Lighting.EnvironmentDiffuseScale = zahl(b.licht, werte.umweltLicht, m)
 end
 
 local function umweltZurueck()
@@ -670,10 +720,14 @@ local function wendeAn(uhr: number)
 	Lighting.ExposureCompensation = zahl(a.belichtung, b.belichtung, t)
 	Lighting.Brightness = zahl(a.lichtStaerke, b.lichtStaerke, t)
 
-	-- Höhlenstimmung obendrauf (weich ein- und ausgeblendet)
+	-- Höhlen- und Grubenstimmung obendrauf (weich ein- und ausgeblendet)
+	if grube > 0 then
+		mischeHoehle(weich(grube), os.clock(), GRUBE)
+	end
 	if hoehle > 0 then
 		mischeHoehle(weich(hoehle), os.clock())
-	else
+	end
+	if hoehle <= 0 and grube <= 0 then
 		umweltZurueck()
 	end
 end

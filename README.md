@@ -57,8 +57,9 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   und Helm nehmen. Dann läuft eine Uhr: Du hast 3 Minuten, um so viel Erz wie möglich abzubauen. Im
   Stollen die markierte Erzader hauen; wie viele Schläge es braucht, hängt vom Erz (Kupfer, Eisen, Gold,
   Gelee-Kristall) und von der Hacke ab. Der Brocken springt in den Bauch; mit vollem Bauch (3 Brocken)
-  zur Lore am Eingang und abladen. Die Mine hat den Erzgang, den Nordstollen und die Tiefe Kammer
-  (viel Gold). Die Kristallhöhle ist mit einem Gitter verschlossen, bis man insgesamt 25 Erz abgebaut
+  zur Lore am Eingang und abladen. Die Mine ist stockdunkel: Nur die eigene Helmlampe leuchtet einen
+  kleinen Kreis um den Glibb aus (jeder sieht nur seine eigene). Sie hat den Erzgang, den Nordstollen
+  (lang und abschüssig) und die Tiefe Kammer (viel Gold). Die Kristallhöhle ist mit einem Gitter verschlossen, bis man insgesamt 25 Erz abgebaut
   hat; dort gibt es die wertvollen Gelee-Kristalle. In der Schmiede vor dem Bergwerk verbessert man die
   Spitzhacke mit Perlen. Ist die Zeit um, gibt es die Bilanz und für einen neuen Rekord einen Bonus; Erz,
   das noch im Bauch ist, zählt nicht. Ist die Lore voll, rollt sie zum Auskippen hinaus. Wer umplumpst,

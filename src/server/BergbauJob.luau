@@ -858,7 +858,8 @@ local function baueHackeFuer(player: Player): Model
 	return m
 end
 
--- Grubenhelm: gelbe Kappe (Ellipsoid), Krempe, Lampe mit Licht vorn. Alles an die Kappe geschweißt.
+-- Grubenhelm: gelbe Kappe (Ellipsoid), Krempe, Lampe vorn (das Licht macht Stimmung.luau lokal).
+-- Alles an die Kappe geschweißt.
 local function baueHelm(): Model
 	local m = Instance.new("Model")
 	m.Name = "Grubenhelm"
@@ -897,12 +898,7 @@ local function baueHelm(): Model
 	local lampe =
 		jobTeil("Lampe", Enum.PartType.Cylinder, Vector3.new(0.3, 0.62, 0.62), FARBE.Lampe, Enum.Material.Neon)
 	dazu(lampe, CFrame.new(0, 0.1, -1.48) * CFrame.Angles(0, math.rad(90), 0))
-	local licht = Instance.new("PointLight")
-	licht.Range = 14
-	licht.Brightness = 1
-	licht.Color = FARBE.Licht
-	licht.Shadows = false
-	licht.Parent = lampe
+	-- Kein Licht vom Server: Die Helmlampe leuchtet nur auf dem eigenen Bildschirm (Stimmung.luau)
 	m.PrimaryPart = kappe
 	return m
 end
