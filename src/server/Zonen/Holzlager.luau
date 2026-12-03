@@ -40,7 +40,7 @@ local ZUGANG = { x0 = -446, z0 = -562, x1 = -432, z1 = -548 }
 
 -- Grundflächen der Bauten mit dem Rand, in den kein Baum fallen darf
 local BAUTEN = {
-	{ name = "Huette", x0 = -446, z0 = -632.5, x1 = -434, z1 = -620.5, rand = 1.5 }, -- samt Vordach
+	{ name = "Huette", x0 = -449, z0 = -634.5, x1 = -431, z1 = -620.5, rand = 1.5 }, -- samt Vordach
 	{ name = "Hackklotz", x0 = -437.1, z0 = -617.1, x1 = -434.9, z1 = -614.9, rand = 1 },
 	{ name = "Holzplatz", x0 = -461, z0 = -603, x1 = -451, z1 = -593, rand = 2 },
 	{ name = "Platz", x0 = -449, z0 = -618, x1 = -428, z1 = -592, rand = 0 },
@@ -79,7 +79,7 @@ local ABLAGE = { x = -456, z = -598 } -- Holzplatz
 local LIEGEMITTE_AXT = 22
 local WINKEL_SCHRITT = 15 -- Kandidaten für die Fallrichtung (Grad)
 
-local HUETTE = { x0 = -446, z0 = -632.5, x1 = -434, z1 = -623.5, vordach = -620.5 }
+local HUETTE = { x0 = -449, z0 = -634.5, x1 = -431, z1 = -623.5, vordach = -620.5 }
 local TOR_Z = -556
 local TOR_X = { -443.6, -436.4 }
 local WEG = { x0 = -442, z0 = -592, x1 = -438, z1 = -548 }
@@ -452,7 +452,7 @@ local function bauHuette(parent: Instance)
 	local tief, hoch = bodenSpanne(H.x0, H.z0, H.x1, H.vordach)
 	local yU = hoch + 0.3 -- Unterkante des Bodens
 	local yF = yU + 0.3 -- Oberkante des Bodens
-	local wandH = 6.5
+	local wandH = 8.5
 	local yW = yF + wandH -- Oberkante der Wände
 	local mx, mz = (H.x0 + H.x1) / 2, (H.z0 + H.z1) / 2
 	local D = 0.4 -- Wanddicke
@@ -476,8 +476,8 @@ local function bauHuette(parent: Instance)
 		m
 	)
 
-	-- Rückwand und Vorderwand mit Tür (x -440,6 … -438,6, 5,4 hoch)
-	local tuerX0, tuerX1, tuerH = -440.6, -438.6, 5.4
+	-- Rückwand und Vorderwand mit breiter Tür (x -443 … -437, 7 hoch): man geht bequem hinein zur Werkbank
+	local tuerX0, tuerX1, tuerH = -443, -437, 7
 	block("Rueckwand", Vector3.new(H.x0, yF, H.z0), Vector3.new(H.x1, yW, H.z0 + D), table.clone(wand), m)
 	block("Vorderwand", Vector3.new(H.x0, yF, H.z1 - D), Vector3.new(tuerX0, yW, H.z1), table.clone(wand), m)
 	block("Vorderwand", Vector3.new(tuerX1, yF, H.z1 - D), Vector3.new(H.x1, yW, H.z1), table.clone(wand), m)
@@ -539,7 +539,7 @@ local function bauHuette(parent: Instance)
 	}, m)
 
 	-- Vordach auf zwei Pfosten
-	local yV = yF + 5.9
+	local yV = yF + 7.9
 	teil({
 		Name = "Vordach",
 		Size = Vector3.new(H.x1 - H.x0, 0.3, H.vordach - H.z1),
@@ -547,7 +547,7 @@ local function bauHuette(parent: Instance)
 		Color = FARBE.DachDunkel,
 		Material = Enum.Material.WoodPlanks,
 	}, m)
-	for _, x in { -445.6, -434.4 } do
+	for _, x in { H.x0 + 0.4, H.x1 - 0.4 } do
 		local z = -620.8
 		local unten = boden(x, z) - 0.2
 		local oben = yV - 0.15
@@ -561,8 +561,8 @@ local function bauHuette(parent: Instance)
 	end
 	local schild = deko({
 		Name = "Schild",
-		Size = Vector3.new(4, 0.9, 0.15),
-		CFrame = CFrame.new(mx, yV + 0.6, H.vordach - 0.15),
+		Size = Vector3.new(5, 1.1, 0.15),
+		CFrame = CFrame.new(mx, yV + 0.7, H.vordach - 0.15),
 		Color = FARBE.Schild,
 		Material = Enum.Material.Wood,
 	}, m)
@@ -574,14 +574,14 @@ local function bauHuette(parent: Instance)
 		Name = "Laterne",
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(0.6, 0.6, 0.6),
-		CFrame = CFrame.new(-437.9, yF + 4.4, H.z1 + 0.35),
+		CFrame = CFrame.new(-436.2, yF + 5.4, H.z1 + 0.35),
 		Color = FARBE.Lampe,
 	}, m)
 	nachtlicht(lampe, 20)
 	deko({
 		Name = "Halter",
 		Size = Vector3.new(0.15, 0.15, 0.4),
-		CFrame = CFrame.new(-437.9, yF + 4.75, H.z1 + 0.2),
+		CFrame = CFrame.new(-436.2, yF + 5.75, H.z1 + 0.2),
 		Color = FARBE.Metall,
 	}, m)
 	return yF
@@ -594,10 +594,10 @@ local function bauHuettenKram(parent: Instance, yF: number)
 	local H = HUETTE
 	local holz = { Color = FARBE.Holz, Material = Enum.Material.Wood }
 
-	-- Bank (x -444 … -441, z -622,6 … -621,6)
-	local gb = boden(-442.5, -622.1)
-	block("Bank", Vector3.new(-444, gb + 0.95, -622.6), Vector3.new(-441, gb + 1.25, -621.6), table.clone(holz), m)
-	for _, x in { -443.6, -441.4 } do
+	-- Bank (x -448 … -445, z -622,6 … -621,6), links neben der Tür
+	local gb = boden(-446.5, -622.1)
+	block("Bank", Vector3.new(-448, gb + 0.95, -622.6), Vector3.new(-445, gb + 1.25, -621.6), table.clone(holz), m)
+	for _, x in { -447.6, -445.4 } do
 		local bein = table.clone(holz)
 		bein.Name = "Bankbein"
 		bein.Size = Vector3.new(0.3, 1.15, 0.8)
@@ -605,9 +605,9 @@ local function bauHuettenKram(parent: Instance, yF: number)
 		deko(bein, m)
 	end
 
-	-- Sägebock (x -438,2 … -435,8, z -622,6 … -621,4): zwei gekreuzte Beinpaare
-	local gs = boden(-437, -622)
-	for _, x in { -437.8, -436.2 } do
+	-- Sägebock (x -434,2 … -431,8, z -622,6 … -621,4), rechts neben der Tür: zwei gekreuzte Beinpaare
+	local gs = boden(-433, -622)
+	for _, x in { -433.8, -432.2 } do
 		for _, seite in { -1, 1 } do
 			local bein = table.clone(holz)
 			bein.Name = "Saegebock"
@@ -622,14 +622,14 @@ local function bauHuettenKram(parent: Instance, yF: number)
 	deko({
 		Name = "Axtbrett",
 		Size = Vector3.new(3, 1.4, 0.15),
-		CFrame = CFrame.new(-443.5, yF + 3.6, zw),
+		CFrame = CFrame.new(-446.5, yF + 3.6, zw),
 		Color = FARBE.Planke,
 		Material = Enum.Material.Wood,
 	}, m)
 	-- Drei kleine Äxte (Maßstab 0,45, gleiche Form wie die Job-Axt), Stiel nach unten hängend,
 	-- Schneide nach +X, flach am Brett. Axt.baue geht an teil() vorbei, darum hier selbst zählen.
 	local Axt = axtModul()
-	for _, x in { -444.65, -443.65, -442.65 } do
+	for _, x in { -447.65, -446.65, -445.65 } do
 		local dekoAxt = Axt.baue(0.45, true, CFrame.new(x, yF + 2.95, zw + 0.2))
 		dekoAxt.Parent = m
 		bau.teile += Axt.TEILE_ZAHL

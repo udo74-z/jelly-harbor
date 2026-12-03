@@ -47,9 +47,10 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   Dann läuft eine Uhr (oben in der Mitte): Du hast 3 Minuten, um so viele Stämme wie möglich zu fällen
   und zum Holzplatz zu tragen. Ein Baum bekommt ein oranges Band: Hack ihn um (mit der alten Axt
   12 Hiebe), er fällt von dir weg. Mit dem Stamm auf der Schulter läufst du langsamer. Für jeden Stamm
-  gibt es Perlen. Die Stämme stapeln sich zur Pyramide 5-4-3-2-1; wer den 15. Stamm legt, bekommt den
-  Pyramiden-Bonus, dann verschwindet der Stapel und ein neuer beginnt. Ist die Zeit um, gibt es die
-  Bilanz, und wer seinen Rekord schlägt, einen Rekord-Bonus. An der Werkbank der Hütte verbessert man die
+  gibt es Perlen. Die Stämme stapeln sich zur Pyramide 5-4-3-2-1; wer in einer Runde 15 Stämme stapelt,
+  bekommt 100 Perlen Pyramiden-Bonus (bei 30 noch einmal). Ist die Zeit um, verschwinden deine Stämme
+  vom Holzplatz, es gibt die Bilanz, und wer seinen Rekord schlägt, einen Rekord-Bonus. In der Hütte
+  (breite Tür, man geht hinein) verbessert man an der Werkbank die
   Axt mit Perlen (5 Stufen bis zur Gelee-Axt: mehr Schaden, schnellere Hiebe). Wer umplumpst, lässt den
   Stamm fallen ("Stamm aufheben" nimmt ihn wieder auf die Schulter). Gefällte Bäume wachsen nach.
 - **Job Bergwerk** (Puddingvulkan): Am Südfuß des Vulkans liegt ein Bergwerk. Am Grubenhaus Spitzhacke

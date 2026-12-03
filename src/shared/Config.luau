@@ -91,12 +91,13 @@ Config.Zeitung = {
 -- Job: Holzfäller im Wackelwald (HolzJob.luau, Holzfäller-Lager in Zonen/Holzlager.luau)
 -- Am Hackklotz die Axt nehmen: Dann läuft die Uhr (Dauer). Bis sie abläuft, so viele markierte Bäume wie
 -- möglich umhacken und die Stämme zum Holzplatz tragen. Dort stapeln sie sich zur Pyramide 5-4-3-2-1
--- (15 Stämme); wer den letzten Stamm auflegt, bekommt den Pyramiden-Bonus, dann wird der Stapel abgeholt.
+-- (15 Stämme). Wer in einer Runde 15 Stämme gestapelt hat, bekommt den Pyramiden-Bonus (bei 30 wieder).
+-- Ist die Zeit um, verschwinden die eigenen Stämme vom Holzplatz.
 -- Gefällte Bäume wachsen nach. Die Axt kann man in der Holzfäller-Hütte verbessern (Config.Werkzeuge.Axt).
 Config.Holz = {
 	Dauer = 180, -- Sekunden: so lange dauert eine Runde (Countdown ab dem Axt-Nehmen)
 	LohnProStamm = 20, -- Perlen pro abgeladenem Stamm
-	PyramideBonus = 30, -- Extra-Perlen für den, der die Pyramide (15 Stämme) fertig macht
+	PyramideBonus = 100, -- Extra-Perlen, wenn man in einer Runde 15 Stämme gestapelt hat (wieder bei 30, 45 …)
 	RekordBonus = 25, -- Extra-Perlen am Rundenende für einen neuen eigenen Rekord
 	Haerte = 12, -- so viel hält ein Baum aus (jeder Hieb zieht den Schaden der Axt ab: alte Axt 12 Hiebe)
 	TrageTempo = 0.8, -- mit einem Stamm auf der Schulter läuft man so viel langsamer (0,8 = 80 %)

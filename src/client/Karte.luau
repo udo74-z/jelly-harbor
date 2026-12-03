@@ -226,7 +226,8 @@ local function ladeJobLohn()
 	end
 	local stamm = zahl(C.Holz, "LohnProStamm")
 	if stamm then
-		local bonus = if zahl(C.Holz, "PyramideBonus") then " + Pyramiden-Bonus" else ""
+		local pyr = zahl(C.Holz, "PyramideBonus")
+		local bonus = if pyr then string.format(" + %d Bonus für 15 Stämme", pyr) else ""
 		JOB_INFO.Holz.lohn = string.format("%d Perlen pro Stamm%s", stamm, bonus)
 	end
 	-- Bergwerk: Preise je Erzsorte (Tabelle), darum "12 bis 45 Perlen pro Erz"

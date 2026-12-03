@@ -19,8 +19,10 @@
 -- C1 = Stiel-Mitte) oder beim Tragen am UpperTorso.
 -- Abgeladene Stämme (Tag HolzStapel, Modell StapelStamm): Attribute Besitzer (UserId), Platz (1 … 15) und
 -- Abholen (Serverzeit, ab der sie verschwinden). Sie stapeln sich zur Pyramide 5-4-3-2-1 (alle Spieler
--- gemeinsam). Wer den 15. Stamm auflegt, bekommt den Pyramiden-Bonus; 1,5 s später wird die ganze Pyramide
--- abgeholt und ein neuer Stapel beginnt. Die Stämme bleiben auch liegen, wenn eine Runde endet.
+-- gemeinsam). Ist die Pyramide voll, wird sie 1,5 s später abgeholt und ein neuer Stapel beginnt.
+-- Wer in einer Runde 15 Stämme gestapelt hat (dann 30, 45 …), bekommt den Pyramiden-Bonus
+-- (Config.Holz.PyramideBonus). Endet die Runde, verschwinden die eigenen Stämme vom Holzplatz; die Stämme
+-- anderer Spieler darüber rutschen nach.
 -- Baum-Attribut HiebeNoetig: so viele Hiebe braucht der reservierte Baum mit der Axt seines Besitzers.
 
 local CollectionService = game:GetService("CollectionService")
@@ -242,9 +244,10 @@ local function istUmgefallen(player: Player): boolean
 	return character ~= nil and Ragdoll.istUmgefallen(character)
 end
 
--- "(🪵 2)" für den Hinweis: so viele Stämme sind in dieser Runde schon abgeladen
+-- "(🪵 2/15)" für den Hinweis: so viele Stämme sind in dieser Runde schon abgeladen, und das nächste Bonus-Ziel
 local function zaehler(a: Auftrag): string
-	return string.format("(%s %d)", SYMBOL_STAMM, a.geschafft)
+	local ziel = (a.geschafft // 15 + 1) * 15
+	return string.format("(%s %d/%d)", SYMBOL_STAMM, a.geschafft, ziel)
 end
 
 -- HolzTraegt setzen und das Lauftempo neu rechnen (mit Stamm langsamer, Faehigkeiten.luau)
@@ -1136,6 +1139,8 @@ local PLAETZE = {
 	Vector3.new(0, 5.2, 0),
 }
 
+local STAPEL_ZIEL = 15 -- so viele eigene Stämme pro Runde bringen den Pyramiden-Bonus (bei 15, 30, 45 …)
+
 -- Lage eines Stapel-Platzes (nil, solange der Holzplatz fehlt)
 local function stapelLage(platz: number, drehung: number): CFrame?
 	local stelle, pos = ablage, ablagePos
@@ -1165,6 +1170,30 @@ local function freierPlatz(): number?
 	return nil
 end
 
+-- Löcher schließen: der Stamm auf dem höchsten Platz rutscht auf das unterste freie Loch darunter.
+-- So hängt nie ein Stamm in der Luft, wenn Stämme eines anderen Spielers verschwinden.
+local function nachrutschen()
+	while true do
+		local loch = freierPlatz()
+		local oben: StapelStamm? = nil
+		for _, e in stapel do
+			if not e.weg and e.platz > 0 and (oben == nil or e.platz > (oben :: StapelStamm).platz) then
+				oben = e
+			end
+		end
+		if not loch or not oben or oben.platz < loch then
+			return
+		end
+		local lage = stapelLage(loch, oben.drehung)
+		if not lage then
+			return
+		end
+		oben.platz = loch
+		stammHinlegen(oben.modell, lage)
+		oben.modell:SetAttribute("Platz", loch) -- der Client pufft etwas Staub
+	end
+end
+
 -- Stämme abholen: Attribut Abholen setzen (die Clients spielen den Effekt), nach ABHOL_DAUER löschen.
 -- Ihr Platz ist sofort frei (Platz 0): Der nächste Stamm beginnt gleich die neue Pyramide unten.
 local function abholen(liste: { StapelStamm })
@@ -1181,6 +1210,7 @@ local function abholen(liste: { StapelStamm })
 	if #los == 0 then
 		return
 	end
+	nachrutschen()
 	task.delay(ABHOL_DAUER, function()
 		for _, e in los do
 			local i = table.find(stapel, e)
@@ -1304,10 +1334,12 @@ local function abladen(player: Player)
 	a.traegt = false
 	a.geschafft += 1
 	traegtSetzen(player, false)
-	local fertig = aufDenStapel(player)
+	aufDenStapel(player)
+	-- 15 eigene Stämme in dieser Runde (dann 30, 45 …): Pyramiden-Bonus
+	local fertig = a.geschafft % STAPEL_ZIEL == 0
 
 	local lohn = math.max(0, math.floor(wert("LohnProStamm", 20)))
-	local bonus = if fertig then math.max(0, math.floor(wert("PyramideBonus", 30))) else 0
+	local bonus = if fertig then math.max(0, math.floor(wert("PyramideBonus", 100))) else 0
 	PlayerData.addPerlen(player, lohn + bonus)
 	a.verdient += lohn + bonus
 	Jobs.klang(player, "StammAb", math.min(a.geschafft, MAX_STAPEL))
@@ -1316,10 +1348,19 @@ local function abladen(player: Player)
 		Jobs.klang(player, "Bonus", bonus)
 		Jobs.meldung(
 			player,
-			string.format("Die Pyramide ist fertig! +%d Perlen (davon %d Pyramiden-Bonus)", lohn + bonus, bonus)
+			string.format(
+				"%d Stämme gestapelt! +%d Perlen (davon %d Pyramiden-Bonus)",
+				a.geschafft,
+				lohn + bonus,
+				bonus
+			)
 		)
 	else
-		Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (schon %d Stämme)", lohn, a.geschafft))
+		local fehlen = STAPEL_ZIEL - a.geschafft % STAPEL_ZIEL
+		Jobs.meldung(
+			player,
+			string.format("Abgeladen! +%d Perlen (schon %d Stämme, noch %d bis zum Bonus)", lohn, a.geschafft, fehlen)
+		)
 	end
 	halteAxt(player, a, true)
 	reserviere(player, a)
@@ -1413,7 +1454,14 @@ end
 -- Räumt alles auf, was zum Auftrag gehört, und beendet den Job bei Jobs.luau.
 -- Jobs.beenden ruft abbrechen NICHT auf, darum muss das Aufräumen hier passieren.
 beenden = function(player: Player, meldung: string?)
-	-- Die abgeladenen Stämme bleiben auf der Pyramide liegen (sie gehört allen)
+	-- Die eigenen abgeladenen Stämme verschwinden vom Holzplatz (die anderer Spieler rutschen nach)
+	local eigene: { StapelStamm } = {}
+	for _, e in stapel do
+		if e.besitzer == player and not e.weg then
+			table.insert(eigene, e)
+		end
+	end
+	abholen(eigene)
 	local a = auftraege[player]
 	local frei: { Baum } = {}
 	if a then
@@ -1810,7 +1858,8 @@ end
 --   zufall: (() -> number) | false   ersetzt zufall() für Reservierung, Gummi-Wurf und Farben
 --                                    (false = zurück auf den echten Zufall; weglassen = unverändert)
 --   setzeZustand: { [number]: "Stumpf" }   Baum Nr. -> sofort Stumpf (nur Bereit-Bäume, startet nachwachsen)
---   stapelDazu: { spieler: Player, anzahl: number }   legt anzahl Stämme (1 … 15) für spieler auf den Stapel
+--   stapelDazu: { spieler: Player, anzahl: number, zaehlen: boolean? }   legt anzahl Stämme (1 … 15) für spieler
+--                                    auf den Stapel (zaehlen = true: zählen für den 15-Stämme-Bonus mit)
 --                                                      (wie abladen, ohne Lohn und Bonus)
 -- Rückgabe (Kopien, nur lesen):
 --   baeume    = { { nr, zustand, besitzer (Player?), hiebe, basis, bereitAb, liegeCFrame } }
@@ -1840,8 +1889,12 @@ function HolzJob._test(optionen: { [string]: any }?): { [string]: any }?
 		end
 		local dazu = optionen.stapelDazu
 		if type(dazu) == "table" and typeof(dazu.spieler) == "Instance" and dazu.spieler:IsA("Player") then
+			local a = auftraege[dazu.spieler]
 			for _ = 1, math.clamp(math.floor(tonumber(dazu.anzahl) or 1), 1, MAX_STAPEL) do
 				aufDenStapel(dazu.spieler)
+				if dazu.zaehlen == true and a then
+					a.geschafft += 1 -- zählt für den Bonus wie ein abgeladener Stamm (ohne Lohn)
+				end
 			end
 		end
 	end
