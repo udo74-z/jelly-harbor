@@ -234,7 +234,7 @@ end
 
 -- Darf der Spieler in die Kristallhöhle? (insgesamt KristallAb Erze abgeladen)
 local function kristallOffen(player: Player): boolean
-	return Werkzeuge.zaehler(player, "ErzGesamt") >= math.max(0, wert("KristallAb", 20))
+	return Werkzeuge.zaehler(player, "ErzGesamt") >= math.max(0, wert("KristallAb", 200))
 end
 
 local function loreVoll(): number
@@ -1324,7 +1324,7 @@ local function abladen(player: Player)
 	Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (schon %d Erze)", lohn, s.abgeladen))
 	-- Gesamtzahl (gespeichert): bei KristallAb öffnet sich die Kristallhöhle (Gitter am Durchbruch, Bergbau.luau)
 	local gesamt = Werkzeuge.zaehlerDazu(player, "ErzGesamt", #arten)
-	local ab = math.max(0, wert("KristallAb", 20))
+	local ab = math.max(0, wert("KristallAb", 200))
 	if vorher < ab and gesamt >= ab then
 		Jobs.klang(player, "Bonus", 0)
 		Jobs.meldung(
@@ -1459,7 +1459,7 @@ local function zeitUm(player: Player)
 		text ..= string.format(" Dein Rekord: %d.", alt)
 	end
 	local gesamt = Werkzeuge.zaehler(player, "ErzGesamt")
-	local ab = math.max(0, wert("KristallAb", 20))
+	local ab = math.max(0, wert("KristallAb", 200))
 	if gesamt < ab then
 		text ..= string.format(" Noch %d Erz bis zur Kristallhöhle.", ab - gesamt)
 	end
