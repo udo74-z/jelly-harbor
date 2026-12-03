@@ -445,6 +445,31 @@ REZEPTE.NaviAngekommen = {
 	},
 }
 
+------------------------------------------------ Tasten-Parcours im Baumhausdorf (Tastenpfad.luau)
+-- Auf eine schwebende Taste getreten: kurzer, heller Tastatur-Klick mit einem leisen, tiefen "Tock" darunter.
+-- wert = Nummer der Taste: Jede Taste klingt ein klein wenig höher als die davor.
+REZEPTE.TasteKlick = {
+	datei = "button.wav",
+	laut = 0.3,
+	tempo = { 1.75, 1.9 },
+	abstand = 0.06,
+	ort = "Oberflaeche",
+	proWert = 0.035,
+	wertMax = 12,
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.012, tempo = 0.55, laut = 0.5, datei = "switch3.wav" } },
+	dauer = 1,
+}
+-- Auf die Leertaste (Ziel) getreten: breiter, tieferer Klick
+REZEPTE.LeertasteKlick = {
+	datei = "button.wav",
+	laut = 0.34,
+	tempo = { 1.2, 1.25 },
+	abstand = 0.3,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.02, tempo = 0.6, laut = 0.7, datei = "switch3.wav" } },
+	dauer = 1,
+}
+
 -- Nur diese Namen darf der Server über das Remote "Klang" schicken (alle anderen werden ignoriert)
 local SERVER_KLAENGE = {
 	JobStart = true,

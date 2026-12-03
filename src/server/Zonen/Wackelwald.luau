@@ -46,6 +46,21 @@ local HUETTE_H = 7
 local FEUER = { x = -600, z = -672 }
 local BRUECKE_BREITE = 4.2
 
+-- Tasten-Parcours (Runde 6, Logik in src/server/Tastenpfad.luau): Start am Ahornhaus, über die Brücke zum
+-- Buchenhaus, auf schwebenden Tasten (J E L L Y) hinüber zum Teichblick, über die Brücken zum Eichenhaus und
+-- zum Moosnest, dort auf Tasten (H A R B O R) hinauf zur Leertaste (Ziel).
+--   von, nach = Baum-Nummern (nach = nil: der Pfad führt vom Baum weg in Richtung winkel, Grad, 0 = +x)
+--   bogen = so weit wölbt sich der Pfad zur Seite (Studs, + = links in Laufrichtung)
+--   hoehen = Oberkante jeder Taste über dem Deck des Start-Baums
+local TASTE = Vector3.new(4, 1.2, 4) -- Größe einer Taste (Tastenkappe)
+local TASTEN_PFADE = {
+	{ von = 2, nach = 5, bogen = -13, text = "JELLY", hoehen = { 1.2, 2.6, 1.6, 3.2, 1.4 } },
+	{ von = 4, winkel = -20, laenge = 30, bogen = -6, text = "HARBOR", hoehen = { 1.4, 2.8, 4.2, 5.6, 7, 8.4 } },
+}
+local LEERTASTE = Vector3.new(12, 1.2, 4.5) -- Ziel: breite Leertaste nach dem letzten Pfad
+local TASTEN_START = 3 -- Start am Ahornhaus (Baum-Nummer)
+local TASTEN_REIHE = { 3, 2, 5, 1, 4 } -- Baumhäuser in der Reihenfolge des Parcours (Kontrollpunkte)
+
 ----------------------------------------------------------------------
 -- Farben
 ----------------------------------------------------------------------
@@ -412,6 +427,75 @@ function Wackelwald.plan()
 		table.insert(b.bruecken, math.atan2(-u.Z, -u.X))
 	end
 
+	-- Tasten-Parcours: Lage jeder Taste (Oberkante) auf einem Bogen von Plattformrand zu Plattformrand
+	local tasten = {}
+	local ziel = nil
+	for pfadNr, pf in TASTEN_PFADE do
+		local a = baeume[pf.von]
+		local u, laenge
+		if pf.nach then
+			local d = flach(baeume[pf.nach].mitte - a.mitte)
+			u, laenge = d.Unit, d.Magnitude - 2 * (PLATTFORM_R + 2.2)
+		else
+			u, laenge = richtungAusWinkel(math.rad(pf.winkel)), pf.laenge
+		end
+		local q = Vector3.new(u.Z, 0, -u.X) -- links in Laufrichtung (x = Osten, z = Süden)
+		local von = a.mitte + u * (PLATTFORM_R + 2.2)
+		local nach = von + u * laenge
+		local stuetz = (von + nach) / 2 + q * (pf.bogen * 2) -- Bezier-Stützpunkt (Scheitel = bogen)
+		local function kurve(t: number): Vector3
+			return von:Lerp(stuetz, t):Lerp(stuetz:Lerp(nach, t), t)
+		end
+		-- gleich weit auseinander entlang des Bogens (nicht gleiche t: am Scheitel lägen sie sonst dichter)
+		local proben, laengen = {}, { 0 }
+		for i = 0, 64 do
+			proben[i + 1] = kurve(i / 64)
+			if i > 0 then
+				laengen[i + 1] = laengen[i] + (proben[i + 1] - proben[i]).Magnitude
+			end
+		end
+		local function beiLaenge(soll: number): number
+			for i = 2, #laengen do
+				if laengen[i] >= soll then
+					local f = (soll - laengen[i - 1]) / math.max(1e-6, laengen[i] - laengen[i - 1])
+					return (i - 2 + f) / 64
+				end
+			end
+			return 1
+		end
+		local gesamt = laengen[#laengen]
+		local n = #pf.hoehen
+		for k = 1, n do
+			local anteil = if pf.nach then (k - 0.5) / n else (k - 1) / math.max(1, n - 1)
+			local t = beiLaenge(gesamt * anteil)
+			local p = kurve(t)
+			local weiter = kurve(math.min(1, t + 0.01))
+			if t >= 0.99 then
+				weiter = p + (p - kurve(t - 0.01))
+			end
+			table.insert(tasten, {
+				pfad = pfadNr,
+				nr = #tasten + 1,
+				buchstabe = string.sub(pf.text, k, k),
+				lage = Vector3.new(p.X, a.deck + pf.hoehen[k], p.Z), -- Mitte der Oberkante
+				richtung = flach(weiter - p).Unit,
+			})
+		end
+		-- Lücken im Geländer dort, wo der Pfad die Plattform verlässt bzw. erreicht (Richtung zur ersten/letzten Taste)
+		local erste, letzte = tasten[#tasten - n + 1], tasten[#tasten]
+		local zuErster = flach(erste.lage - a.mitte)
+		table.insert(a.bruecken, math.atan2(zuErster.Z, zuErster.X))
+		if pf.nach then
+			local zuLetzter = flach(letzte.lage - baeume[pf.nach].mitte)
+			table.insert(baeume[pf.nach].bruecken, math.atan2(zuLetzter.Z, zuLetzter.X))
+		else
+			-- Ziel: die Leertaste ein Stück hinter der letzten Taste, etwas höher
+			local r = letzte.richtung
+			local p = letzte.lage + r * (TASTE.Z / 2 + 2.2 + LEERTASTE.Z / 2) + Vector3.new(0, 1, 0)
+			ziel = { lage = p, richtung = r }
+		end
+	end
+
 	-- Leiter: möglichst zum Lagerfeuer, aber weg von Brücken, Wasser und Straße
 	for _, b in baeume do
 		local zuFeuer = flach(feuer - b.mitte)
@@ -467,6 +551,8 @@ function Wackelwald.plan()
 	planCache = {
 		baeume = baeume,
 		bruecken = bruecken,
+		-- Tasten-Parcours: Tasten (Oberkante), Ziel (Leertaste), Start-Baum und Reihenfolge der Baumhäuser
+		tasten = { tasten = tasten, ziel = ziel, start = TASTEN_START, reihe = TASTEN_REIHE, groesse = TASTE },
 		feuer = Vector3.new(feuer.X, boden(feuer.X, feuer.Z), feuer.Z),
 		weg = { von = wegStart, nach = wegEnde, richtung = wegRichtung },
 		steg = {
@@ -1707,6 +1793,105 @@ local function pilz(pos: Vector3, hoehe: number, dicke: number, farbe: Color3, r
 	end
 end
 
+----------------------------------------------------------------------
+-- Tasten-Parcours (Runde 6): schwebende Tasten zwischen den Baumhäusern, Start und Ziel
+----------------------------------------------------------------------
+
+-- Pastellfarben der Tastenkappen (Kappe, Rand darunter etwas dunkler)
+local TASTEN_FARBEN = {
+	Color3.fromRGB(255, 196, 214),
+	Color3.fromRGB(196, 226, 255),
+	Color3.fromRGB(255, 232, 170),
+	Color3.fromRGB(200, 240, 196),
+	Color3.fromRGB(226, 204, 255),
+	Color3.fromRGB(255, 210, 176),
+}
+
+-- Eine Taste: Sockel (mit Kollision, Tag TastenTaste) und eine etwas kleinere Kappe mit Buchstaben darauf.
+-- lage = Mitte der Oberkante, richtung = Laufrichtung. Liefert den Sockel.
+local function taste(name: string, lage: Vector3, richtung: Vector3, groesse: Vector3, farbe: Color3, text: string, m)
+	local mitte = lage - Vector3.new(0, groesse.Y / 2, 0)
+	local cf = CFrame.lookAt(mitte, mitte + richtung)
+	local sockel = teil({
+		Name = name,
+		Size = groesse,
+		CFrame = cf,
+		Color = farbe:Lerp(Color3.new(0, 0, 0), 0.25),
+		Material = Enum.Material.SmoothPlastic,
+	}, m)
+	-- Die Kappe hängt am Sockel: Der eigene Bildschirm drückt beide zusammen hinunter (src/client/Tastenpfad.luau)
+	local kappe = deko({
+		Name = "Kappe",
+		Size = Vector3.new(groesse.X - 0.5, 0.12, groesse.Z - 0.5),
+		CFrame = cf * CFrame.new(0, groesse.Y / 2 + 0.06, 0),
+		Color = farbe,
+		Material = Enum.Material.SmoothPlastic,
+	}, m)
+	kappe.Parent = sockel
+	if text ~= "" then
+		schrift(kappe, text, Color3.fromRGB(70, 60, 96), Enum.NormalId.Top)
+	end
+	return sockel
+end
+
+local function bauTastenpfad(plan, parent: Instance)
+	local T = plan.tasten
+	if not T then
+		return
+	end
+	local m = modell("TastenParcours", parent)
+	for i, k in T.tasten do
+		local farbe = TASTEN_FARBEN[(i - 1) % #TASTEN_FARBEN + 1]
+		local sockel = taste("Taste", k.lage, k.richtung, T.groesse, farbe, k.buchstabe, m)
+		sockel:SetAttribute("Nr", k.nr)
+		sockel:SetAttribute("Pfad", k.pfad)
+		sockel:SetAttribute("Buchstabe", k.buchstabe)
+		markiere(sockel, "TastenTaste")
+		hindernis(k.lage.X, k.lage.Z, 7) -- keine Waldbäume in die Tasten
+	end
+	-- Ziel: breite Leertaste mit Zielfahne
+	local z = T.ziel
+	if z then
+		local ziel = taste("Leertaste", z.lage, z.richtung, LEERTASTE, Color3.fromRGB(255, 255, 255), "ZIEL", m)
+		ziel:SetAttribute("Nr", #T.tasten + 1)
+		markiere(ziel, "TastenTaste")
+		markiere(ziel, "TastenZiel")
+		hindernis(z.lage.X, z.lage.Z, 9)
+		local q = quer(z.richtung)
+		local fuss = z.lage + q * (LEERTASTE.X / 2 - 0.6)
+		zylinder(fuss + Vector3.new(0, 3, 0), 6, 0.3, { Name = "Fahnenstange", Color = FARBE.Weiss }, m)
+		local fahne = deko({
+			Name = "Zielfahne",
+			Size = Vector3.new(0.1, 1.6, 2.6),
+			CFrame = CFrame.lookAt(fuss + Vector3.new(0, 5.1, 0), fuss + Vector3.new(0, 5.1, 0) + q)
+				* CFrame.new(0, 0, -1.35)
+				* CFrame.Angles(0, math.rad(90), 0),
+			Color = Color3.fromRGB(255, 120, 160),
+		}, m)
+		schrift(fahne, "ZIEL", FARBE.Weiss, Enum.NormalId.Right)
+		schrift(fahne, "ZIEL", FARBE.Weiss, Enum.NormalId.Left)
+	end
+	-- Start am Ahornhaus: Start-Taste neben der Brücke zum Buchenhaus, mit Schild (Prompt: Tastenpfad.luau)
+	local b = plan.baeume[T.start]
+	if b then
+		local zuNaechstem = flach(plan.baeume[T.reihe[2]].mitte - b.mitte).Unit
+		local w = math.atan2(zuNaechstem.Z, zuNaechstem.X) + math.rad(32)
+		local d = richtungAusWinkel(w)
+		local lage = b.mitte + d * (PLATTFORM_R - 2.2) + Vector3.new(0, b.deck + 0.9, 0)
+		local start =
+			taste("StartTaste", lage, -d, Vector3.new(2.6, 0.9, 2.6), Color3.fromRGB(140, 220, 160), "START", m)
+		start:SetAttribute("Baum", T.start)
+		markiere(start, "TastenStart")
+		local schild = deko({
+			Name = "ParcoursSchild",
+			Size = Vector3.new(4.2, 1.6, 0.2),
+			CFrame = CFrame.lookAt(lage + d * 1.6 + Vector3.new(0, 2.2, 0), lage + Vector3.new(0, 2.2, 0)),
+			Color = FARBE.Weiss,
+		}, m)
+		schrift(schild, "⌨ Tasten-Parcours", Color3.fromRGB(70, 60, 96), Enum.NormalId.Front)
+	end
+end
+
 local function bauPilze(plan, parent: Instance)
 	local m = modell("Pilze", parent)
 	local rand = Random.new(2024)
@@ -1837,6 +2022,9 @@ function Wackelwald.bauen(ordner: Instance)
 	end)
 	sicher("Pilze", function()
 		bauPilze(plan, zone)
+	end)
+	sicher("Tasten-Parcours", function()
+		bauTastenpfad(plan, dorf)
 	end)
 	-- Die Natur soll keine Bäume oder Büsche auf die Wege der Bewohner setzen:
 	-- kleine Hindernisse entlang naher Wegpunkt-Paare (so verbindet Bewohner.weitereGruppe die Punkte)

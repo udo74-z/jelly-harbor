@@ -70,6 +70,10 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   Kristall-Riesen, einem Kristallbaum und einem kleinen Kristallsee. Beim ersten Besuch wacht die Höhle auf
   und die Lichter gehen an, dann atmen sie langsam. Im Dunkeln leuchtet über dem eigenen Glibb eine kleine
   Laterne (jeder sieht nur seine eigene). Die sechs Kristall-Adern liegen hier im Dom.
+- **Tasten-Parcours** (Baumhausdorf im Wackelwald): Am Ahornhaus die Start-Taste drücken, dann über
+  die Hängebrücken und auf schwebenden Tasten (J E L L Y und H A R B O R) von Baumhaus zu Baumhaus bis
+  zur Leertaste. Jede Taste klickt wie eine Tastatur und sinkt kurz ein. Wer herunterfällt, macht am
+  letzten Baumhaus weiter. Im Ziel gibt es 40 Perlen, unter 75 Sekunden 20 extra (`Config.Tasten`).
 - **Ein Job auf einmal**: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst eine
   Warnung. Innerhalb von 6 Sekunden nochmal drücken wechselt den Job. Alle Löhne stehen in
   `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`, `Config.Zeitung`,
@@ -298,6 +302,7 @@ src/
   server/ZeitungJob.luau        Job Zeitungsrunde (Wackelhausen)
   server/ZeitungPlan.luau       Zeitungsrunde: welche Häuser, in welcher Reihenfolge
   server/HolzJob.luau           Job Holzfäller (Wackelwald)
+  server/Tastenpfad.luau        Tasten-Parcours im Baumhausdorf: Start, Kontrollpunkte, Sturz, Ziel, Lohn
   server/Werkzeuge.luau         Axt und Spitzhacke verbessern (Werkbank, Schmiede), Rekorde
   server/Zonen/Holzlager.luau   Holzfäller-Lager mit Hütte, Holzplatz und Baumplätzen
   server/BergbauJob.luau        Job Bergwerk (Puddingvulkan)
@@ -319,6 +324,7 @@ src/
   client/ZeitungUi.luau         Zeitungsrunde: Werfen, Zielring, Ziel-Schilder, fliegende Zeitungen
   client/Holzfaeller.luau       Holzfäller: Fall der Bäume, Arm-Schwung, Splitter
   client/Bergbau.luau           Bergwerk: Hacken-Schwung, Funken, Adern, Lore-Fahrt, Gitter der Kristallhöhle
+  client/Tastenpfad.luau        Tasten-Parcours: Tastatur-Klick, Einsinken der Tasten, Stoppuhr
   client/JobUhr.luau            Countdown der Job-Runden, Texte an Werkbank und Schmiede
   client/LobbyUi.luau           Lobby-Anzeige: Willkommen, Plätze und Countdown an Bord, Fahrt-Bildschirm
   first/Ankunft.client.luau     Zeigt den Fahrt-Bildschirm nach der Fahrt weiter, bis das Spiel geladen ist

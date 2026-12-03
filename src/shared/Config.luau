@@ -88,6 +88,16 @@ Config.Zeitung = {
 	MaxAbstand = 12, -- Studs: so nah muss man beim Holen am Zeitungsständer stehen
 }
 
+-- Tasten-Parcours im Baumhausdorf (Tastenpfad.luau): über Brücken und schwebende Tasten bis zur Leertaste.
+Config.Tasten = {
+	Lohn = 40, -- Perlen im Ziel
+	SchnellBonus = 20, -- Extra-Perlen, wenn man schneller war als SchnellUnter
+	SchnellUnter = 75, -- Sekunden
+	MinZeit = 20, -- Sekunden: schneller geht es ehrlich nicht (Schutz vor Teleport-Tricks)
+	MaxZeit = 300, -- Sekunden: danach endet der Lauf
+	Absturz = 7, -- Studs unter dem tiefsten Baumhaus-Deck: dann zurück zum letzten Baumhaus
+}
+
 -- Job: Holzfäller im Wackelwald (HolzJob.luau, Holzfäller-Lager in Zonen/Holzlager.luau)
 -- Am Hackklotz die Axt nehmen: Dann läuft die Uhr (Dauer). Bis sie abläuft, so viele markierte Bäume wie
 -- möglich umhacken und die Stämme zum Holzplatz tragen. Dort stapeln sie sich zur Pyramide 5-4-3-2-1

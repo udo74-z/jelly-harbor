@@ -24,6 +24,7 @@ local LobbyUi = require(script.Parent.LobbyUi)
 local Navi = require(script.Parent.Navi)
 local ShopUi = require(script.Parent.ShopUi)
 local Stimmung = require(script.Parent.Stimmung)
+local Tastenpfad = require(script.Parent.Tastenpfad)
 local Wackeln = require(script.Parent.Wackeln)
 local ZeitungUi = require(script.Parent.ZeitungUi)
 
@@ -57,6 +58,7 @@ local SYSTEME = {
 	{ "ZeitungUi", if inLobbyServer then nil else ZeitungUi },
 	{ "Holzfaeller", if inLobbyServer then nil else Holzfaeller },
 	{ "Bergbau", if inLobbyServer then nil else Bergbau },
+	{ "Tastenpfad", if inLobbyServer then nil else Tastenpfad },
 	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
 	{ "Karte", if inLobbyServer then nil else Karte },
