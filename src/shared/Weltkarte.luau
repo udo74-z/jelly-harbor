@@ -987,7 +987,13 @@ local BACH_PLAN = {
 	{ -250, -265 },
 }
 Weltkarte.Teich = { x = -545, z = -690, r = 42 }
-Weltkarte.BACH = { breite = 10, ufer = 9 } -- Wasserbreite und Uferböschung
+Weltkarte.BACH = {
+	breite = 10, -- Wasserbreite
+	ufer = 9, -- Uferböschung
+	-- Wehr unterhalb des Teichs (Baumhausdorf): bis hier steht das Wasser mindestens auf stau (Runde 6)
+	wehr = { x = -524, z = -610 },
+	stau = 6,
+}
 
 ----------------------------------------------------------------------
 -- Räumliches Raster für schnelle Abstandsabfragen
@@ -1050,6 +1056,25 @@ do
 		for i = 2, n - 1 do
 			werte[i] = math.min(werte[i - 1], (werte[i - 1] + werte[i] + werte[i + 1]) / 3)
 		end
+	end
+	-- Runde 6: Am Baumhausdorf staut ein kleines Wehr unterhalb des Teichs (Weltkarte.BACH.wehr) den Bach auf
+	-- BACH.stau. Sonst lag das Wasser dort 4 bis 5 Studs unter dem Ufer: Der Spiegel darf nur bergab gehen und
+	-- blieb vom tiefsten Punkt weiter oben (3,8) an flach. Oberhalb des Wehrs steht das Wasser jetzt mindestens
+	-- auf stau; wo das Ufer niedriger ist, schüttet das Gelände einen Uferdamm auf (Spiegel + 1,5). Unterhalb
+	-- des Wehrs geht es wie vorher weiter (eine kleine Stufe am Wehr).
+	do
+		local B = Weltkarte.BACH
+		local besterD, wehrI = math.huge, 0
+		for i, p in fein do
+			local d = (p[1] - B.wehr.x) ^ 2 + (p[2] - B.wehr.z) ^ 2
+			if d < besterD then
+				besterD, wehrI = d, i
+			end
+		end
+		for i = 1, wehrI do
+			werte[i] = math.max(werte[i], B.stau)
+		end
+		B.wehrIndex = wehrI
 	end
 	for i, p in fein do
 		Weltkarte.Bach[i] = Vector3.new(p[1], werte[i], p[2])

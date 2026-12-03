@@ -1496,6 +1496,46 @@ local function bauBach(plan, parent: Instance)
 		hindernis(mitte.X, mitte.Z, 5)
 	end
 
+	-- Wehr unterhalb des Teichs (Runde 6): Bohlenwand quer über den Bach, staut Teich und Bach im Dorf auf
+	-- Weltkarte.BACH.stau; unterhalb fällt das Wasser über die Kante auf den alten Stand
+	do
+		local B = Weltkarte.BACH
+		local i = B.wehrIndex
+		local bach = Weltkarte.Bach
+		if type(i) == "number" and bach[i] and bach[i + 1] then
+			local a, b = bach[i], bach[i + 1]
+			local mitte = Vector3.new((a.X + b.X) / 2, 0, (a.Z + b.Z) / 2)
+			local richtung = flach(b - a).Unit
+			local q = quer(richtung)
+			local breit = B.breite + 6
+			local oben = B.stau + 0.3
+			local unten = B.stau - 3.5
+			teil({
+				Name = "Wehr",
+				Size = Vector3.new(breit, oben - unten, 0.8),
+				CFrame = CFrame.fromMatrix(Vector3.new(mitte.X, (oben + unten) / 2, mitte.Z), q, OBEN),
+				Color = FARBE.Holz,
+				Material = Enum.Material.WoodPlanks,
+			}, m)
+			teil({
+				Name = "WehrKante",
+				Size = Vector3.new(breit + 0.4, 0.4, 1.2),
+				CFrame = CFrame.fromMatrix(Vector3.new(mitte.X, oben + 0.2, mitte.Z), q, OBEN),
+				Color = FARBE.HolzHell,
+				Material = Enum.Material.Wood,
+			}, m)
+			for _, d in { -breit / 2, -breit / 6, breit / 6, breit / 2 } do
+				local pp = mitte + q * d
+				zylinder(Vector3.new(pp.X, (oben + 0.8 + unten) / 2, pp.Z), oben + 0.8 - unten, 0.6, {
+					Name = "WehrPfahl",
+					Color = FARBE.Holz,
+					Material = Enum.Material.Wood,
+				}, m)
+			end
+			hindernis(mitte.X, mitte.Z, breit / 2)
+		end
+	end
+
 	-- Schilf an den Bachufern im Wald (abwechselnd links und rechts)
 	local bach = Weltkarte.Bach
 	local seite = 1
