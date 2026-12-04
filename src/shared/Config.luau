@@ -12,22 +12,24 @@ Config.Farben = {
 }
 
 -- Pastellfarben für die Häuser
-Config.HausFarben = {
-	Color3.fromRGB(255, 183, 178), -- Lachs
-	Color3.fromRGB(255, 218, 158), -- Aprikose
-	Color3.fromRGB(181, 234, 215), -- Mint
-	Color3.fromRGB(199, 206, 234), -- Flieder
-	Color3.fromRGB(255, 241, 168), -- Vanille
-	Color3.fromRGB(178, 221, 247), -- Himmelblau
-	Color3.fromRGB(226, 194, 255), -- Lavendel
-	Color3.fromRGB(204, 238, 170), -- Pistazie
+Config.HausFarben = { -- Stil "Bonbon-Hafen": kräftigere Pastelltöne
+	Color3.fromRGB(255, 179, 193), -- Erdbeercreme
+	Color3.fromRGB(255, 224, 138), -- Vanille
+	Color3.fromRGB(166, 236, 210), -- Minze
+	Color3.fromRGB(181, 211, 255), -- Himmelblau
+	Color3.fromRGB(217, 194, 255), -- Lavendel
+	Color3.fromRGB(255, 201, 163), -- Aprikose
+	Color3.fromRGB(200, 240, 160), -- Pistazie
+	Color3.fromRGB(255, 209, 232), -- Zuckerwatte
 }
 
 Config.DachFarben = {
-	Color3.fromRGB(214, 96, 86),
-	Color3.fromRGB(86, 120, 170),
-	Color3.fromRGB(110, 160, 120),
-	Color3.fromRGB(170, 110, 160),
+	Color3.fromRGB(255, 111, 142), -- Himbeere
+	Color3.fromRGB(90, 142, 234), -- Blaubeere
+	Color3.fromRGB(63, 191, 149), -- Minze
+	Color3.fromRGB(155, 107, 255), -- Traube
+	Color3.fromRGB(242, 169, 59), -- Karamell
+	Color3.fromRGB(255, 138, 74), -- Orange
 }
 
 -- Geld

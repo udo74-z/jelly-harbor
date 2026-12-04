@@ -256,15 +256,12 @@ local function baue()
 	neu("UIStroke", { Color = FARBE.Lavendel, Thickness = 4 }, f)
 	fenster = f
 
-	text(
-		f,
-		{
-			Position = UDim2.fromOffset(20, 12),
-			Size = UDim2.new(0.5, -20, 0, 38),
-			Text = "Kleiderschrank",
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}
-	)
+	text(f, {
+		Position = UDim2.fromOffset(20, 12),
+		Size = UDim2.new(0.5, -20, 0, 38),
+		Text = "Kleiderschrank",
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
 	perlenText = text(f, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -70, 0, 18),

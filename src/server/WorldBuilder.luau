@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local GeleeLaterne = require(ReplicatedStorage.Shared.GeleeLaterne)
 
 local WorldBuilder = {}
 
@@ -286,20 +287,82 @@ local function strich(cf: CFrame, groesse: Vector3, parent)
 	}, parent)
 end
 
--- Laterne: Fuß, Mast, Lampenkopf (Nachtlicht), Hut. pos = Boden unter der Laterne.
+-- Gelee-Laterne: Fuß, weißer Mast, Gelee-Tropfen (Nachtlicht) mit Perle. pos = Boden unter der Laterne.
 local function laterne(pos: Vector3, parent, mitLicht: boolean)
 	local m = modell("Laterne", parent)
-	zylinder(pos + Vector3.new(0, 0.4, 0), 0.8, 1.1, { Name = "Fuss", Color = FARBE.Metall }, m)
-	zylinder(pos + Vector3.new(0, 4.6, 0), 8.4, 0.42, { Name = "Mast", Color = FARBE.Metall }, m)
-	local kopf = kugel(pos + Vector3.new(0, 9.4, 0), 1.6, {
+	zylinder(pos + Vector3.new(0, 0.4, 0), 0.8, 1.1, { Name = "Fuss", Color = GeleeLaterne.MAST }, m)
+	zylinder(pos + Vector3.new(0, 4.6, 0), 8.4, 0.38, { Name = "Mast", Color = GeleeLaterne.MAST }, m)
+	local kopf = kugel(pos + Vector3.new(0, 9.6, 0), 1.7, {
 		Name = "Lampe",
 		Color = FARBE.Lampe,
 		CanCollide = false,
 		CastShadow = false,
 	}, m)
 	nachtlicht(kopf, if mitLicht then 22 else nil, 1.5)
-	zylinder(pos + Vector3.new(0, 10.35, 0), 0.35, 1.9, { Name = "Hut", Color = FARBE.Metall, CanCollide = false }, m)
-	kugel(pos + Vector3.new(0, 10.75, 0), 0.5, { Name = "Spitze", Color = FARBE.Metall, CanCollide = false }, m)
+	local farbe = GeleeLaterne.kopf(kopf)
+	kugel(pos + Vector3.new(0, 3.2, 0), 0.65, { Name = "Zierring", Color = farbe, CanCollide = false }, m)
+	kugel(pos + Vector3.new(0, 10.8, 0), 0.55, {
+		Name = "Spitze",
+		Color = farbe,
+		Material = Enum.Material.Glass,
+		Transparency = GeleeLaterne.DURCHSICHT,
+		CanCollide = false,
+	}, m)
+	return m
+end
+
+-- Wimpelkette (Stil "Bonbon-Hafen") von a nach b mit Durchhang: Leine aus geraden Stücken, an jedem
+-- Stück hängt in der Mitte ein Dreieck (zwei Keile) mit der Spitze nach unten. Rein dekorativ.
+local WIMPEL_FARBEN = {
+	Color3.fromRGB(255, 111, 142),
+	Color3.fromRGB(255, 210, 58),
+	Color3.fromRGB(63, 191, 149),
+	Color3.fromRGB(90, 142, 234),
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(155, 107, 255),
+}
+local function wimpelkette(a: Vector3, b: Vector3, anzahl: number, durchhang: number, parent)
+	local m = modell("Wimpelkette", parent)
+	local function punkt(t: number): Vector3
+		return a:Lerp(b, t) - Vector3.new(0, durchhang * 4 * t * (1 - t), 0)
+	end
+	local entlang = Vector3.new(b.X - a.X, 0, b.Z - a.Z).Unit
+	local quer = Vector3.yAxis:Cross(entlang)
+	local w = math.min(1.3, (b - a).Magnitude / anzahl * 0.75)
+	local h = w * 1.3
+	for i = 1, anzahl do
+		local p0, p1 = punkt((i - 1) / anzahl), punkt(i / anzahl)
+		local l = (p1 - p0).Magnitude
+		local leine = CFrame.lookAt((p0 + p1) / 2, p1) * CFrame.Angles(0, math.pi / 2, 0)
+		teil({
+			Name = "Leine",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(l, 0.08, 0.08),
+			CFrame = leine,
+			Color = FARBE.Weiss,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+		}, m)
+		-- Dreieck: lokal Z entlang der Leine, Y oben; zwei rechtwinklige Hälften (Keile)
+		local r = CFrame.fromMatrix((p0 + p1) / 2, quer, Vector3.yAxis)
+		local farbe = WIMPEL_FARBEN[(i - 1) % #WIMPEL_FARBEN + 1]
+		for _, seite in { 1, -1 } do
+			local dreh = if seite == 1 then CFrame.Angles(math.pi, 0, 0) else CFrame.Angles(0, 0, math.pi)
+			keil({
+				Name = "Wimpel",
+				Size = Vector3.new(0.06, h, w / 2),
+				CFrame = r * CFrame.new(0, -h / 2 - 0.04, seite * w / 4) * dreh,
+				Color = farbe,
+				Material = Enum.Material.Fabric,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			}, m)
+		end
+	end
 	return m
 end
 
@@ -2451,6 +2514,13 @@ local function baueFischmarkt(welt: Folder)
 	for i, x in { -12.4, 12.4 } do
 		laterne(cf.Position + cf:VectorToWorldSpace(Vector3.new(x, 0, -9.4)), markt, i == 1)
 	end
+	wimpelkette(
+		cf.Position + cf:VectorToWorldSpace(Vector3.new(-12.4, 8.8, -9.4)),
+		cf.Position + cf:VectorToWorldSpace(Vector3.new(12.4, 8.8, -9.4)),
+		11,
+		1,
+		markt
+	)
 
 	schwebeSchild(theke, "Fischmarkt\n(Job bald verfügbar)", 9, 150, 240, 64)
 	hindernis(pos)
@@ -3098,6 +3168,13 @@ local function baueHafen(welt: Folder)
 	end
 	laterne(Vector3.new(-28.6, HAFENPLATZ_OBEN, 255.8), hafen, true)
 	laterne(Vector3.new(28.6, HAFENPLATZ_OBEN, 255.8), hafen, false)
+	wimpelkette(
+		Vector3.new(-28.6, HAFENPLATZ_OBEN + 8.8, 255.8),
+		Vector3.new(28.6, HAFENPLATZ_OBEN + 8.8, 255.8),
+		22,
+		1.6,
+		hafen
+	)
 	laterne(Vector3.new(7.2, STEG_OBEN, 272), hafen, true)
 	laterne(Vector3.new(-7.2, STEG_OBEN, 292), hafen, false)
 	laterne(Vector3.new(7.2, STEG_OBEN, 326), hafen, true)

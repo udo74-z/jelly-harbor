@@ -15,6 +15,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
+local GeleeLaterne = require(ReplicatedStorage.Shared.GeleeLaterne)
 
 local Strassen = {}
 
@@ -1537,20 +1538,20 @@ local function stoertBei(x: number, z: number, L, abstand: number): boolean
 	return false
 end
 
--- Pastell-Laterne mit gebogenem Arm. fuss = Boden, zurStrasse = waagrechte Richtung zum Kopf.
+-- Gelee-Laterne: schlanker weißer Mast, oben ein Gelee-Tropfen in Bonbonfarbe mit kleiner Perle darauf
+-- (GeleeLaterne.luau). fuss = Boden, zurStrasse = waagrechte Richtung zur Straße.
 local function laterne(fuss: Vector3, zurStrasse: Vector3, parent: Instance, gewicht: number, hoehe: number?)
 	local m = modellNeu("Laterne", parent)
-	local H = hoehe or 10
+	local H = (hoehe or 10) - 1
 	local u = flach(zurStrasse).Unit
-	saeule("Sockel", fuss - Vector3.new(0, 0.4, 0), 1.3, 1.3, FARBE.Laterne, nil, m)
-	saeule("Mast", fuss + Vector3.new(0, 0.9, 0), H - 0.9, 0.5, FARBE.LaterneHell, nil, m)
-	kugel("Zierring", 0.8, fuss + Vector3.new(0, 3.2, 0), FARBE.Laterne, nil, m, true)
-	kugel("Knauf", 0.75, fuss + Vector3.new(0, H + 0.25, 0), FARBE.Laterne, nil, m, true)
-	local armEnde = fuss + u * 2.6 + Vector3.new(0, H - 0.1, 0)
-	stab("Arm", fuss + Vector3.new(0, H - 0.6, 0), armEnde, 0.3, FARBE.Laterne, nil, m, true, 0.1)
-	local kopfMitte = armEnde - Vector3.new(0, 1.05, 0)
-	saeule("Hut", kopfMitte + Vector3.new(0, 0.55, 0), 0.4, 1.9, FARBE.Laterne, nil, m, true)
-	local kopf = kugel("Lampe", 1.5, kopfMitte, FARBE.Lampe, nil, m, true)
+	saeule("Sockel", fuss - Vector3.new(0, 0.4, 0), 1.1, 1.2, GeleeLaterne.MAST, nil, m)
+	saeule("Mast", fuss + Vector3.new(0, 0.7, 0), H - 0.7, 0.4, GeleeLaterne.MAST, nil, m)
+	-- Tropfen leicht zur Straße versetzt
+	local kopf = kugel("Lampe", 1.7, fuss + Vector3.new(0, H + 0.95, 0) + u * 0.15, FARBE.Lampe, nil, m, true)
+	local farbe = GeleeLaterne.kopf(kopf)
+	kugel("Zierring", 0.7, fuss + Vector3.new(0, 3, 0), farbe, nil, m, true)
+	local perle = kugel("Perle", 0.55, kopf.Position + Vector3.new(0, 1.2, 0), farbe, Enum.Material.Glass, m, true)
+	perle.Transparency = GeleeLaterne.DURCHSICHT
 	lampenKopf(kopf, gewicht)
 	return m
 end
@@ -2729,6 +2730,9 @@ local function verteileLichter()
 		l.Shadows = false
 		l.Enabled = false -- tagsüber aus, die Atmosphäre schaltet nachts ein
 		l.Parent = p
+		if p.Name == "Lampe" and p.Material == Enum.Material.Glass then
+			GeleeLaterne.lichtFarbe(p) -- Gelee-Laterne: Licht in ihrer Farbe
+		end
 		zaehler.lichter += 1
 	end
 	local gruppen = { [3] = {}, [2] = {}, [1] = {} }

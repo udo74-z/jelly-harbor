@@ -24,6 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
+local GeleeLaterne = require(ReplicatedStorage.Shared.GeleeLaterne)
 
 local Wackelhausen = {}
 
@@ -56,14 +57,14 @@ do
 	end
 end
 
--- Dachfarben: etwas kräftiger als die Fassaden, aber weich
+-- Dachfarben: kräftige Bonbonfarben (Stil "Bonbon-Hafen")
 local DACH_FARBEN = {
-	Color3.fromRGB(204, 112, 122), -- Himbeere
-	Color3.fromRGB(112, 140, 192), -- Taubenblau
-	Color3.fromRGB(118, 170, 140), -- Salbei
-	Color3.fromRGB(162, 120, 176), -- Pflaume
-	Color3.fromRGB(212, 142, 102), -- Terrakotta
-	Color3.fromRGB(128, 132, 158), -- Schiefer
+	Color3.fromRGB(255, 111, 142), -- Himbeere
+	Color3.fromRGB(90, 142, 234), -- Blaubeere
+	Color3.fromRGB(63, 191, 149), -- Minze
+	Color3.fromRGB(155, 107, 255), -- Traube
+	Color3.fromRGB(242, 169, 59), -- Karamell
+	Color3.fromRGB(255, 138, 74), -- Orange
 }
 
 local TUER_FARBEN = {
@@ -531,13 +532,16 @@ local function haustuer(parent: Instance, cf: CFrame, o)
 	kugel((cf * CFrame.new(1.25, 3.4, -0.45)).Position, 0.38, { Name = "Knauf", Color = FARBE.Gold }, parent)
 	-- Vordach: ein Keil, der zur Straße hin abfällt
 	if o.vordach ~= false then
-		keil({
-			Name = "Vordach",
-			Size = Vector3.new(5.6, 1, 2.6),
-			CFrame = cf * CFrame.new(0, 8.3, -1.3),
-			Color = o.dach or FARBE.Weiss,
-			CanCollide = false,
-		}, parent)
+		-- gestreift wie eine Markise: 5 Bahnen abwechselnd Dachfarbe und Weiß
+		for k = 1, 5 do
+			keil({
+				Name = "Vordach",
+				Size = Vector3.new(1.12, 1, 2.6),
+				CFrame = cf * CFrame.new(-2.24 + (k - 1) * 1.12, 8.3, -1.3),
+				Color = if k % 2 == 1 then o.dach or DACH_FARBEN[1] else FARBE.Weiss,
+				CanCollide = false,
+			}, parent)
+		end
 		for _, s in { -1, 1 } do
 			deko({
 				Name = "Konsole",
@@ -2101,27 +2105,33 @@ local function parkbank(parent: Instance, cf: CFrame, farbe: Color3)
 	end
 end
 
--- Laterne im Park: Mast, Kopf (Nachtlicht) und Kappe. pos = Boden.
+-- Gelee-Laterne im Park: weißer Mast, Gelee-Tropfen (Nachtlicht) und Perle. pos = Boden.
 local function parklaterne(parent: Instance, pos: Vector3, mitLicht: boolean)
 	saeule(
 		pos + Vector3.new(0, 3.4, 0),
 		8,
-		0.5,
-		{ Name = "Laternenmast", Color = FARBE.Metall, CanCollide = true },
+		0.45,
+		{ Name = "Laternenmast", Color = GeleeLaterne.MAST, CanCollide = true },
 		parent
 	)
 	local kopf = kugel(
-		pos + Vector3.new(0, 8, 0),
-		1.6,
+		pos + Vector3.new(0, 8.2, 0),
+		1.7,
 		{ Name = "Laternenkopf", Color = FARBE.Lampe, CanCollide = false },
 		parent
 	)
 	nachtlicht(kopf, mitLicht, 26)
-	saeule(
-		pos + Vector3.new(0, 8.9, 0),
-		0.4,
-		1.8,
-		{ Name = "Laternenkappe", Color = FARBE.Metall, CanCollide = false },
+	local farbe = GeleeLaterne.kopf(kopf)
+	kugel(
+		pos + Vector3.new(0, 9.4, 0),
+		0.55,
+		{
+			Name = "Laternenkappe",
+			Color = farbe,
+			Material = Enum.Material.Glass,
+			Transparency = 0.2,
+			CanCollide = false,
+		},
 		parent
 	)
 end
