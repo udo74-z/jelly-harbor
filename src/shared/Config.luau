@@ -211,6 +211,19 @@ Config.UpgradePreise = { 100, 250, 500, 900, 1500 }
 -- Pro Stufe Gummi-Körper: Chance, dass das Paket beim Umplumpsen im Bauch bleibt
 Config.GummiHalteChance = 0.15
 
+-- Startziele für neue Spieler (Startziele.luau): eine kleine Karte rechts oben führt durch die ersten Minuten.
+--   1. Job annehmen (Navi führt zur Post, dort startet der Bauch-Kurier)
+--   2. Ersten Lohn verdienen -> Willkommensbonus
+--   3. Perlen für das erste Auto sparen (Fortschrittsbalken; ohne Autohaus: für das erste Upgrade)
+--   4. Das Auto im Autohaus kaufen (ohne Autohaus: eine Fähigkeit im Shop verbessern)
+-- Danach (oder nach ✕) kommt die Karte nie wieder (gespeichert im Fortschritt "Startziele").
+Config.Startziele = {
+	Aktiv = true,
+	Willkommensbonus = 100, -- Perlen nach dem ersten Lohn, damit das erste Auto in etwa 3 Minuten erreichbar ist
+	AutoPreis = 300, -- nur falls das Autohaus seinen Preis nicht selbst nennt
+	AutoName = "Tröpfchen", -- nur falls das Autohaus keinen Namen nennt
+}
+
 -- Robux-Artikel. 0 = noch nicht eingerichtet (in Studio wird der Kauf dann nur simuliert).
 -- Die IDs gibt es auf create.roblox.com bei deinem Spiel unter "Monetarisierung".
 Config.Robux = {
@@ -346,9 +359,11 @@ Config.Eis = {
 -- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner
 -- Gruppe in ein eigenes Spiel. In Studio wird die Fahrt nur nachgespielt (echte Teleports gibt es
 -- erst im veröffentlichten Spiel).
+-- Seit 2026-12-04 aus: Neue Spieler sollen sofort in der Stadt loslegen und Freunde jederzeit nachkommen
+-- können (Roblox misst, wer in der ersten Minute wieder geht). Mit true kommt die Lobby wieder.
 Config.Lobby = {
-	Aktiv = true, -- false = keine Lobby, alle landen direkt in der Stadt
-	InStudio = true, -- false = beim Testen in Studio die Lobby überspringen
+	Aktiv = false, -- false = keine Lobby, alle landen direkt in der Stadt
+	InStudio = false, -- false = beim Testen in Studio die Lobby überspringen
 	MaxSpieler = 5, -- so viele Glibbs passen auf eine Fähre und in ein Spiel
 	Faehren = 3, -- Anzahl der Fähren am Anleger
 	Wartezeit = 20, -- Sekunden vom ersten Einsteigen bis zum Ablegen

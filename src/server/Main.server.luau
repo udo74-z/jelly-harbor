@@ -32,6 +32,7 @@ local Ragdoll = require(script.Parent.Ragdoll)
 local Schatzsuche = require(script.Parent.Schatzsuche)
 local Leckereien = require(script.Parent.Leckereien)
 local Shop = require(script.Parent.Shop)
+local Startziele = require(script.Parent.Startziele)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Werkzeuge = require(script.Parent.Werkzeuge)
 local WorldBuilder = require(script.Parent.WorldBuilder)
@@ -65,6 +66,7 @@ local REMOTE_NAMEN = {
 	"Schatz", -- Schatzsuche: Lage der eigenen Schätze (Schatzsuche.luau -> Client)
 	"Kleiderschrank", -- Kleidung kaufen und anziehen (KleiderschrankUi.luau <-> Kleiderschrank.luau)
 	"Leckerei", -- Cocktailbar und Eisdiele: Karte zeigen (Server -> Client) und bestellen (Client -> Leckereien.luau)
+	"Startziel", -- Startziele für neue Spieler: ✕ gedrückt (Client -> Startziele.luau)
 }
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
@@ -158,6 +160,10 @@ if welt then
 	-- Kleiderschrank (Taste K): Kleidung, Gelee-Sorten und Gesichter für Perlen
 	starte("Kleiderschrank", function()
 		Kleiderschrank.init(remotes, Glibb)
+	end)
+	-- Zielkarte für neue Spieler: erster Job, erster Lohn mit Willkommensbonus, erstes Auto
+	starte("Startziele", function()
+		Startziele.init(remotes)
 	end)
 	starte("Bewohner", function()
 		Bewohner.init(welt, Glibb, Ragdoll)

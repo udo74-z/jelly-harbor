@@ -29,6 +29,7 @@ local Leckereien = require(script.Parent.Leckereien)
 local ShopUi = require(script.Parent.ShopUi)
 local KleiderschrankUi = require(script.Parent.KleiderschrankUi)
 local Startmusik = require(script.Parent.Startmusik)
+local Startziele = require(script.Parent.Startziele)
 local Stimmung = require(script.Parent.Stimmung)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Wackeln = require(script.Parent.Wackeln)
@@ -73,6 +74,8 @@ local SYSTEME = {
 	{ "Leckereien", if inLobbyServer then nil else Leckereien },
 	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
+	-- Zielkarte für neue Spieler (braucht die Navigation für "Hinführen")
+	{ "Startziele", if inLobbyServer then nil else Startziele },
 	{ "Karte", if inLobbyServer then nil else Karte },
 }
 for _, eintrag in SYSTEME do
