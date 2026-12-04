@@ -32,6 +32,7 @@ local Kleiderschrank = require(script.Parent.Kleiderschrank)
 local Lobby = require(script.Parent.Lobby)
 local LobbyBau = require(script.Parent.LobbyBau)
 local PlayerData = require(script.Parent.PlayerData)
+local Rennen = require(script.Parent.Rennen)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Schatzsuche = require(script.Parent.Schatzsuche)
 local Leckereien = require(script.Parent.Leckereien)
@@ -71,6 +72,7 @@ local REMOTE_NAMEN = {
 	"Leckerei", -- Cocktailbar und Eisdiele: Karte zeigen (Server -> Client) und bestellen (Client -> Leckereien.luau)
 	"Fahrzeug", -- Fahren: Hupe und Aussteigen (Client/Fahren.luau -> Fahrzeuge.luau)
 	"Autohaus", -- Autohaus: kaufen, holen, wegstellen, Lackfarbe (Client/Autohaus.luau -> Autohaus.luau)
+	"Rennen", -- Rennbahn: Ergebnis eines Rennens (Rennen.luau -> Client/Rennen.luau)
 }
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
@@ -167,6 +169,10 @@ if welt then
 	end)
 	starte("Autohaus", function()
 		Autohaus.init(welt, remotes)
+	end)
+	-- Rennbahn für Beschleunigungsrennen (die Bahn baut Zonen/Rennstrecke.luau)
+	starte("Rennen", function()
+		Rennen.init(remotes)
 	end)
 	-- Werkbänke für Axt und Spitzhacke (Holzfäller-Hütte, Schmiede am Bergwerk), Rekorde und Zähler
 	starte("Werkzeuge", Werkzeuge.init)

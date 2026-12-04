@@ -1,7 +1,7 @@
 -- Startpunkt auf dem Client: Klänge, Startmusik, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
 -- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
 -- Holzfäller-Effekte, Inselboot, Schatzsuche, Cocktailbar/Eisdiele, Mitfahren (Riesenrad, Karussell),
--- Autos (Fahren, Autohaus) und Umfallen.
+-- Autos (Fahren, Autohaus), Rennbahn und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +19,7 @@ local Fahren = require(script.Parent.Fahren)
 local Holzfaeller = require(script.Parent.Holzfaeller)
 local Inselboot = require(script.Parent.Inselboot)
 local Mitfahren = require(script.Parent.Mitfahren)
+local Rennen = require(script.Parent.Rennen)
 local Hud = require(script.Parent.Hud)
 local JobUhr = require(script.Parent.JobUhr)
 local Kamera = require(script.Parent.Kamera)
@@ -77,6 +78,7 @@ local SYSTEME = {
 	-- Fahrbare Autos und das Autohaus (Infokarte, "Meine Autos")
 	{ "Fahren", if inLobbyServer then nil else Fahren },
 	{ "Autohaus", if inLobbyServer then nil else Autohaus },
+	{ "Rennen", if inLobbyServer then nil else Rennen },
 	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
 	{ "Karte", if inLobbyServer then nil else Karte },

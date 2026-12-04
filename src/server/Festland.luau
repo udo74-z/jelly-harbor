@@ -45,6 +45,7 @@ local ORTE = {
 	"Beerenhof",
 	"Perlenbucht",
 	"Inseln",
+	"Rennstrecke",
 }
 
 -- So viele Bewohner gehen in diesen Orten spazieren (die Stadt hat ihre eigenen)

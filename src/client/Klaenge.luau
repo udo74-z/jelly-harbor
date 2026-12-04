@@ -538,6 +538,25 @@ REZEPTE.Bootshorn = {
 	folge = { { nach = 0, tempo = 1 }, { nach = 0.45, tempo = 0.84 } },
 	dauer = 3,
 }
+-- Rennbahn (Rennen.luau spielt sie selbst): Start-Ampel. Bei jedem Gelb ein kurzer Piep, bei Grün ein hoher,
+-- längerer Doppelton
+REZEPTE.AmpelPiep = {
+	datei = "electronicpingshort.wav",
+	laut = 0.26,
+	tempo = { 0.9, 0.9 },
+	abstand = 0.25,
+	ort = "Oberflaeche",
+	dauer = 1,
+}
+REZEPTE.AmpelLos = {
+	datei = "electronicpingshort.wav",
+	laut = 0.32,
+	tempo = { 1.35, 1.35 },
+	abstand = 0.5,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.09, tempo = 1, laut = 0.9 } },
+	dauer = 1,
+}
 -- Metalldetektor: kurzes Piepen, je näher am Schatz, desto höher (wert 1 .. 10)
 REZEPTE.DetektorPiep = {
 	datei = "electronicpingshort.wav",
