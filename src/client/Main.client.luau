@@ -26,6 +26,7 @@ local LobbyUi = require(script.Parent.LobbyUi)
 local Navi = require(script.Parent.Navi)
 local Schatzsuche = require(script.Parent.Schatzsuche)
 local ShopUi = require(script.Parent.ShopUi)
+local KleiderschrankUi = require(script.Parent.KleiderschrankUi)
 local Stimmung = require(script.Parent.Stimmung)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Wackeln = require(script.Parent.Wackeln)
@@ -50,6 +51,7 @@ local SYSTEME = {
 	{ "Klaenge", Klaenge },
 	{ "Hud", Hud },
 	{ "ShopUi", ShopUi },
+	{ "KleiderschrankUi", KleiderschrankUi },
 	{ "LobbyUi", LobbyUi },
 	{ "Wackeln", Wackeln },
 	{ "Effekte", Effekte },

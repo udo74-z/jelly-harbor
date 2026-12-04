@@ -148,6 +148,24 @@ function Jobs.hoechstesTempo(): number
 end
 Jobs.MAX_TEMPO = Jobs.hoechstesTempo()
 
+-- Kleidung einer Kategorie (Kleiderschrank) aus- oder wieder einblenden, z. B. Hüte unter dem Grubenhelm
+function Jobs.kleidungZeigen(character: Model?, kat: string, zeigen: boolean)
+	local koerper = character and character:FindFirstChild("GlibbKoerper")
+	if not koerper then
+		return
+	end
+	for _, teil in koerper:GetChildren() do
+		if teil:IsA("BasePart") and teil:GetAttribute("Kleidung") == kat then
+			local basis = teil:GetAttribute("KleidBasis")
+			if typeof(basis) ~= "number" then
+				basis = teil.Transparency
+				teil:SetAttribute("KleidBasis", basis)
+			end
+			teil.Transparency = if zeigen then basis :: number else 1
+		end
+	end
+end
+
 -- Bauch- und Brust-Hülle der Glibb-Figur durchsichtiger machen (offen = true) oder zurückstellen.
 -- Die ursprüngliche Durchsichtigkeit merkt sich das Teil im Attribut BasisTransparenz.
 function Jobs.bauchFenster(character: Model?, offen: boolean)
@@ -155,9 +173,16 @@ function Jobs.bauchFenster(character: Model?, offen: boolean)
 	if not koerper then
 		return
 	end
-	for _, name in { "Bauch", "Brust" } do
-		local teil = koerper:FindFirstChild(name)
-		if teil and teil:IsA("BasePart") then
+	-- Hüllen und darüber getragene Oberteile (Kleiderschrank), sonst sieht man das Paket nicht
+	local teile = {}
+	for _, kind in koerper:GetChildren() do
+		local kat = kind:GetAttribute("Kleidung")
+		if kind.Name == "Bauch" or kind.Name == "Brust" or kat == "Oberteil" or kat == "Hals" then
+			table.insert(teile, kind)
+		end
+	end
+	for _, teil in teile do
+		if teil:IsA("BasePart") then
 			local basis = teil:GetAttribute("BasisTransparenz")
 			if typeof(basis) ~= "number" then
 				basis = teil.Transparency

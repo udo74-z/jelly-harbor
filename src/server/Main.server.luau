@@ -24,6 +24,7 @@ local Glibb = require(script.Parent.Glibb)
 local HolzJob = require(script.Parent.HolzJob)
 local Inselboot = require(script.Parent.Inselboot)
 local KistenJob = require(script.Parent.KistenJob)
+local Kleiderschrank = require(script.Parent.Kleiderschrank)
 local Lobby = require(script.Parent.Lobby)
 local LobbyBau = require(script.Parent.LobbyBau)
 local PlayerData = require(script.Parent.PlayerData)
@@ -61,6 +62,7 @@ local REMOTE_NAMEN = {
 	"ZeitungFlug", -- Zeitungsrunde: alle Clients zeigen die fliegende Zeitung
 	"Inselboot", -- Inselboot: Ziel wählen oder aussteigen (Client -> Inselboot.luau)
 	"Schatz", -- Schatzsuche: Lage der eigenen Schätze (Schatzsuche.luau -> Client)
+	"Kleiderschrank", -- Kleidung kaufen und anziehen (KleiderschrankUi.luau <-> Kleiderschrank.luau)
 }
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
@@ -147,6 +149,10 @@ if welt then
 	starte("Shop", function()
 		Shop.init(welt, remotes)
 	end)
+	-- Kleiderschrank (Taste K): Kleidung, Gelee-Sorten und Gesichter für Perlen
+	starte("Kleiderschrank", function()
+		Kleiderschrank.init(remotes, Glibb)
+	end)
 	starte("Bewohner", function()
 		Bewohner.init(welt, Glibb, Ragdoll)
 	end)
@@ -157,6 +163,10 @@ if welt then
 end
 if lobby then
 	if modus == "Lobby" then
+		-- In der Lobby trägt jeder seine Sachen, kaufen geht nur im Spiel
+		starte("Kleiderschrank", function()
+			Kleiderschrank.nurAnzeigen(Glibb)
+		end)
 		starte("Bewohner", function()
 			Bewohner.init({
 				Ordner = lobby.Ordner,

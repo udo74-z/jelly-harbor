@@ -971,6 +971,8 @@ local function halteHelm(player: Player, s: Schicht)
 	local koerper = character:FindFirstChild("GlibbKoerper")
 	local huelle = koerper and koerper:FindFirstChild("Kopf")
 	local kopf = character:FindFirstChild("Head")
+	-- Hut oder Frisur aus dem Kleiderschrank passt nicht unter den Helm
+	Jobs.kleidungZeigen(character, "Kopf", false)
 	if huelle and huelle:IsA("BasePart") then
 		anheften(helm, kappe, "HelmWeld", huelle, HELM_C0, character)
 	elseif kopf and kopf:IsA("BasePart") then
@@ -1396,6 +1398,7 @@ beenden = function(player: Player, meldung: string?)
 		s.hacke, s.helm, s.ader = nil, nil, nil
 		local figur = s.figur
 		if figur then
+			Jobs.kleidungZeigen(figur, "Kopf", true) -- Hut aus dem Kleiderschrank wieder zeigen
 			figur:SetAttribute("ErzHacke", nil)
 		end
 	end

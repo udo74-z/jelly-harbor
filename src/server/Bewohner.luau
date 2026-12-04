@@ -21,7 +21,10 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local Kleidung = require(ReplicatedStorage.Shared.Kleidung)
 
 local Bewohner = {}
 
@@ -582,7 +585,8 @@ local function richteEin(model: Model, gruppe: Gruppe): boolean
 
 	-- Gelee-Glibb daraus machen
 	if GlibbModul and type(GlibbModul.verwandle) == "function" then
-		local ok, fehler = pcall(GlibbModul.verwandle, model, farbe)
+		-- Bewohner tragen zufällig ein paar Sachen aus dem Kleiderschrank
+		local ok, fehler = pcall(GlibbModul.verwandle, model, farbe, Kleidung.zufall(zufall))
 		if not ok then
 			warn("[Bewohner] Glibb.verwandle fehlgeschlagen: " .. tostring(fehler))
 		end

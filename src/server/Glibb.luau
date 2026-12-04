@@ -27,6 +27,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Kleidung = require(ReplicatedStorage.Shared.Kleidung)
 
 local Glibb = {}
 
@@ -165,6 +166,25 @@ local MASSE = {
 	-- aussen/vorne = Versatz gegenüber dem R15-Fuß, hebung = Abstand der Unterseite zum Boden.
 	Fuss = { groesse = Vector3.new(0.21, 0.12, 0.28), aussen = 0.03, vorne = 0.07, hebung = 0, gewicht = 0.25 },
 
+	-- Tropfen-Locke oben auf der Kopf-Hülle (Erkennungszeichen): ein schmales Ellipsoid und eine kleine
+	-- Kugel. mitte = Versatz zur Mitte der Kopf-Hülle (rechts, hoch, vorne) in H, kippung in Grad.
+	Locke = {
+		{
+			mitte = Vector3.new(0, 0.32, -0.02),
+			groesse = Vector3.new(0.14, 0.2, 0.14),
+			kippung = Vector3.new(12, 0, 10),
+		},
+		{ mitte = Vector3.new(0.035, 0.41, -0.045), groesse = Vector3.new(0.08, 0.08, 0.08), kippung = Vector3.zero },
+	},
+	LockeGewicht = 1.6, -- wackelt kräftig nach
+
+	-- Gesichter aus dem Kleiderschrank: Augen flacher (augeHoehe = Anteil der normalen Höhe), Brauen
+	-- tiefer bzw. schräger (braueV, braueDrehung je Seite: links, rechts)
+	Gesichter = {
+		cool = { augeHoehe = 0.62, braueV = 0.62, braueDrehung = { 4, 4 } },
+		frech = { augeHoehe = 1, braueV = 0.74, braueDrehung = { -6, 22 }, braueHoch = { 0, 0.08 } },
+	},
+
 	-- Falls die R15-Figur seltsame Maße liefert
 	ErsatzHoehe = 4.8,
 }
@@ -301,6 +321,7 @@ type Bau = {
 	lagen: { [BasePart]: CFrame }, -- Ruhelagen der R15-Teile relativ zum HumanoidRootPart
 	farbe: Color3,
 	huellen: { [string]: Huelle },
+	fuesse: { [number]: BasePart }, -- Stummelfüße (-1 links, 1 rechts), für Schuhe
 	anzahl: number,
 }
 
@@ -600,8 +621,9 @@ local function baueKoerper(bau: Bau, teil: (string) -> BasePart)
 	end
 end
 
--- Augen, Brauen, Mund, Bäckchen auf der Kopf-Hülle
-local function baueGesicht(bau: Bau)
+-- Augen, Brauen, Mund, Bäckchen auf der Kopf-Hülle. gesicht: nil/"normal", "cool" oder "frech".
+-- ohneBrauen: ein Hut oder eine Frisur verdeckt die Stirn.
+local function baueGesicht(bau: Bau, gesicht: string?, ohneBrauen: boolean?)
 	local kopf = bau.huellen.Kopf
 	if not kopf then
 		return
@@ -609,31 +631,49 @@ local function baueGesicht(bau: Bau)
 	local H = bau.H
 	local G = MASSE.Gesicht
 	local F = MASSE.Farben
+	local art = if gesicht then MASSE.Gesichter[gesicht] else nil
 
-	for _, seite in { -1, 1 } do
-		-- Augapfel
+	for i, seite in { -1, 1 } do
+		-- Augapfel (beim coolen Gesicht flacher: halb geschlossen)
 		local A = G.Auge
+		local augeGroesse = A.groesse
+		if art then
+			augeGroesse = Vector3.new(A.groesse.X, A.groesse.Y * art.augeHoehe, A.groesse.Z)
+		end
 		local cfAuge = aufOberflaeche(kopf.ha, seite * A.u, A.v, A.raus * H)
-		local auge, augeMesh = anGelee(bau, "Auge", kopf.teil, cfAuge, A.groesse * H, flachStil(F.Augapfel), A.gewicht)
+		local auge, augeMesh =
+			anGelee(bau, "Auge", kopf.teil, cfAuge, augeGroesse * H, flachStil(F.Augapfel), A.gewicht)
 		CollectionService:AddTag(augeMesh, "GlibbAuge")
 		augeMesh:SetAttribute("Seite", seite)
 
 		-- Pupille auf dem Augapfel, leicht zur Nase hin
 		local P = G.Pupille
-		local cfPupille = aufOberflaeche(A.groesse * (H / 2), -seite * P.u, P.v, P.raus * H)
-		local pupille = anGelee(bau, "Pupille", auge, cfPupille, P.groesse * H, flachStil(F.Pupille), 0)
+		local pupilleGroesse = P.groesse
+		if augeGroesse.Y < A.groesse.Y then
+			pupilleGroesse = Vector3.new(P.groesse.X, math.min(P.groesse.Y, augeGroesse.Y * 0.75), P.groesse.Z)
+		end
+		local cfPupille = aufOberflaeche(augeGroesse * (H / 2), -seite * P.u, P.v, P.raus * H)
+		local pupille = anGelee(bau, "Pupille", auge, cfPupille, pupilleGroesse * H, flachStil(F.Pupille), 0)
 
 		-- Glanzpunkt auf der Pupille (bei beiden Augen auf derselben Seite)
 		local L = G.Augenglanz
-		local cfGlanz = aufOberflaeche(P.groesse * (H / 2), L.u, L.v, L.raus * H)
+		local cfGlanz = aufOberflaeche(pupilleGroesse * (H / 2), L.u, L.v, L.raus * H)
 		anGelee(bau, "Augenglanz", pupille, cfGlanz, L.groesse * H, flachStil(F.Augenglanz), 0)
 
-		-- Braue
+		-- Braue (fehlt unter Hut oder Frisur)
 		local B = G.Braue
-		local cfBraue = aufOberflaeche(kopf.ha, seite * B.u, B.v, B.raus * H, seite * B.drehung, B.neigung)
-		local _, braueMesh = anGelee(bau, "Braue", kopf.teil, cfBraue, B.groesse * H, flachStil(F.Braue), 0.2)
-		CollectionService:AddTag(braueMesh, "GlibbBraue")
-		braueMesh:SetAttribute("Seite", seite)
+		if not ohneBrauen then
+			local braueV = B.v
+			local drehung = B.drehung
+			if art then
+				braueV = art.braueV + (if art.braueHoch then art.braueHoch[i] else 0)
+				drehung = art.braueDrehung[i]
+			end
+			local cfBraue = aufOberflaeche(kopf.ha, seite * B.u, braueV, B.raus * H, seite * drehung, B.neigung)
+			local _, braueMesh = anGelee(bau, "Braue", kopf.teil, cfBraue, B.groesse * H, flachStil(F.Braue), 0.2)
+			CollectionService:AddTag(braueMesh, "GlibbBraue")
+			braueMesh:SetAttribute("Seite", seite)
+		end
 
 		-- Bäckchen
 		local W = G.Baeckchen
@@ -712,13 +752,108 @@ local function baueGlieder(bau: Bau, teil: (string) -> BasePart)
 		end
 		local fussPos =
 			Vector3.new(fussX + seite * S.aussen * H, bau.boden + (S.hebung + S.groesse.Y / 2) * H, fussZ - S.vorne * H)
-		anR15(bau, "Fuss", teil(vorsilbe .. "Foot"), CFrame.new(fussPos), S.groesse * H, stil, S.gewicht)
+		bau.fuesse[seite] =
+			anR15(bau, "Fuss", teil(vorsilbe .. "Foot"), CFrame.new(fussPos), S.groesse * H, stil, S.gewicht)
+	end
+end
+
+-- Tropfen-Locke oben auf der Kopf-Hülle
+local function baueLocke(bau: Bau)
+	local kopf = bau.huellen.Kopf
+	if not kopf then
+		return
+	end
+	local H = bau.H
+	local stil = huellenStil(bau.farbe)
+	local l1, l2 = MASSE.Locke[1], MASSE.Locke[2]
+	local m1, m2 = l1.mitte * H, l2.mitte * H
+	local k = l1.kippung
+	local versatz = CFrame.new(m1.X, m1.Y, -m1.Z) * CFrame.Angles(math.rad(k.X), math.rad(k.Y), math.rad(k.Z))
+	local locke = anGelee(bau, "Locke", kopf.teil, versatz, l1.groesse * H, stil, MASSE.LockeGewicht)
+	-- die kleine Kugel hängt an der Locke selbst (Versatz relativ zur Locke)
+	local relativ = versatz:Inverse() * CFrame.new(m2.X, m2.Y, -m2.Z)
+	anGelee(bau, "Locke", locke, relativ, l2.groesse * H, stil, 0)
+end
+
+local KLEID_MATERIAL = {
+	Stoff = Enum.Material.Fabric,
+	Metall = Enum.Material.Metal,
+	Neon = Enum.Material.Neon,
+}
+
+-- Ein Kleidungsteil (Form aus KleidungDaten) an einem Träger-Teil. versatz im Raum des Trägers.
+local function kleidTeil(bau: Bau, kat: string, t: Kleidung.Teil, traeger: BasePart, versatz: CFrame)
+	local H = bau.H
+	local g = Vector3.new(t.groesse[1], t.groesse[2], t.groesse[3]) * H
+	local p: BasePart
+	if t.form == "Zylinder" then
+		-- Roblox-Zylinder liegen längs der X-Achse: hinstellen. Durchmesser groesse[1], Höhe groesse[2]
+		local zyl = Instance.new("Part")
+		zyl.Shape = Enum.PartType.Cylinder
+		zyl.Size = Vector3.new(math.max(g.Y, 0.05), math.max(g.X, 0.05), math.max(g.X, 0.05))
+		versatz *= CFrame.Angles(0, 0, math.rad(90))
+		p = zyl
+	else
+		local teilNeu = Instance.new("Part")
+		teilNeu.Size = Vector3.new(1, 1, 1)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = if t.form == "Block"
+			then Enum.MeshType.Brick
+			elseif t.form == "Keil" then Enum.MeshType.Wedge
+			else Enum.MeshType.Sphere
+		mesh.Scale = g
+		mesh.Parent = teilNeu
+		p = teilNeu
+	end
+	p.Name = "Kleid"
+	p.Color = Kleidung.farbe(t.farbe)
+	p.Material = KLEID_MATERIAL[t.mat or ""] or Enum.Material.SmoothPlastic
+	p.Transparency = t.durchsicht or 0
+	p.Reflectance = if t.mat == "Metall" then 0.15 else 0
+	p.CastShadow = false
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CFrame = traeger.CFrame * versatz
+	p:SetAttribute("GlibbTeil", true)
+	p:SetAttribute("Kleidung", kat)
+	schweisse(p, traeger, versatz, 0)
+	p.Parent = bau.ordner
+	bau.anzahl += 1
+end
+
+-- Kleidung aus dem Kleiderschrank an die Hüllen hängen (wackelt mit dem Gelee)
+local function baueKleidung(bau: Bau, nummern: { number })
+	local H = bau.H
+	for _, nr in nummern do
+		local s = Kleidung.stueck(nr)
+		if s then
+			for _, t in s.teile do
+				local d = t.dreh or { 0, 0, 0 }
+				-- Daten: vorne = +z; Roblox: vorne = -Z (Spiegelung dreht X- und Y-Drehung um)
+				local dreh = CFrame.Angles(math.rad(-d[1]), math.rad(-d[2]), math.rad(d[3]))
+				if t.an == "Fuss" then
+					for seite, fuss in bau.fuesse do
+						local v = CFrame.new(t.pos[1] * seite * H, t.pos[2] * H, -t.pos[3] * H) * dreh
+						kleidTeil(bau, s.kat, t, fuss, v)
+					end
+				else
+					local h = bau.huellen[t.an]
+					if h then
+						kleidTeil(bau, s.kat, t, h.teil, CFrame.new(t.pos[1] * H, t.pos[2] * H, -t.pos[3] * H) * dreh)
+					end
+				end
+			end
+		end
 	end
 end
 
 -- Verwandelt eine R15-Figur (Spieler oder NPC) in einen Glibb. farbe: Standard Config.Farben.Glibb.
+-- aussehen (optional): Kleidung aus dem Kleiderschrank und Gesicht (siehe Shared/Kleidung.luau).
 -- Darf mehrfach aufgerufen werden (z. B. für eine neue Farbe): die alte Hülle wird ersetzt.
-function Glibb.verwandle(character: Model, farbe: Color3?)
+function Glibb.verwandle(character: Model, farbe: Color3?, aussehen: Kleidung.Aussehen?)
 	local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 10)
 	local wurzel = character:WaitForChild("HumanoidRootPart", 5)
 	local unten = character:WaitForChild("LowerTorso", 5)
@@ -755,6 +890,7 @@ function Glibb.verwandle(character: Model, farbe: Color3?)
 		lagen = ruheLagen(character, wurzel),
 		farbe = farbeFertig,
 		huellen = {},
+		fuesse = {},
 		anzahl = 0,
 	}
 	bau.H, bau.boden = figurMasse(bau, humanoid, kopf)
@@ -769,10 +905,26 @@ function Glibb.verwandle(character: Model, farbe: Color3?)
 		return holeTeil(character, name, ersatz)
 	end
 
+	-- Was die Kleidung verdeckt (Hut über den Brauen, Frisur statt Locke)
+	local kleidung = if aussehen and type(aussehen.kleidung) == "table" then aussehen.kleidung else {}
+	local verdeckt: { [string]: boolean } = {}
+	for _, nr in kleidung do
+		local s = Kleidung.stueck(nr)
+		if s and s.verdeckt then
+			for _, was in s.verdeckt do
+				verdeckt[was] = true
+			end
+		end
+	end
+
 	baueKoerper(bau, teil)
-	baueGesicht(bau)
+	baueGesicht(bau, if aussehen then aussehen.gesicht else nil, verdeckt.Brauen)
 	baueGlieder(bau, teil)
-	if bau.anzahl > 32 then
+	if not verdeckt.Locke then
+		baueLocke(bau)
+	end
+	baueKleidung(bau, kleidung)
+	if bau.anzahl > 90 then
 		warn("[Glibb] Mehr Teile als geplant: " .. bau.anzahl)
 	end
 
@@ -784,6 +936,16 @@ end
 -- Abschnitt: Spawnen ----------------------------------------------------------------------------
 
 local beimSpawnenListe: { (Player, Model) -> () } = {}
+-- Liefert Farbe und Kleidung eines Spielers (setzt Kleiderschrank.luau), sonst Standard-Glibb
+local aussehenQuelle: ((Player) -> Kleidung.Aussehen?)? = nil
+
+local function aussehenVon(player: Player): Kleidung.Aussehen?
+	if not aussehenQuelle then
+		return nil
+	end
+	local ok, a = pcall(aussehenQuelle, player)
+	return if ok and type(a) == "table" then a else nil
+end
 
 local function beschreibung(): HumanoidDescription
 	local d = Instance.new("HumanoidDescription")
@@ -842,7 +1004,9 @@ local function neuSpawnenSpaeter(player: Player, character: Model?)
 end
 
 local function beiFigur(player: Player, character: Model)
-	local ok, fehler = pcall(Glibb.verwandle, character, Config.Farben.Glibb)
+	local aussehen = aussehenVon(player)
+	local farbe = if aussehen and aussehen.farbe then aussehen.farbe else Config.Farben.Glibb
+	local ok, fehler = pcall(Glibb.verwandle, character, farbe, aussehen)
 	if not ok then
 		warn("[Glibb] Verwandeln fehlgeschlagen: " .. tostring(fehler))
 	end
@@ -908,6 +1072,27 @@ local function spielerDazu(player: Player)
 		end
 	end)
 	task.spawn(spawne, player)
+end
+
+-- Kleiderschrank: Quelle für Farbe und Kleidung der Spieler
+function Glibb.setzeAussehenQuelle(fn: (Player) -> Kleidung.Aussehen?)
+	aussehenQuelle = fn
+end
+
+-- Die aktuelle Figur eines Spielers neu einkleiden (nach dem Umziehen im Kleiderschrank).
+-- true, wenn es geklappt hat.
+function Glibb.neuEinkleiden(player: Player): boolean
+	local character = player.Character
+	if not character or character:GetAttribute("Glibb") ~= true then
+		return false
+	end
+	local aussehen = aussehenVon(player)
+	local farbe = if aussehen and aussehen.farbe then aussehen.farbe else Config.Farben.Glibb
+	local ok, fehler = pcall(Glibb.verwandle, character, farbe, aussehen)
+	if not ok then
+		warn("[Glibb] Neu einkleiden fehlgeschlagen: " .. tostring(fehler))
+	end
+	return ok
 end
 
 -- Registriert eine Funktion, die bei jedem (Neu-)Spawn eines Glibbs aufgerufen wird
