@@ -2037,7 +2037,7 @@ end
 
 local RAD_X, RAD_Z = -652, 368 -- Mitte des Rads (in X/Z)
 local RAD_R = 27 -- Radius bis zu den Gondel-Aufhängungen (Durchmesser 54)
-local RAD_Y = PROMENADE_Y + 36 -- Höhe der Achse
+local RAD_Y = PROMENADE_Y + 39 -- Höhe der Achse (hoch genug, dass die großen Gondeln über dem Podest hängen)
 local RAD_GRAD = 6 -- Grad pro Sekunde (eine Runde pro Minute)
 local RAD_SPEICHEN = 12 -- = Anzahl der Gondeln
 local RAD_KRANZ_Z = 3 -- Abstand der beiden Radkränze von der Mitte (in Z)
@@ -2057,6 +2057,57 @@ local function setzeDrehung(modell, mitte: Vector3, achse: Vector3, grad: number
 	markiere(modell, "Dreht")
 end
 Perlenbucht.setzeDrehung = setzeDrehung
+
+-- Ein Sitz zum Mitfahren (siehe src/server/Fahrgeschaefte.luau): echter Seat im drehenden Model, mit Prompt.
+-- Man setzt sich nur über den Prompt, nicht durch Berühren (der Server kennt nur die Bau-Lage des Sitzes).
+-- sprungBisY: optional, höchste Sitz-Höhe, bei der man noch abspringen darf (src/client/Mitfahren.luau).
+local function mitfahrSitz(
+	eltern: Instance,
+	cf: CFrame,
+	groesse: Vector3,
+	farbe: Color3,
+	sichtbar: boolean,
+	fahrt: string,
+	aktion: string,
+	nah: Vector3,
+	nahRadius: number,
+	reichweite: number,
+	sprungBisY: number?
+): Seat
+	local s = Instance.new("Seat")
+	s.Name = "Sitz"
+	s.Anchored = true
+	s.Size = groesse
+	s.CFrame = cf
+	s.Color = farbe
+	s.Material = M.SmoothPlastic
+	s.TopSurface = Enum.SurfaceType.Smooth
+	s.BottomSurface = Enum.SurfaceType.Smooth
+	s.CanCollide = false
+	s.CanTouch = false -- niemand setzt sich aus Versehen, nur über den Prompt
+	s.CastShadow = false
+	if not sichtbar then
+		s.Transparency = 1
+	end
+	s:SetAttribute("Fahrt", fahrt)
+	s:SetAttribute("Nah", nah)
+	s:SetAttribute("NahRadius", nahRadius)
+	if sprungBisY then
+		s:SetAttribute("SprungBisY", sprungBisY)
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Einsteigen"
+	prompt.ActionText = aktion
+	prompt.ObjectText = fahrt
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = reichweite
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = s
+	s.Parent = eltern
+	markiere(s, "Mitfahrsitz")
+	return s
+end
 
 local function baueRiesenrad(K)
 	local B = K.B
@@ -2091,7 +2142,7 @@ local function baueRiesenrad(K)
 			B:stab(gestell, "Bein", fuss, oben, 1.6, F.weiss, M.SmoothPlastic, "Block", true)
 		end
 		for _, h in { 12, 24 } do
-			local breite = 20 * (1 - h / 36)
+			local breite = 20 * (1 - h / (RAD_Y - y))
 			B:stab(
 				gestell,
 				"Riegel",
@@ -2108,7 +2159,7 @@ local function baueRiesenrad(K)
 	for _, sx in { -1, 1 } do
 		-- nur tief unten: weiter oben würden Speichen und Gondeln durch die Strebe fahren
 		for _, h in { 4 } do
-			local x = RAD_X + sx * 20 * (1 - h / 36)
+			local x = RAD_X + sx * 20 * (1 - h / (RAD_Y - y))
 			B:stab(
 				gestell,
 				"Querstrebe",
@@ -2348,15 +2399,18 @@ local function baueRiesenrad(K)
 			F.metall,
 			M.Metal
 		)
-		B:teil(g, "Dach", "Ei", Vector3.new(5, 1.5, 4.2), bei(-2), farbe)
-		B:teil(g, "Haube", "Ei", Vector3.new(4.2, 3.4, 3.8), bei(-3.9), F.glas, M.Glass).Transparency = 0.55
-		B:teil(g, "Korb", "Ei", Vector3.new(4.6, 2.8, 4.1), bei(-5.4), farbe)
+		-- Groß genug, dass ein Glibb darin sitzen kann. Nicht tiefer als 5.2 in Z: oben im Rad hängt die
+		-- Gondel zwischen den Speichen (bei z = ±3) hindurch.
+		B:teil(g, "Dach", "Ei", Vector3.new(7, 1.8, 5.2), bei(-2.4), farbe)
+		-- Haube aus SmoothPlastic, nicht Glass: Glass würde den durchsichtigen Glibb darin verschlucken
+		B:teil(g, "Haube", "Ei", Vector3.new(6, 4.6, 4.8), bei(-4.9), F.glas, M.SmoothPlastic).Transparency = 0.75
+		B:teil(g, "Korb", "Ei", Vector3.new(6.4, 3.4, 5.2), bei(-7.2), farbe)
 		B:teil(
 			g,
 			"Band",
 			"Zylinder",
-			Vector3.new(0.35, 4.5, 4.5),
-			bei(-4.5) * CFrame.Angles(0, 0, math.pi / 2),
+			Vector3.new(0.35, 5.4, 5.4),
+			bei(-6.2) * CFrame.Angles(0, 0, math.pi / 2),
 			F.weiss
 		)
 		for _, sx in { -1, 1 } do
@@ -2364,19 +2418,36 @@ local function baueRiesenrad(K)
 				g,
 				"Stange",
 				"Zylinder",
-				Vector3.new(2.5, 0.25, 0.25),
-				bei(-3.3) * CFrame.new(sx * 1.85, 0, 0) * CFrame.Angles(0, 0, math.pi / 2),
+				Vector3.new(3.4, 0.28, 0.28),
+				bei(-4.6) * CFrame.new(sx * 2.7, 0, 0) * CFrame.Angles(0, 0, math.pi / 2),
 				F.weiss
 			)
 		end
-		local birne = B:teil(g, "Birne", "Ball", Vector3.new(0.6, 0.6, 0.6), bei(-6.9), BIRNEN[k % #BIRNEN + 1])
+		local birne = B:teil(g, "Birne", "Ball", Vector3.new(0.6, 0.6, 0.6), bei(-9.1), BIRNEN[k % #BIRNEN + 1])
 		B:nachtlicht(birne)
 		if k % 3 == 1 then
 			-- ein Glibb fährt mit
-			B:teil(g, "Fahrgast", "Ei", Vector3.new(1.8, 2, 1.6), bei(-4.4), F.glibb, M.Glass).Transparency = 0.15
-			for _, sx in { -0.4, 0.4 } do
-				B:teil(g, "Auge", "Ball", Vector3.new(0.5, 0.5, 0.5), bei(-4) * CFrame.new(sx, 0, -0.7), F.weiss)
+			B:teil(g, "Fahrgast", "Ei", Vector3.new(2.6, 2.9, 2.3), bei(-5.8), F.glibb, M.Glass).Transparency = 0.15
+			for _, sx in { -0.55, 0.55 } do
+				B:teil(g, "Auge", "Ball", Vector3.new(0.65, 0.65, 0.65), bei(-5.2) * CFrame.new(sx, 0, -1), F.weiss)
 			end
+		else
+			-- ein freier Platz: einsteigen, wenn die Gondel unten am Podest vorbeikommt
+			local sitzLage = bei(-7)
+			local unten = RAD_Y - RAD_R - 7 -- Höhe dieses Sitzes, wenn die Gondel ganz unten ist
+			mitfahrSitz(
+				g,
+				CFrame.lookAt(sitzLage.Position, sitzLage.Position + Vector3.new(0, 0, -1)), -- Blick nach Norden
+				Vector3.new(2.4, 0.5, 2.2),
+				F.weiss,
+				true,
+				"Glibberrad",
+				"Einsteigen",
+				mitte,
+				RAD_R + 16,
+				9,
+				unten + 2
+			)
 		end
 		g.PrimaryPart = aufhaengung
 		setzeSicher(g, "WorldPivot", CFrame.new(p))

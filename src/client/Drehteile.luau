@@ -365,7 +365,9 @@ function Drehteile.start()
 		eintragWeg(instanz)
 	end)
 
-	RunService.RenderStepped:Connect(proBild)
+	-- vor der Kamera bewegen: wer im Riesenrad sitzt, fährt mit (Figur am Sitz geschweißt), und die Kamera
+	-- soll schon die neue Lage sehen, sonst ruckelt das Bild
+	RunService:BindToRenderStep("Drehteile", Enum.RenderPriority.Camera.Value - 3, proBild)
 end
 
 return Drehteile
