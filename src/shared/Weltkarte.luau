@@ -1446,6 +1446,8 @@ do
 		{ id = "Autohaus", name = "Autohaus", x = -166.3, z = 96, symbol = "🚗" },
 		{ id = "Leuchtturm", name = "Leuchtturm", x = 119, z = 206, symbol = "🗼" },
 		{ id = "Hafen", name = "Hafen", x = 0, z = 300, symbol = "⚓" },
+		-- Inselboot am Westende des Querstegs bei z 300 (Inselboot.luau), fährt zu den drei Inseln
+		{ id = "Inselboot", name = "Inselboot", x = -27, z = 300, symbol = "⛵" },
 		{ id = "Fischmarkt", name = "Fischmarkt", x = -86, z = 186, symbol = "🐟" },
 		{ id = "Wackelhausen", name = "Wackelhausen", x = 340, z = -570, symbol = "🏡" },
 		{ id = "Vulkangipfel", name = "Puddingvulkan", x = V.x, z = V.z, symbol = "🌋" },

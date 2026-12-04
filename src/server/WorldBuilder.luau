@@ -2973,7 +2973,8 @@ local function baueHafen(welt: Folder)
 		pfahl(s * 21.4, 342.4)
 	end
 	-- Leitern aus dem Wasser
-	for _, l in { { 3, 345.9 }, { -32.9, 300 }, { 32.9, 300 } } do
+	-- (Am Westende des Querstegs bei z 300 legt das Inselboot an, darum hängt die Leiter dort an der Südseite.)
+	for _, l in { { 3, 345.9 }, { -19, 305.9 }, { 32.9, 300 } } do
 		local truss = Instance.new("TrussPart")
 		truss.Name = "Leiter"
 		truss.Anchored = true
@@ -3035,10 +3036,7 @@ local function baueHafen(welt: Folder)
 	kiste(CFrame.new(-26, HAFENPLATZ_OBEN, 239.5) * CFrame.Angles(0, 0.2, 0), 3, hafen)
 	kiste(CFrame.new(-22.6, HAFENPLATZ_OBEN, 239.2) * CFrame.Angles(0, -0.1, 0), 3, hafen)
 	kiste(CFrame.new(-24.4, HAFENPLATZ_OBEN + 3, 239.4) * CFrame.Angles(0, 0.35, 0), 2.4, hafen)
-	kiste(CFrame.new(-27.2, HAFENPLATZ_OBEN, 243.4) * CFrame.Angles(0, 0.5, 0), 2.2, hafen)
-	fass(Vector3.new(-27.4, HAFENPLATZ_OBEN, 247.2), hafen, Color3.fromRGB(150, 196, 226))
-	fass(Vector3.new(-24.6, HAFENPLATZ_OBEN, 247.8), hafen)
-	fass(Vector3.new(-26.6, HAFENPLATZ_OBEN, 250.3), hafen, Color3.fromRGB(240, 150, 150))
+	-- (Dahinter steht die Schatzsucher-Bude mit dem Metalldetektor, die baut Schatzsuche.luau.)
 	local anker = modell("Anker", hafen)
 	local ankerMitte = Vector3.new(-20, HAFENPLATZ_OBEN, 253)
 	teil({
@@ -3108,11 +3106,11 @@ local function baueHafen(welt: Folder)
 	zylinder(Vector3.new(-5, STEG_OBEN + 1.6, 344.2), 3.2, 0.4, { Name = "Ringpfosten", Color = FARBE.Weiss }, hafen)
 	rettungsring(CFrame.new(-5, STEG_OBEN + 2.2, 343.7) * CFrame.Angles(0, math.pi, 0), 2.2, hafen)
 
-	-- Boote und Bojen im Wasser (außerhalb der Strandstufen, Radius > 285)
+	-- Boote und Bojen im Wasser (außerhalb der Strandstufen, Radius > 285). Am Westende des Querstegs
+	-- bei z 300 liegt das Inselboot (Inselboot.luau), dort bleibt das Wasser frei.
 	local boote = {
 		{ Vector3.new(20, 0, 319), 6, Color3.fromRGB(116, 178, 236), "Wackel I" },
 		{ Vector3.new(-19.5, 0, 318), -8, Color3.fromRGB(240, 128, 128), "Plumps" },
-		{ Vector3.new(-43, 0, 302), 12, Color3.fromRGB(252, 214, 110), "Glibber" },
 		{ Vector3.new(43.5, 0, 297), -10, Color3.fromRGB(160, 214, 170), "Perle" },
 	}
 	for _, b in boote do

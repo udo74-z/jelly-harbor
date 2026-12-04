@@ -223,6 +223,18 @@ Config.Robux = {
 -- Ein kompletter Tag (Tag und Nacht) dauert so viele Sekunden
 Config.TagLaenge = 20 * 60
 
+-- Schatzsuche auf den Inseln (Schatzsuche.luau): Mit dem Inselboot vom Hafen zu den Inseln fahren, dort mit dem
+-- Metalldetektor suchen. Je näher man einem versteckten Schatz kommt, desto schneller piept er. Steht man direkt
+-- darüber, taucht eine Schatzkiste aus dem Sand auf. Jeder Glibb hat auf jeder Insel seinen eigenen Schatz.
+Config.Schatz = {
+	DetektorPreis = 150, -- Perlen für den Metalldetektor (einmal kaufen, bleibt gespeichert)
+	Lohn = 50, -- Perlen pro gefundener Schatzkiste
+	FundRadius = 3.2, -- Studs: so nah (waagrecht) muss man über dem Schatz stehen
+	Reichweite = 45, -- Studs: ab hier piept der Detektor
+	NeuNach = 3, -- Sekunden: dann liegt auf dieser Insel ein neuer Schatz (woanders)
+	MinAbstand = 22, -- Studs: so weit liegt der neue Schatz mindestens vom alten weg
+}
+
 -- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner
 -- Gruppe in ein eigenes Spiel. In Studio wird die Fahrt nur nachgespielt (echte Teleports gibt es
 -- erst im veröffentlichten Spiel).

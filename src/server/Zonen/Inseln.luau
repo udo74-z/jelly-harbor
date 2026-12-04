@@ -2,8 +2,10 @@
 --
 -- Muschelinsel: Holzsteg mit Bootsanleger, Fischerhütte mit Briefkasten 601, Palmen, Riesenmuscheln,
 --               Ruderboot.
--- Palmeninsel:  Palmen, Hängematte, Lagerfeuerstelle, Strandbar-Hütte.
--- Schatzinsel:  Schatzkiste mit leuchtenden Perlen, kleiner Leuchtturm, Schiffswrack, Flaschenpost.
+-- Palmeninsel:  Palmen, Hängematte, Lagerfeuerstelle, Strandbar-Hütte, Holzsteg mit Bootsanleger.
+-- Schatzinsel:  Schatzkiste mit leuchtenden Perlen, kleiner Leuchtturm, Schiffswrack, Flaschenpost,
+--               Holzsteg mit Bootsanleger.
+-- An den Bootsanlegern legt das Inselboot an (Lage der Stege: Shared/Inselboot.luau).
 --
 -- Die Lage der Inseln steht in Weltkarte.Inseln. Wo genau die Küste liegt, wird mit
 -- Weltkarte.hoehe gesucht (die Inseln haben eine leicht unregelmäßige Form).
@@ -11,6 +13,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local InselbootDaten = require(ReplicatedStorage.Shared.Inselboot)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Perlenbucht = require(script.Parent.Perlenbucht)
 
@@ -111,6 +114,46 @@ local function steg(B, eltern, a: Vector3, b: Vector3, breite: number, mitGelaen
 	return cf, laenge
 end
 
+-- Holzsteg mit Bootsanleger für das Inselboot (Lage aus Shared/Inselboot.luau, damit das Boot genau dort
+-- anlegt). Am Ende liegt quer der Anleger mit Pollern und einer Laterne. Liefert die Steg-Daten.
+local function bootssteg(K, eltern, id: string)
+	local st = InselbootDaten.steg(id)
+	if not st then
+		return nil
+	end
+	local B = K.B
+	steg(B, eltern, st.a, st.b, 6, true)
+	local cfEnde = st.ende
+	B:teil(
+		eltern,
+		"Anleger",
+		"Block",
+		Vector3.new(18, 0.5, 6),
+		cfEnde * CFrame.new(0, -0.25, -3),
+		F.holzHell,
+		M.WoodPlanks,
+		true
+	)
+	for _, e in { { -8.4, -0.5 }, { 8.4, -0.5 }, { -8.4, -5.5 }, { 8.4, -5.5 } } do
+		local p = cfEnde * Vector3.new(e[1], 0, e[2])
+		B:pfahl(eltern, "Pfahl", p.X, p.Z, STEG_Y + 1.4, 1, F.holzDunkel, M.Wood)
+		B:teil(
+			eltern,
+			"Pollerkappe",
+			"Ball",
+			Vector3.new(1.1, 1.1, 1.1),
+			CFrame.new(p + Vector3.new(0, 1.45, 0)),
+			F.weiss
+		)
+	end
+	B.untergrund = STEG_Y
+	Perlenbucht.laterne(B, eltern, (cfEnde * CFrame.new(-3.5, 0, -5)).Position, F.himmel, false)
+	B.untergrund = nil
+	-- Steganfang für die Natur sperren
+	table.insert(K.erg.Hindernisse, { x = st.a.X, z = st.a.Z, r = 6 })
+	return st
+end
+
 ----------------------------------------------------------------------
 -- Muschelinsel
 ----------------------------------------------------------------------
@@ -143,48 +186,16 @@ local function baueMuschelinsel(K)
 	ordner.Parent = K.ordner
 	local cx, cz = insel.x, insel.z
 
-	-- Steg nach Nordwesten (Richtung Stadt), Anfang dort, wo der Sand unter 1,8 fällt
-	local dx, dz = richtung(215)
-	local rStart = abstandBis(cx, cz, dx, dz, 1.8)
-	local rEnde = abstandBis(cx, cz, dx, dz, 0) + 26
-	for _ = 1, 15 do
-		if boden(cx + dx * rEnde, cz + dz * rEnde) < -3 then
-			break
-		end
-		rEnde += 2
+	-- Steg nach Nordwesten (Richtung Stadt) mit dem Anleger des Inselboots
+	local st = bootssteg(K, ordner, "Muschelinsel")
+	if not st then
+		return
 	end
-	local a = Vector3.new(cx + dx * rStart, STEG_Y, cz + dz * rStart)
-	local b = Vector3.new(cx + dx * rEnde, STEG_Y, cz + dz * rEnde)
-	steg(B, ordner, a, b, 6, true)
-	-- Bootsanleger: Querstück am Ende
-	local cfEnde = blickCF(b.X, STEG_Y, b.Z, dx, dz)
-	B:teil(
-		ordner,
-		"Anleger",
-		"Block",
-		Vector3.new(18, 0.5, 6),
-		cfEnde * CFrame.new(0, -0.25, -3),
-		F.holzHell,
-		M.WoodPlanks,
-		true
-	)
-	for _, e in { { -8.4, -0.5 }, { 8.4, -0.5 }, { -8.4, -5.5 }, { 8.4, -5.5 } } do
-		local p = cfEnde * Vector3.new(e[1], 0, e[2])
-		B:pfahl(ordner, "Pfahl", p.X, p.Z, STEG_Y + 1.4, 1, F.holzDunkel, M.Wood)
-		B:teil(
-			ordner,
-			"Pollerkappe",
-			"Ball",
-			Vector3.new(1.1, 1.1, 1.1),
-			CFrame.new(p + Vector3.new(0, 1.45, 0)),
-			F.weiss
-		)
-	end
-	B.untergrund = STEG_Y
-	Perlenbucht.laterne(B, ordner, (cfEnde * CFrame.new(-3.5, 0, -5)).Position, F.himmel, false)
-	B.untergrund = nil
-	-- Ruderboot längs vor dem Anleger
-	local bootCF = cfEnde * CFrame.new(0, 0, -9.5) * CFrame.Angles(0, math.pi / 2, 0)
+	local a, b, dx, dz = st.a, st.b, st.dx, st.dz
+	local rStart = Vector3.new(a.X - cx, 0, a.Z - cz).Magnitude
+	local rEnde = Vector3.new(b.X - cx, 0, b.Z - cz).Magnitude
+	-- Ruderboot längs neben dem Steg (vor dem Anleger liegt das Inselboot)
+	local bootCF = st.ende * CFrame.new(12.5, 0, 6)
 	local bp = bootCF.Position
 	Perlenbucht.boot(B, ordner, CFrame.new(bp.X, 0, bp.Z) * bootCF.Rotation, F.mint, "Ruderboot")
 	-- Schild am Steganfang
@@ -665,6 +676,9 @@ local function bauePalmeninsel(K)
 	ordner.Parent = K.ordner
 	local cx, cz = insel.x, insel.z
 
+	-- Steg mit Anleger für das Inselboot (Richtung Stadt)
+	bootssteg(K, ordner, "Palmeninsel")
+
 	-- Strandbar etwas nördlich der Mitte, Theke Richtung Norden (zur Bucht)
 	local barX, barZ = cx + 2, cz - 6
 	strandbar(K, ordner, blickCF(barX, 0, barZ, 0, -1))
@@ -1048,6 +1062,9 @@ local function baueSchatzinsel(K)
 	ordner.Name = "Schatzinsel"
 	ordner.Parent = K.ordner
 	local cx, cz = insel.x, insel.z
+
+	-- Steg mit Anleger für das Inselboot (Richtung Stadt)
+	bootssteg(K, ordner, "Schatzinsel")
 
 	-- Schatzkiste in der Mitte, Vorderseite nach Norden
 	schatzkiste(K, ordner, CFrame.new(cx - 3, boden(cx - 3, cz - 2), cz - 2))

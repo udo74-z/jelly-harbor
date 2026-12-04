@@ -470,6 +470,53 @@ REZEPTE.LeertasteKlick = {
 	dauer = 1,
 }
 
+------------------------------------------------ Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
+-- Bootsglocke am Anleger ("Boot rufen"): zweimal die Schiffsglocke
+REZEPTE.Klingel = {
+	datei = "electronicpingshort.wav",
+	laut = 0.2,
+	tempo = { 0.75, 0.75 },
+	abstand = 1,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.28, tempo = 1, laut = 0.8 } },
+	dauer = 2,
+}
+-- Inselboot legt ab: tiefes Horn in zwei Tönen
+REZEPTE.Bootshorn = {
+	datei = "bass.wav",
+	laut = 0.3,
+	tempo = { 0.75, 0.75 },
+	abstand = 3,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.45, tempo = 0.84 } },
+	dauer = 3,
+}
+-- Metalldetektor: kurzes Piepen, je näher am Schatz, desto höher (wert 1 .. 10)
+REZEPTE.DetektorPiep = {
+	datei = "electronicpingshort.wav",
+	laut = 0.16,
+	tempo = { 1.6, 1.6 },
+	abstand = 0.05,
+	ort = "Oberflaeche",
+	proWert = 0.07,
+	wertMax = 10,
+	dauer = 1,
+}
+-- Schatz gefunden: Grollen im Sand, während die Kiste hochkommt (die Fanfare spielen danach Bonus und Perlen)
+REZEPTE.SchatzAuf = {
+	datei = "stone2.mp3",
+	laut = 0.32,
+	tempo = { 0.55, 0.6 },
+	abstand = 1,
+	ort = "Oberflaeche",
+	folge = {
+		{ nach = 0, tempo = 1 },
+		{ nach = 0.35, tempo = 0.9, laut = 0.9 },
+		{ nach = 0.75, tempo = 1.1, laut = 0.8 },
+	},
+	dauer = 3,
+}
+
 -- Nur diese Namen darf der Server über das Remote "Klang" schicken (alle anderen werden ignoriert)
 local SERVER_KLAENGE = {
 	JobStart = true,
@@ -500,6 +547,9 @@ local SERVER_KLAENGE = {
 	HackeAuf = true,
 	-- Ende einer Runde mit Countdown (Jobs.uhrStarten)
 	ZeitUm = true,
+	-- Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
+	Klingel = true,
+	SchatzAuf = true,
 }
 
 -- Standard-Klänge der Figuren (Roblox-Skript "RbxCharacterSounds"), weich und wabbelig umgestimmt.

@@ -1,6 +1,6 @@
 -- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
 -- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
--- Holzfäller-Effekte und Umfallen.
+-- Holzfäller-Effekte, Inselboot, Schatzsuche und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,7 @@ local Bergbau = require(script.Parent.Bergbau)
 local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
 local Holzfaeller = require(script.Parent.Holzfaeller)
+local Inselboot = require(script.Parent.Inselboot)
 local Hud = require(script.Parent.Hud)
 local JobUhr = require(script.Parent.JobUhr)
 local Kamera = require(script.Parent.Kamera)
@@ -22,6 +23,7 @@ local Karte = require(script.Parent.Karte)
 local Leben = require(script.Parent.Leben)
 local LobbyUi = require(script.Parent.LobbyUi)
 local Navi = require(script.Parent.Navi)
+local Schatzsuche = require(script.Parent.Schatzsuche)
 local ShopUi = require(script.Parent.ShopUi)
 local Stimmung = require(script.Parent.Stimmung)
 local Tastenpfad = require(script.Parent.Tastenpfad)
@@ -59,6 +61,8 @@ local SYSTEME = {
 	{ "Holzfaeller", if inLobbyServer then nil else Holzfaeller },
 	{ "Bergbau", if inLobbyServer then nil else Bergbau },
 	{ "Tastenpfad", if inLobbyServer then nil else Tastenpfad },
+	{ "Inselboot", if inLobbyServer then nil else Inselboot },
+	{ "Schatzsuche", if inLobbyServer then nil else Schatzsuche },
 	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
 	{ "Karte", if inLobbyServer then nil else Karte },

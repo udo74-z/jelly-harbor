@@ -21,11 +21,13 @@ local CourierJob = require(script.Parent.CourierJob)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
 local Glibb = require(script.Parent.Glibb)
 local HolzJob = require(script.Parent.HolzJob)
+local Inselboot = require(script.Parent.Inselboot)
 local KistenJob = require(script.Parent.KistenJob)
 local Lobby = require(script.Parent.Lobby)
 local LobbyBau = require(script.Parent.LobbyBau)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Schatzsuche = require(script.Parent.Schatzsuche)
 local Shop = require(script.Parent.Shop)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Werkzeuge = require(script.Parent.Werkzeuge)
@@ -56,6 +58,8 @@ local REMOTE_NAMEN = {
 	"Klang",
 	"ZeitungWurf", -- Zeitungsrunde: Client wirft (ZeitungUi.luau -> ZeitungJob.luau)
 	"ZeitungFlug", -- Zeitungsrunde: alle Clients zeigen die fliegende Zeitung
+	"Inselboot", -- Inselboot: Ziel wählen oder aussteigen (Client -> Inselboot.luau)
+	"Schatz", -- Schatzsuche: Lage der eigenen Schätze (Schatzsuche.luau -> Client)
 }
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
@@ -127,6 +131,13 @@ if welt then
 	-- Tasten-Parcours über die Baumhausbrücken (Zonen/Wackelwald.luau baut die Tasten)
 	starte("Tastenpfad", function()
 		Tastenpfad.init(remotes)
+	end)
+	-- Inselboot vom Stadthafen zu den Inseln, Metalldetektor-Bude und Schatzsuche auf den Inseln
+	starte("Inselboot", function()
+		Inselboot.init(welt, remotes)
+	end)
+	starte("Schatzsuche", function()
+		Schatzsuche.init(welt, remotes)
 	end)
 	-- Werkbänke für Axt und Spitzhacke (Holzfäller-Hütte, Schmiede am Bergwerk), Rekorde und Zähler
 	starte("Werkzeuge", Werkzeuge.init)
