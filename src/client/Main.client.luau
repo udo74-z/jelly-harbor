@@ -1,6 +1,6 @@
 -- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
 -- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
--- Holzfäller-Effekte, Inselboot, Schatzsuche und Umfallen.
+-- Holzfäller-Effekte, Inselboot, Schatzsuche, Autos (Fahren, Autohaus) und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,9 +10,11 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Spielmodus = require(Shared:WaitForChild("Spielmodus"))
+local Autohaus = require(script.Parent.Autohaus)
 local Bergbau = require(script.Parent.Bergbau)
 local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
+local Fahren = require(script.Parent.Fahren)
 local Holzfaeller = require(script.Parent.Holzfaeller)
 local Inselboot = require(script.Parent.Inselboot)
 local Hud = require(script.Parent.Hud)
@@ -63,6 +65,9 @@ local SYSTEME = {
 	{ "Tastenpfad", if inLobbyServer then nil else Tastenpfad },
 	{ "Inselboot", if inLobbyServer then nil else Inselboot },
 	{ "Schatzsuche", if inLobbyServer then nil else Schatzsuche },
+	-- Fahrbare Autos und das Autohaus (Infokarte, "Meine Autos")
+	{ "Fahren", if inLobbyServer then nil else Fahren },
+	{ "Autohaus", if inLobbyServer then nil else Autohaus },
 	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
 	{ "Karte", if inLobbyServer then nil else Karte },

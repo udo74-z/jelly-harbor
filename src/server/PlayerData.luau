@@ -505,6 +505,29 @@ function PlayerData.ausgeben(player: Player, anzahl: number): boolean
 	return true
 end
 
+-- Gekaufte Fahrzeuge (Autohaus): Liste der Fahrzeugtyp-ids (Kopie)
+function PlayerData.getFahrzeuge(player: Player): { string }
+	local d = cache[player]
+	return if d then table.clone(d.Fahrzeuge) else {}
+end
+
+function PlayerData.hatFahrzeug(player: Player, id: string): boolean
+	local d = cache[player]
+	return d ~= nil and table.find(d.Fahrzeuge, id) ~= nil
+end
+
+-- Fahrzeug dazu (nur einmal je id). false, wenn die Daten noch nicht geladen sind.
+function PlayerData.fahrzeugDazu(player: Player, id: string): boolean
+	local d = cache[player]
+	if not d or type(id) ~= "string" then
+		return false
+	end
+	if not table.find(d.Fahrzeuge, id) then
+		table.insert(d.Fahrzeuge, id)
+	end
+	return true
+end
+
 -- Fortschritt (Werkzeug-Stufen, Rekorde, Zähler): Wert unter diesem Namen, 0, wenn es ihn noch nicht gibt
 function PlayerData.getFortschritt(player: Player, name: string): number
 	local d = cache[player]

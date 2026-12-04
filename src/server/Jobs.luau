@@ -132,7 +132,7 @@ end
 
 -- Schnellstes ehrliches Lauftempo in Studs/s: Grundtempo, alle Tempo-Stufen, Turbo und Booster, dazu
 -- 20 % Luft (etwa 45). Schneller kann niemand liefern; wer es doch tut, hat seine Figur versetzt.
--- Wichtig: Kommen später fahrbare Fahrzeuge dazu, muss dieser Wert mit nach oben (z. B. auf deren Höchsttempo).
+-- Mit fahrbaren Autos (Shared/Fahrzeugtypen.luau) zählt das schnellste Auto mit (74 -> etwa 89).
 function Jobs.hoechstesTempo(): number
 	local tempo = Config.Basis.Tempo
 	for _, f in Config.Faehigkeiten do
@@ -143,6 +143,10 @@ function Jobs.hoechstesTempo(): number
 	local robux = (Config :: any).Robux
 	if type(robux) == "table" then
 		tempo += (tonumber(robux.TurboBonus) or 0) + (tonumber(robux.BoosterBonus) or 0)
+	end
+	local okF, Fahrzeugtypen = pcall(require, ReplicatedStorage.Shared.Fahrzeugtypen)
+	if okF and type(Fahrzeugtypen) == "table" and type(Fahrzeugtypen.hoechstesTempo) == "function" then
+		tempo = math.max(tempo, Fahrzeugtypen.hoechstesTempo())
 	end
 	return tempo * 1.2
 end

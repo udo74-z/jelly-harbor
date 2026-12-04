@@ -472,6 +472,15 @@ REZEPTE.LeertasteKlick = {
 
 ------------------------------------------------ Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
 -- Bootsglocke am Anleger ("Boot rufen"): zweimal die Schiffsglocke
+-- Autohupe (Server-Signal "Hupe" aus Fahrzeuge.luau an alle in der Nähe): zweimal tief "düt-düt"
+REZEPTE.Hupe = {
+	datei = "electronicpingshort.wav",
+	laut = 0.3,
+	tempo = { 0.5, 0.5 },
+	abstand = 0.5,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.17, tempo = 1.06 } },
+}
 REZEPTE.Klingel = {
 	datei = "electronicpingshort.wav",
 	laut = 0.2,
@@ -550,6 +559,8 @@ local SERVER_KLAENGE = {
 	-- Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
 	Klingel = true,
 	SchatzAuf = true,
+	-- Autos (Fahrzeuge.luau)
+	Hupe = true,
 }
 
 -- Standard-Klänge der Figuren (Roblox-Skript "RbxCharacterSounds"), weich und wabbelig umgestimmt.
