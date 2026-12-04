@@ -1,4 +1,4 @@
--- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
+-- Startpunkt auf dem Client: Klänge, Startmusik, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
 -- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
 -- Holzfäller-Effekte, Inselboot, Schatzsuche, Cocktailbar/Eisdiele, Mitfahren (Riesenrad, Karussell) und Umfallen.
 
@@ -27,6 +27,7 @@ local Navi = require(script.Parent.Navi)
 local Schatzsuche = require(script.Parent.Schatzsuche)
 local Leckereien = require(script.Parent.Leckereien)
 local ShopUi = require(script.Parent.ShopUi)
+local Startmusik = require(script.Parent.Startmusik)
 local Stimmung = require(script.Parent.Stimmung)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Wackeln = require(script.Parent.Wackeln)
@@ -49,6 +50,7 @@ local inLobbyServer = Spielmodus.get() == "Lobby"
 -- Die Navigation startet direkt davor (die Karte zeigt ihre Route); ihr Straßennetz baut sie im Hintergrund.
 local SYSTEME = {
 	{ "Klaenge", Klaenge },
+	{ "Startmusik", Startmusik }, -- Titelmusik beim Spielstart (lädt im Hintergrund)
 	{ "Hud", Hud },
 	{ "ShopUi", ShopUi },
 	{ "LobbyUi", LobbyUi },
