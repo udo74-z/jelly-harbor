@@ -1,12 +1,13 @@
--- Cocktailbar an der Strandbar der Palmeninsel: Barkeeper-Glibb, Bestellen und Cocktail-Effekte.
+-- Leckereien gegen Perlen: Cocktailbar an der Strandbar der Palmeninsel und Eisdiele "Glibberino" am Strand.
 --
--- Die Bar selbst (Theke, Regal, Cocktailkarte) baut Zonen/Inseln.luau und markiert sie mit dem Tag
--- "Cocktailbar" (Attribut Basis = Mitte des Bar-Bodens, vorne = -Z). Dieses Modul stellt dahinter:
---   * einen Barkeeper-Glibb (orange, mit Strohhut und Fliege) hinter der Theke und einen Shaker,
---   * den Prompt "Cocktail bestellen" an der Theke: der Server schickt die Karte an den Bildschirm
---     (Remote "Cocktail", "Karte"), der Spieler wählt (Remote "Cocktail", "Bestellen", id).
--- Bestellen kostet Perlen (Config.Cocktails.Karte). Der Barkeeper schüttelt den Shaker, dann hält der Glibb
--- das Glas (TrinkZeit Sekunden, der Pegel sinkt) und hat Dauer Sekunden lang einen Effekt, den alle sehen.
+-- Die Stände selbst bauen Zonen/Inseln.luau (Strandbar mit Cocktailkarte, Tag "Cocktailbar") und
+-- Zonen/Perlenbucht.luau (Eisdiele mit Eiskarte, Tag "Eisdiele"), jeweils mit dem Attribut Basis
+-- (Boden-Lage, vorne = -Z). Dieses Modul stellt dazu:
+--   * an der Cocktailbar einen Barkeeper-Glibb (orange, mit Strohhut und Fliege) und einen Shaker,
+--   * den Prompt an der Theke: der Server schickt die Karte an den Bildschirm (Remote "Leckerei",
+--     "Karte", ladenId), der Spieler wählt (Remote "Leckerei", "Bestellen", ladenId, id).
+-- Bestellen kostet Perlen (Config.Cocktails.Karte bzw. Config.Eis.Karte). Dann hält der Glibb das Glas bzw.
+-- die Eistüte (der Pegel sinkt, die Kugeln werden weniger) und hat eine Weile einen Effekt, den alle sehen.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -17,9 +18,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Jobs = require(script.Parent.Jobs)
 local PlayerData = require(script.Parent.PlayerData)
 
-local Cocktailbar = {}
+local Leckereien = {}
 
-local TAG = "Cocktailbar"
 local ABSTAND = 14 -- so nah muss man an der Theke stehen
 local ANFRAGE_PAUSE = 1
 local MIX_ZEIT = 1.3 -- Sekunden Shaker schütteln
@@ -27,7 +27,49 @@ local BARKEEPER_FARBE = Color3.fromRGB(255, 160, 90)
 local PARTIKEL_RAUCH = "rbxasset://textures/particles/smoke_main.dds"
 local PARTIKEL_FUNKEN = "rbxasset://textures/particles/sparkles_main.dds"
 
-type Bar = { model: Model, basis: CFrame, theke: Vector3, shaker: BasePart?, keeper: Model?, beschaeftigt: boolean }
+-- Die Stände. theke = Lage der Theke relativ zu Basis; config = Abschnitt in Config.
+type Laden = {
+	id: string,
+	config: string,
+	aktion: string,
+	person: string,
+	theke: CFrame,
+	ding: string,
+	fertig: string,
+	weg: string,
+}
+local LAEDEN: { Laden } = {
+	{
+		id = "Cocktailbar",
+		config = "Cocktails",
+		aktion = "Cocktail bestellen",
+		person = "Barkeeper Lulu",
+		theke = CFrame.new(0, 3.7, -3.7),
+		ding = "Cocktailglas",
+		fertig = "🍹 Prost! %s: %s für %d Sekunden.",
+		weg = "Ausgetrunken! Der Effekt hält noch eine Weile.",
+	},
+	{
+		id = "Eisdiele",
+		config = "Eis",
+		aktion = "Eis kaufen",
+		person = "Eisdiele Glibberino",
+		theke = CFrame.new(0, 2.2, -1.4),
+		ding = "Eistuete",
+		fertig = "🍦 Lecker! %s (%s). Die Eiskristalle glitzern %d Sekunden.",
+		weg = "Aufgegessen! Die Eiskristalle glitzern noch eine Weile.",
+	},
+}
+
+type Bar = {
+	laden: Laden,
+	model: Model,
+	basis: CFrame,
+	theke: Vector3,
+	shaker: BasePart?,
+	keeper: Model?,
+	beschaeftigt: boolean,
+}
 type Gast = { glas: Model?, fuss: CFrame, effekt: { Instance }, bis: number, nummer: number }
 
 local bars: { Bar } = {}
@@ -41,21 +83,30 @@ local function jetzt(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function karte(): { any }
-	local c = (Config :: any).Cocktails
+local function karte(laden: Laden): { any }
+	local c = (Config :: any)[laden.config]
 	return if type(c) == "table" and type(c.Karte) == "table" then c.Karte else {}
 end
 
-local function wert(name: string, standard: number): number
-	local c = (Config :: any).Cocktails
+local function wert(laden: Laden, name: string, standard: number): number
+	local c = (Config :: any)[laden.config]
 	local w = if type(c) == "table" then c[name] else nil
 	return if type(w) == "number" and w == w then w else standard
 end
 
-local function cocktail(id: any): any
-	for _, k in karte() do
+local function eintrag(laden: Laden, id: any): any
+	for _, k in karte(laden) do
 		if k.id == id then
 			return k
+		end
+	end
+	return nil
+end
+
+local function ladenMit(id: any): Laden?
+	for _, l in LAEDEN do
+		if l.id == id then
+			return l
 		end
 	end
 	return nil
@@ -133,7 +184,7 @@ local function baueBarkeeper(bar: Bar)
 		return Players:CreateHumanoidModelFromDescription(d, Enum.HumanoidRigType.R15)
 	end)
 	if not ok or typeof(figur) ~= "Instance" or not figur:IsA("Model") then
-		warn("[Cocktailbar] Barkeeper konnte nicht gebaut werden: " .. tostring(figur))
+		warn("[Leckereien] Barkeeper konnte nicht gebaut werden: " .. tostring(figur))
 		return
 	end
 	local keeper = figur :: Model
@@ -164,7 +215,7 @@ local function baueBarkeeper(bar: Bar)
 	if glibbModul and glibbModul.verwandle then
 		local ok2, fehler = pcall(glibbModul.verwandle, keeper, BARKEEPER_FARBE)
 		if not ok2 then
-			warn("[Cocktailbar] Glibb: " .. tostring(fehler))
+			warn("[Leckereien] Glibb: " .. tostring(fehler))
 		end
 	end
 	-- Strohhut und Fliege: an die Gelee-Hülle angepasst (Maße aus der fertigen Figur)
@@ -211,7 +262,7 @@ end
 
 -- Abschnitt: Bar ----------------------------------------------------------------------------------
 
-local function neueBar(model: Instance)
+local function neueBar(model: Instance, laden: Laden)
 	if not model:IsA("Model") then
 		return
 	end
@@ -220,14 +271,34 @@ local function neueBar(model: Instance)
 		return
 	end
 	local bar: Bar = {
+		laden = laden,
 		model = model,
 		basis = basis,
-		theke = (basis * CFrame.new(0, 3.7, -3.7)).Position,
+		theke = (basis * laden.theke).Position,
 		shaker = nil,
 		keeper = nil,
 		beschaeftigt = false,
 	}
 	table.insert(bars, bar)
+	local platte = model:FindFirstChild("Thekenplatte") or model:FindFirstChild("Theke")
+	if platte and platte:IsA("BasePart") then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "LeckereiPrompt"
+		prompt.ActionText = laden.aktion
+		prompt.ObjectText = laden.person
+		prompt.HoldDuration = 0.3
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = platte
+		prompt.Triggered:Connect(function(player)
+			if remote and Jobs.nahGenug(player, bar.theke, ABSTAND) then
+				pcall(remote.FireClient, remote, player, "Karte", laden.id)
+			end
+		end)
+	end
+	if laden.id ~= "Cocktailbar" then
+		return
+	end
 	bar.shaker = teil(
 		model,
 		"Shaker",
@@ -236,22 +307,6 @@ local function neueBar(model: Instance)
 		Color3.fromRGB(200, 204, 214),
 		"Zylinder"
 	)
-	local platte = model:FindFirstChild("Thekenplatte")
-	if platte and platte:IsA("BasePart") then
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "CocktailPrompt"
-		prompt.ActionText = "Cocktail bestellen"
-		prompt.ObjectText = "Barkeeper Lulu"
-		prompt.HoldDuration = 0.3
-		prompt.MaxActivationDistance = 10
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = platte
-		prompt.Triggered:Connect(function(player)
-			if remote and Jobs.nahGenug(player, bar.theke, ABSTAND) then
-				pcall(remote.FireClient, remote, player, "Karte")
-			end
-		end)
-	end
 	task.spawn(baueBarkeeper, bar)
 end
 
@@ -268,7 +323,38 @@ local function aufraeumen(g: Gast)
 	table.clear(g.effekt)
 end
 
-local function glasInDieHand(player: Player, g: Gast, k: any)
+-- Eistüte: Waffel (zwei Stufen als Spitze) und k.kugeln Kugeln in den Farben k.farben (von unten)
+local function eisTeile(k: any): { any }
+	local hoch = CFrame.Angles(0, 0, math.pi / 2)
+	local waffel = Color3.fromRGB(222, 170, 110)
+	local teile = {
+		{
+			"Spitze",
+			Vector3.new(0.5, 0.32, 0.32),
+			CFrame.new(0, 0.25, 0) * hoch,
+			Color3.fromRGB(200, 146, 92),
+			"Zylinder",
+			0,
+		},
+		{ "Waffel", Vector3.new(0.75, 0.62, 0.62), CFrame.new(0, 0.85, 0) * hoch, waffel, "Zylinder", 0 },
+		{ "Rand", Vector3.new(0.16, 0.8, 0.8), CFrame.new(0, 1.22, 0) * hoch, waffel, "Zylinder", 0 },
+	}
+	local farben = if type(k.farben) == "table" and #k.farben > 0 then k.farben else { k.farbe }
+	local n = math.clamp(math.floor(tonumber(k.kugeln) or 1), 1, 3)
+	for i = 1, n do
+		table.insert(teile, {
+			"Kugel" .. i,
+			Vector3.new(0.95, 0.95, 0.95),
+			CFrame.new(0, 1.5 + (i - 1) * 0.68, 0),
+			farben[(i - 1) % #farben + 1],
+			"Ball",
+			0,
+		})
+	end
+	return teile
+end
+
+local function inDieHand(player: Player, g: Gast, k: any, laden: Laden)
 	local character = player.Character
 	local wurzel = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -280,43 +366,45 @@ local function glasInDieHand(player: Player, g: Gast, k: any)
 	local fuss = CFrame.new(1.35, -bodenAbstand + 2.0, -1.0)
 	g.fuss = fuss
 	local m = Instance.new("Model")
-	m.Name = "Cocktailglas"
+	m.Name = laden.ding
 	local hoch = CFrame.Angles(0, 0, math.pi / 2) -- Zylinder-Achse senkrecht
-	local teile = {
-		{
-			"Glas",
-			Vector3.new(1.3, 0.85, 0.85),
-			CFrame.new(0, 0.65, 0) * hoch,
-			Color3.fromRGB(220, 240, 255),
-			"Zylinder",
-			0.55,
-		},
-		{ "Saft", Vector3.new(1.05, 0.72, 0.72), CFrame.new(0, 0.6, 0) * hoch, k.farbe, "Zylinder", 0 },
-		{
-			"Strohhalm",
-			Vector3.new(1.6, 0.1, 0.1),
-			CFrame.new(0.15, 1.3, 0) * CFrame.Angles(0, 0, math.rad(75)),
-			Color3.fromRGB(255, 120, 160),
-			nil,
-			0,
-		},
-		{
-			"Schirmchen",
-			Vector3.new(0.12, 0.9, 0.9),
-			CFrame.new(-0.25, 1.55, 0.1) * hoch,
-			Color3.fromRGB(120, 210, 255),
-			"Zylinder",
-			0,
-		},
-		{
-			"Scheibe",
-			Vector3.new(0.12, 0.45, 0.45),
-			CFrame.new(0.42, 1.25, -0.1),
-			Color3.fromRGB(255, 220, 90),
-			"Zylinder",
-			0,
-		},
-	}
+	local teile = if laden.id == "Eisdiele"
+		then eisTeile(k)
+		else {
+			{
+				"Glas",
+				Vector3.new(1.3, 0.85, 0.85),
+				CFrame.new(0, 0.65, 0) * hoch,
+				Color3.fromRGB(220, 240, 255),
+				"Zylinder",
+				0.55,
+			},
+			{ "Saft", Vector3.new(1.05, 0.72, 0.72), CFrame.new(0, 0.6, 0) * hoch, k.farbe, "Zylinder", 0 },
+			{
+				"Strohhalm",
+				Vector3.new(1.6, 0.1, 0.1),
+				CFrame.new(0.15, 1.3, 0) * CFrame.Angles(0, 0, math.rad(75)),
+				Color3.fromRGB(255, 120, 160),
+				nil,
+				0,
+			},
+			{
+				"Schirmchen",
+				Vector3.new(0.12, 0.9, 0.9),
+				CFrame.new(-0.25, 1.55, 0.1) * hoch,
+				Color3.fromRGB(120, 210, 255),
+				"Zylinder",
+				0,
+			},
+			{
+				"Scheibe",
+				Vector3.new(0.12, 0.45, 0.45),
+				CFrame.new(0.42, 1.25, -0.1),
+				Color3.fromRGB(255, 220, 90),
+				"Zylinder",
+				0,
+			},
+		}
 	for _, e in teile do
 		local p = teil(m, e[1], e[2], wurzel.CFrame * fuss * e[3], e[4], e[5])
 		p.Transparency = e[6]
@@ -333,7 +421,7 @@ local function glasInDieHand(player: Player, g: Gast, k: any)
 	g.glas = m
 end
 
-local function effektAn(player: Player, g: Gast, k: any)
+local function effektAn(player: Player, g: Gast, k: any, laden: Laden)
 	local character = player.Character
 	local wurzel = character and character:FindFirstChild("HumanoidRootPart")
 	if not (wurzel and wurzel:IsA("BasePart")) then
@@ -347,7 +435,7 @@ local function effektAn(player: Player, g: Gast, k: any)
 		tempo: number
 	): ParticleEmitter
 		local e = Instance.new("ParticleEmitter")
-		e.Name = "Cocktail"
+		e.Name = "Leckerei"
 		e.Texture = textur
 		e.Color = farbe
 		e.Rate = rate
@@ -370,7 +458,11 @@ local function effektAn(player: Player, g: Gast, k: any)
 		return e
 	end
 	local einfarbig = ColorSequence.new(k.farbe)
-	if k.id == "Kokos" then
+	if laden.id == "Eisdiele" then
+		-- kühle Eiskristalle in der Farbe der Sorte, dazu ein paar weiße
+		local e = emitter(PARTIKEL_FUNKEN, ColorSequence.new(k.farbe, Color3.fromRGB(235, 250, 255)), 8, 0.8, 2.5)
+		e.Name = "Leckerei"
+	elseif k.id == "Kokos" then
 		emitter(PARTIKEL_RAUCH, ColorSequence.new(Color3.fromRGB(255, 255, 255)), 6, 2.2, 2)
 	elseif k.id == "Mango" then
 		emitter(PARTIKEL_FUNKEN, einfarbig, 10, 1.2, 4)
@@ -380,7 +472,7 @@ local function effektAn(player: Player, g: Gast, k: any)
 	elseif k.id == "Minze" then
 		emitter(PARTIKEL_FUNKEN, einfarbig, 5, 0.9, 2)
 		local licht = Instance.new("PointLight")
-		licht.Name = "Cocktail"
+		licht.Name = "Leckerei"
 		licht.Color = k.farbe
 		licht.Range = 12
 		licht.Brightness = 1.6
@@ -404,18 +496,29 @@ local function effektAn(player: Player, g: Gast, k: any)
 end
 
 -- Der Pegel im Glas sinkt, dann ist es leer und verschwindet
-local function trinken(player: Player, g: Gast, nummer: number)
-	local dauer = wert("TrinkZeit", 20)
+local function trinken(player: Player, g: Gast, nummer: number, laden: Laden)
+	local dauer = wert(laden, "TrinkZeit", 20)
 	local schritte = 8
 	for i = 1, schritte do
 		task.wait(dauer / schritte)
 		if g.nummer ~= nummer or not g.glas or not g.glas.Parent then
 			return
 		end
+		local rest = 1 - i / schritte
+		if laden.id == "Eisdiele" then
+			-- von oben weg geschleckt: nur noch so viele Kugeln, wie übrig sind
+			for _, kugel in g.glas:GetChildren() do
+				local nr = tonumber(string.match(kugel.Name, "^Kugel(%d+)$"))
+				if nr and kugel:IsA("BasePart") then
+					local alle = #g.glas:GetChildren() - 3
+					kugel.Transparency = if nr <= math.ceil(rest * alle - 1e-6) then 0 else 1
+				end
+			end
+			continue
+		end
 		local saft = g.glas:FindFirstChild("Saft")
 		local w = saft and saft:FindFirstChild("Halt")
 		if saft and saft:IsA("BasePart") and w and w:IsA("Weld") then
-			local rest = 1 - i / schritte
 			if rest <= 0 then
 				saft.Transparency = 1
 			else
@@ -430,24 +533,25 @@ local function trinken(player: Player, g: Gast, nummer: number)
 		g.glas:Destroy()
 		g.glas = nil
 		if player.Parent then
-			Jobs.meldung(player, "Ausgetrunken! Der Effekt hält noch eine Weile.")
+			Jobs.meldung(player, laden.weg)
 		end
 	end
 end
 
-local function bestellen(player: Player, id: any)
+local function bestellen(player: Player, ladenId: any, id: any)
 	local t = jetzt()
 	if (letzteAnfrage[player] or 0) + ANFRAGE_PAUSE > t then
 		return
 	end
 	letzteAnfrage[player] = t
-	local k = cocktail(id)
-	if not k then
+	local laden = ladenMit(ladenId)
+	local k = laden and eintrag(laden, id)
+	if not (laden and k) then
 		return
 	end
 	local bar: Bar? = nil
 	for _, b in bars do
-		if Jobs.nahGenug(player, b.theke, ABSTAND) then
+		if b.laden == laden and Jobs.nahGenug(player, b.theke, ABSTAND) then
 			bar = b
 		end
 	end
@@ -473,8 +577,8 @@ local function bestellen(player: Player, id: any)
 		return
 	end
 	local b = bar :: Bar
-	Jobs.klang(player, "Gekauft")
 	sagen(b, string.format("Ein %s, kommt sofort! 🍹", k.name))
+	local mix = if b.shaker then MIX_ZEIT else 0.4
 	-- Shaker schütteln
 	local shaker = b.shaker
 	if shaker and not b.beschaeftigt then
@@ -499,18 +603,19 @@ local function bestellen(player: Player, id: any)
 	local gast = g :: Gast
 	gast.nummer += 1
 	local nummer = gast.nummer
-	task.delay(MIX_ZEIT, function()
+	task.delay(mix, function()
 		if not player.Parent or gast.nummer ~= nummer then
 			return
 		end
+		local dauer = wert(laden, "Dauer", 60)
 		aufraeumen(gast)
-		glasInDieHand(player, gast, k)
-		effektAn(player, gast, k)
-		gast.bis = jetzt() + wert("Dauer", 60)
-		Jobs.klang(player, "Plopp")
-		Jobs.meldung(player, string.format("🍹 Prost! %s: %s für %d Sekunden.", k.name, k.text, wert("Dauer", 60)))
-		task.spawn(trinken, player, gast, nummer)
-		task.delay(wert("Dauer", 60), function()
+		inDieHand(player, gast, k, laden)
+		effektAn(player, gast, k, laden)
+		gast.bis = jetzt() + dauer
+		Jobs.klang(player, "Gekauft")
+		Jobs.meldung(player, string.format(laden.fertig, k.name, k.text, dauer))
+		task.spawn(trinken, player, gast, nummer, laden)
+		task.delay(dauer, function()
 			if gast.nummer == nummer then
 				aufraeumen(gast)
 			end
@@ -520,31 +625,33 @@ end
 
 -- Abschnitt: Start ----------------------------------------------------------------------------------
 
-function Cocktailbar.init(remotes: { [string]: RemoteEvent }, Glibb: any)
+function Leckereien.init(remotes: { [string]: RemoteEvent }, Glibb: any)
 	if gestartet then
 		return
 	end
 	gestartet = true
-	remote = remotes.Cocktail
+	remote = remotes.Leckerei
 	glibbModul = Glibb
-	CollectionService:GetInstanceAddedSignal(TAG):Connect(function(m)
-		local ok, fehler = pcall(neueBar, m)
-		if not ok then
-			warn("[Cocktailbar] " .. tostring(fehler))
-		end
-	end)
-	for _, m in CollectionService:GetTagged(TAG) do
-		local ok, fehler = pcall(neueBar, m)
-		if not ok then
-			warn("[Cocktailbar] " .. tostring(fehler))
+	for _, laden in LAEDEN do
+		CollectionService:GetInstanceAddedSignal(laden.id):Connect(function(m)
+			local ok, fehler = pcall(neueBar, m, laden)
+			if not ok then
+				warn("[Leckereien] " .. tostring(fehler))
+			end
+		end)
+		for _, m in CollectionService:GetTagged(laden.id) do
+			local ok, fehler = pcall(neueBar, m, laden)
+			if not ok then
+				warn("[Leckereien] " .. tostring(fehler))
+			end
 		end
 	end
 	if remote then
-		remote.OnServerEvent:Connect(function(player, art, id)
+		remote.OnServerEvent:Connect(function(player, art, ladenId, id)
 			if art == "Bestellen" then
-				local ok, fehler = pcall(bestellen, player, id)
+				local ok, fehler = pcall(bestellen, player, ladenId, id)
 				if not ok then
-					warn("[Cocktailbar] bestellen: " .. tostring(fehler))
+					warn("[Leckereien] bestellen: " .. tostring(fehler))
 				end
 			end
 		end)
@@ -571,9 +678,9 @@ function Cocktailbar.init(remotes: { [string]: RemoteEvent }, Glibb: any)
 end
 
 -- Nur für Tests
-Cocktailbar._intern = {
+Leckereien._intern = {
 	bars = bars,
 	gaeste = gaeste,
 }
 
-return Cocktailbar
+return Leckereien

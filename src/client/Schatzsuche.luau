@@ -3,8 +3,9 @@
 --
 -- 1. Detektor: Wer einen hat (Spieler-Attribut Detektor) und auf einer Insel steht, sieht unten ein Kästchen
 --    mit fünf Signal-Balken. Der Server schickt die Lage der eigenen Schätze (Remote "Schatz", "Orte").
---    Je näher man dem nächsten Schatz der Insel kommt (höchstens 2 je Insel), desto schneller und höher piept es, und das Lämpchen am
---    Detektor blinkt mit. Ohne Detektor steht dort nur ein Hinweis auf die Bude am Hafen.
+--    Je näher man dem nächsten Schatz der Insel kommt (höchstens 2 je Insel), desto schneller und höher
+--    piept es, und das Lämpchen am Detektor blinkt mit. Ohne Detektor steht dort nur ein Hinweis auf die
+--    Bude am Hafen.
 -- 2. Kisten: Neue Schatzkisten (Ordner Workspace.Schatzkisten) liegen erst unter dem Sand. Dieser
 --    Bildschirm hebt sie mit einer Sandwolke hoch und klappt den Deckel auf (Attribute Auftauchen, Ziel,
 --    am Deckel Scharnier). Das sieht jeder in der Nähe.

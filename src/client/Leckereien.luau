@@ -1,7 +1,8 @@
--- Cocktailbar (Bildschirm-Teil): die Cocktailkarte zum Bestellen. Server: src/server/Cocktailbar.luau.
+-- Leckereien (Bildschirm-Teil): Cocktailkarte und Eiskarte zum Bestellen. Server: src/server/Leckereien.luau.
 --
--- Am Prompt "Cocktail bestellen" schickt der Server "Karte" (Remote "Cocktail"). Dann zeigt dieser Bildschirm
--- die Karte aus Config.Cocktails mit Preis und Effekt. Ein Klick bestellt ("Bestellen", id), ✕ schließt.
+-- Am Prompt der Cocktailbar oder der Eisdiele schickt der Server "Karte" mit dem Stand (Remote "Leckerei").
+-- Dann zeigt dieser Bildschirm die passende Karte aus Config.Cocktails bzw. Config.Eis mit Preis und
+-- Beschreibung. Ein Klick bestellt ("Bestellen", Stand, id), ✕ schließt.
 -- Wer sich von der Bar entfernt, sieht die Karte nicht mehr.
 
 local Players = game:GetService("Players")
@@ -10,12 +11,17 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
-local Cocktailbar = {}
+local Leckereien = {}
+
+-- Stand -> Config-Abschnitt, Titel und Randfarbe
+local STAENDE = {
+	Cocktailbar = { config = "Cocktails", titel = "🍹 Cocktailkarte", rand = Color3.fromRGB(255, 150, 90) },
+	Eisdiele = { config = "Eis", titel = "🍦 Eiskarte", rand = Color3.fromRGB(255, 140, 170) },
+}
 
 local SCHRIFT = Enum.Font.FredokaOne
 local FARBE = {
 	Flaeche = Color3.fromRGB(255, 250, 236),
-	Rand = Color3.fromRGB(255, 150, 90),
 	Tinte = Color3.fromRGB(52, 58, 92),
 	KnopfText = Color3.fromRGB(255, 255, 255),
 	Zu = Color3.fromRGB(240, 150, 140),
@@ -24,12 +30,12 @@ local WEG_ABSTAND = 16 -- so weit weg von der Stelle, an der die Karte aufging, 
 
 local spieler = Players.LocalPlayer
 local remote: RemoteEvent? = nil
-local kasten: Frame? = nil
+local kaesten: { [string]: Frame } = {}
 local offenBei: Vector3? = nil
 local gestartet = false
 
-local function karte(): { any }
-	local c = (Config :: any).Cocktails
+local function karte(stand: string): { any }
+	local c = (Config :: any)[STAENDE[stand].config]
 	return if type(c) == "table" and type(c.Karte) == "table" then c.Karte else {}
 end
 
@@ -41,26 +47,25 @@ end
 
 local function schliessen()
 	offenBei = nil
-	if kasten then
-		kasten.Visible = false
+	for _, k in kaesten do
+		k.Visible = false
 	end
 end
 
-local function oeffnen()
-	if not kasten then
+local function oeffnen(stand: any)
+	local k = kaesten[stand]
+	if not k then
 		return
 	end
+	schliessen()
 	offenBei = wurzelPos()
-	kasten.Visible = true
+	k.Visible = true
 end
 
-local function baueKarte()
-	local g = Instance.new("ScreenGui")
-	g.Name = "JellyCocktailbar"
-	g.ResetOnSpawn = false
-	g.DisplayOrder = 3
+local function baueKarte(g: ScreenGui, stand: string)
+	local info = STAENDE[stand]
 	local k = Instance.new("Frame")
-	k.Name = "Karte"
+	k.Name = stand
 	k.AnchorPoint = Vector2.new(0.5, 0.5)
 	k.Position = UDim2.fromScale(0.5, 0.5)
 	k.Size = UDim2.fromOffset(330, 60)
@@ -73,7 +78,7 @@ local function baueKarte()
 	ecke.CornerRadius = UDim.new(0, 16)
 	ecke.Parent = k
 	local rand = Instance.new("UIStroke")
-	rand.Color = FARBE.Rand
+	rand.Color = info.rand
 	rand.Thickness = 3
 	rand.Parent = k
 	local abstand = Instance.new("UIPadding")
@@ -94,7 +99,7 @@ local function baueKarte()
 	titel.Font = SCHRIFT
 	titel.TextSize = 22
 	titel.TextColor3 = FARBE.Tinte
-	titel.Text = "🍹 Cocktailkarte"
+	titel.Text = info.titel
 	titel.LayoutOrder = 0
 	titel.Parent = k
 	local zu = Instance.new("TextButton")
@@ -113,9 +118,9 @@ local function baueKarte()
 	zuEcke.Parent = zu
 	zu.Parent = titel
 	zu.Activated:Connect(schliessen)
-	for i, c in karte() do
+	for i, c in karte(stand) do
 		local b = Instance.new("TextButton")
-		b.Name = "Cocktail_" .. tostring(c.id)
+		b.Name = "Eintrag_" .. tostring(c.id)
 		b.Size = UDim2.new(1, 0, 0, 48)
 		b.BackgroundColor3 = c.farbe
 		b.BorderSizePixel = 0
@@ -133,29 +138,35 @@ local function baueKarte()
 		b.Parent = k
 		b.Activated:Connect(function()
 			if remote then
-				remote:FireServer("Bestellen", c.id)
+				remote:FireServer("Bestellen", stand, c.id)
 			end
 			schliessen()
 		end)
 	end
-	g.Parent = spieler:WaitForChild("PlayerGui")
-	kasten = k
+	kaesten[stand] = k
 end
 
-function Cocktailbar.start()
+function Leckereien.start()
 	if gestartet then
 		return
 	end
 	gestartet = true
-	baueKarte()
+	local g = Instance.new("ScreenGui")
+	g.Name = "JellyLeckereien"
+	g.ResetOnSpawn = false
+	g.DisplayOrder = 3
+	for stand in STAENDE do
+		baueKarte(g, stand)
+	end
+	g.Parent = spieler:WaitForChild("PlayerGui")
 	task.spawn(function()
 		local remotes = ReplicatedStorage:WaitForChild("Remotes")
-		local r = remotes:WaitForChild("Cocktail", 30)
+		local r = remotes:WaitForChild("Leckerei", 30)
 		if r and r:IsA("RemoteEvent") then
 			remote = r
-			r.OnClientEvent:Connect(function(art)
+			r.OnClientEvent:Connect(function(art, stand)
 				if art == "Karte" then
-					oeffnen()
+					oeffnen(stand)
 				end
 			end)
 		end
@@ -170,4 +181,4 @@ function Cocktailbar.start()
 	end)
 end
 
-return Cocktailbar
+return Leckereien

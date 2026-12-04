@@ -280,6 +280,57 @@ Config.Cocktails = {
 	},
 }
 
+-- Eisdiele "Glibberino" am Strand der Perlenbucht (Leckereien.luau): Eis gegen Perlen. Der Glibb hält die Tüte
+-- EssZeit Sekunden (die Kugeln werden weniger) und glitzert Dauer Sekunden mit kühlen Eiskristallen.
+Config.Eis = {
+	Dauer = 30,
+	TrinkZeit = 15, -- Sekunden: so lange hält der Glibb die Tüte
+	Karte = {
+		{
+			id = "Erdbeer",
+			name = "Erdbeer-Wackel",
+			preis = 5,
+			kugeln = 1,
+			farbe = Color3.fromRGB(255, 140, 170),
+			text = "1 Kugel Erdbeere",
+		},
+		{
+			id = "Schoko",
+			name = "Schoko-Schlotz",
+			preis = 5,
+			kugeln = 1,
+			farbe = Color3.fromRGB(130, 82, 56),
+			text = "1 Kugel Schokolade",
+		},
+		{
+			id = "Vanille",
+			name = "Vanille-Wolke",
+			preis = 5,
+			kugeln = 1,
+			farbe = Color3.fromRGB(255, 240, 196),
+			text = "1 Kugel Vanille",
+		},
+		{
+			id = "Minze",
+			name = "Minz-Blubb",
+			preis = 8,
+			kugeln = 2,
+			farbe = Color3.fromRGB(150, 230, 200),
+			farben = { Color3.fromRGB(150, 230, 200), Color3.fromRGB(130, 82, 56) },
+			text = "2 Kugeln Minze und Schoko",
+		},
+		{
+			id = "Turm",
+			name = "Glibberino-Turm",
+			preis = 12,
+			kugeln = 3,
+			farbe = Color3.fromRGB(255, 140, 170),
+			farben = { Color3.fromRGB(255, 140, 170), Color3.fromRGB(150, 230, 200), Color3.fromRGB(255, 240, 196) },
+			text = "3 Kugeln: Erdbeere, Minze, Vanille",
+		},
+	},
+}
+
 -- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner
 -- Gruppe in ein eigenes Spiel. In Studio wird die Fahrt nur nachgespielt (echte Teleports gibt es
 -- erst im veröffentlichten Spiel).

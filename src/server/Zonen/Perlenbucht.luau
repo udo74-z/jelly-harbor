@@ -15,6 +15,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 
 local Perlenbucht = {}
@@ -1420,6 +1421,38 @@ local function eisdiele(K, x, z)
 			)
 		end
 	end
+	-- Eiskarte auf einem Ständer rechts neben dem Fenster
+	local kartenCF = vorne * CFrame.new(5.2, 0, 0.4) * CFrame.Angles(0, math.rad(-20), 0)
+	for _, sx in { -0.9, 0.9 } do
+		B:stab(
+			modell,
+			"Kartenbein",
+			(kartenCF * CFrame.new(sx, -0.2, 0)).Position,
+			(kartenCF * CFrame.new(sx, 4.4, 0)).Position,
+			0.2,
+			F.weiss,
+			M.SmoothPlastic,
+			"Block"
+		)
+	end
+	local eiskarte = B:teil(
+		modell,
+		"Eiskarte",
+		"Block",
+		Vector3.new(2.4, 3.2, 0.2),
+		kartenCF * CFrame.new(0, 2.8, 0.1),
+		F.rosaHell,
+		M.SmoothPlastic,
+		true
+	)
+	local zeilen = { "🍦 Eiskarte" }
+	for _, k in (Config.Eis and Config.Eis.Karte) or {} do
+		table.insert(zeilen, string.format("%s  %d 💎", k.name, k.preis))
+	end
+	B:schrift(eiskarte, table.concat(zeilen, "\n"), Enum.NormalId.Back, rgb(140, 60, 100), 50)
+	-- Für Leckereien.luau: Eis kaufen an der Theke (Basis schaut mit -Z nach draußen, also nach Süden)
+	modell:SetAttribute("Basis", vorne * CFrame.Angles(0, math.pi, 0))
+	markiere(modell, "Eisdiele")
 	B:flaeche("Eisdiele", x, z + 0.8, 8, 8.8, true)
 	B:flaeche("Eistische", x - 15, z + 6.5, 3.5, 5, true)
 	table.insert(K.erg.Hindernisse, { x = x, z = z, r = 12 })

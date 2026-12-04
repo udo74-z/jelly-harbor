@@ -29,7 +29,7 @@ local LobbyBau = require(script.Parent.LobbyBau)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Schatzsuche = require(script.Parent.Schatzsuche)
-local Cocktailbar = require(script.Parent.Cocktailbar)
+local Leckereien = require(script.Parent.Leckereien)
 local Shop = require(script.Parent.Shop)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Werkzeuge = require(script.Parent.Werkzeuge)
@@ -62,7 +62,7 @@ local REMOTE_NAMEN = {
 	"ZeitungFlug", -- Zeitungsrunde: alle Clients zeigen die fliegende Zeitung
 	"Inselboot", -- Inselboot: Ziel wählen oder aussteigen (Client -> Inselboot.luau)
 	"Schatz", -- Schatzsuche: Lage der eigenen Schätze (Schatzsuche.luau -> Client)
-	"Cocktail", -- Cocktailbar: Karte zeigen (Server -> Client) und bestellen (Client -> Cocktailbar.luau)
+	"Leckerei", -- Cocktailbar und Eisdiele: Karte zeigen (Server -> Client) und bestellen (Client -> Leckereien.luau)
 }
 local ordner = Instance.new("Folder")
 ordner.Name = "Remotes"
@@ -144,9 +144,9 @@ if welt then
 	end)
 	-- Mitfahren im Riesenrad und im Karussell (die Sitze baut Zonen/Perlenbucht.luau)
 	starte("Fahrgeschaefte", Fahrgeschaefte.init)
-	-- Cocktailbar an der Strandbar der Palmeninsel (Zonen/Inseln.luau baut die Bar)
-	starte("Cocktailbar", function()
-		Cocktailbar.init(remotes, Glibb)
+	-- Cocktailbar an der Strandbar der Palmeninsel und Eisdiele am Strand (die Zonen bauen die Stände)
+	starte("Leckereien", function()
+		Leckereien.init(remotes, Glibb)
 	end)
 	-- Werkbänke für Axt und Spitzhacke (Holzfäller-Hütte, Schmiede am Bergwerk), Rekorde und Zähler
 	starte("Werkzeuge", Werkzeuge.init)
