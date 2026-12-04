@@ -140,7 +140,7 @@ if welt then
 	starte("Schatzsuche", function()
 		Schatzsuche.init(welt, remotes)
 	end)
-	-- Mitfahren im Riesenrad (die Sitze baut Zonen/Perlenbucht.luau)
+	-- Mitfahren im Riesenrad und im Karussell (die Sitze baut Zonen/Perlenbucht.luau)
 	starte("Fahrgeschaefte", Fahrgeschaefte.init)
 	-- Werkbänke für Axt und Spitzhacke (Holzfäller-Hütte, Schmiede am Bergwerk), Rekorde und Zähler
 	starte("Werkzeuge", Werkzeuge.init)

@@ -1,4 +1,4 @@
--- Mitfahren (Bildschirm-Teil): Riesenrad-Gondeln und andere Fahrgeschäfte mit Sitzen.
+-- Mitfahren (Bildschirm-Teil): Riesenrad-Gondeln und Glibb-Karussell.
 -- Server: src/server/Fahrgeschaefte.luau (Einsteigen), gebaut in src/server/Zonen/Perlenbucht.luau.
 --
 -- Die Sitze bewegt src/client/Drehteile.luau, die Figur ist an den Sitz geschweißt und fährt mit.

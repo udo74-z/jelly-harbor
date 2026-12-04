@@ -2526,6 +2526,19 @@ local function baueKarussell(K)
 		local glibb = B:teil(modell, "Glibb", "Ei", Vector3.new(2.6, 2.4, 3.4), cf, farben[k % 3 + 1], M.Glass)
 		glibb.Transparency = 0.2
 		B:teil(modell, "Sattel", "Ei", Vector3.new(2, 0.6, 1.8), cf * CFrame.new(0, 1.05, 0.4), F.lachs, M.Fabric)
+		-- Aufsteigen und mitfahren: unsichtbarer Sitz hinter der Stange (die hat man dann vor sich)
+		mitfahrSitz(
+			modell,
+			cf * CFrame.new(0, 1.15, 1),
+			Vector3.new(1.8, 0.4, 1.6),
+			F.lachs,
+			false,
+			"Karussell",
+			"Aufsteigen",
+			mitte,
+			18,
+			10
+		)
 		for _, sx in { -0.6, 0.6 } do
 			B:teil(modell, "Auge", "Ball", Vector3.new(0.8, 0.8, 0.8), cf * CFrame.new(sx, 0.5, -1.45), F.weiss)
 			B:teil(modell, "Pupille", "Ball", Vector3.new(0.4, 0.4, 0.4), cf * CFrame.new(sx, 0.45, -1.8), F.dunkel)

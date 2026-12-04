@@ -1,11 +1,11 @@
--- Fahrgeschäfte: Mitfahren im Riesenrad "Glibberrad" (und anderen drehenden Dingen mit Sitzen).
+-- Fahrgeschäfte: Mitfahren im Riesenrad "Glibberrad" und im Glibb-Karussell auf dem Steg der Perlenbucht.
 --
--- Die Sitze baut Zonen/Perlenbucht.luau in die drehenden Models (Gondeln). Jeder Sitz ist ein echter
+-- Die Sitze baut Zonen/Perlenbucht.luau in die drehenden Models (Gondeln, Karussell-Glibbs). Jeder Sitz ist ein echter
 -- Roblox-Seat mit dem Tag "Mitfahrsitz", den Attributen
 --   Fahrt      (string)   Name für Meldungen, z. B. "Glibberrad"
 --   Nah        (Vector3)  Mitte der Anlage (für die Abstands-Prüfung)
 --   NahRadius  (number)   so nah muss man an der Mitte stehen
--- und einem ProximityPrompt "Einsteigen" als Kind.
+-- und einem ProximityPrompt "Einsteigen" (Karussell: "Aufsteigen") als Kind.
 --
 -- Wichtig: Der Server bewegt die Anlagen nie (das macht jeder Bildschirm selbst, src/client/Drehteile.luau).
 -- Auf dem Server steht ein Sitz darum immer an seiner Bau-Lage. Deshalb prüfen wir beim Einsteigen nur den

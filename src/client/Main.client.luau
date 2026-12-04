@@ -1,6 +1,6 @@
 -- Startpunkt auf dem Client: Klänge, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
 -- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
--- Holzfäller-Effekte, Inselboot, Schatzsuche, Mitfahren (Riesenrad) und Umfallen.
+-- Holzfäller-Effekte, Inselboot, Schatzsuche, Mitfahren (Riesenrad, Karussell) und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
