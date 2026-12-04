@@ -222,6 +222,16 @@ Config.Robux = {
 	UpgradeProduktIds = { Tempo = 0, Sprung = 0, Gummi = 0 }, -- Developer Products "+1 Stufe"
 }
 
+-- Startmusik (Startmusik.luau): läuft einmal, wenn man ins Spiel kommt (nicht nach jeder Fährfahrt).
+-- StartmusikId = die Audio-ID aus dem Creator Hub (create.roblox.com > Creations > Audio). 0 = keine Musik.
+Config.Musik = {
+	StartmusikId = 0,
+	Lautstaerke = 0.5, -- 0 = stumm, 1 = voll
+	Einblenden = 1.5, -- Sekunden bis zur vollen Lautstärke
+	Ausblenden = 2.5, -- Sekunden zum leisen Ausklingen (beim Stummschalten oder am Ende)
+	HoechstensSekunden = 90, -- spätestens dann ausblenden, auch wenn das Stück länger ist
+}
+
 -- Ein kompletter Tag (Tag und Nacht) dauert so viele Sekunden
 Config.TagLaenge = 20 * 60
 

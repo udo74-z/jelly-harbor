@@ -91,6 +91,9 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   -Horn, Countdown-Ticken, Job-Klänge und Kauf-Klänge (die schickt der Server über das Remote `Klang`).
   Damit Sprung und Landung umgestimmt werden können, stellt `default.project.json` die Roblox-Figurenklänge
   auf die klassischen Sound-Objekte (`SoundService.CharacterSoundsUseNewApi` = `Disabled`).
+- **Startmusik**: Beim Spielstart (nicht nach jeder Fährfahrt) läuft einmal die Jelly-Harbor-Titelmusik,
+  weich ein- und ausgeblendet. Ein runder Notenknopf links am Rand schaltet sie stumm. Sie braucht eine
+  eigene Audio-ID in `Config.Musik.StartmusikId` (0 = keine Musik).
 
 ## Einrichtung (einmalig)
 
@@ -260,6 +263,9 @@ anlegen und die Nummern (IDs) in `Config.Robux` eintragen:
   Datei, Lautstärke (`laut`), Tonhöhe (`tempo`) und Mindestabstand (`abstand`). Alles auf einmal
   leiser oder lauter geht mit `GRUPPEN`. Während *Play* kannst du im Explorer unter *SoundService*
   die SoundGroups `JellyOberflaeche` und `JellyEffekte` anklicken und `Volume` ausprobieren.
+- **Startmusik eintragen:** Die MP3-Datei auf create.roblox.com hochladen (*Creations* → *Audio*
+  bzw. *Development Items* → *Audio* → *Import*), die Asset-ID kopieren und in `src/shared/Config.luau`
+  bei `Config.Musik.StartmusikId` eintragen. Lautstärke: `Config.Musik.Lautstaerke`.
 - **Fehler finden:** Das Fenster *Output* (Reiter *Ansicht*) zeigt rote Fehler und orange Warnungen.
   Ein Foto davon hilft beim Beheben.
 - **Speichern in Studio:** Perlen und Fähigkeiten werden in Studio nur gespeichert, wenn der Ort
@@ -317,6 +323,7 @@ src/
   client/Wackeln.luau           Gelee-Wackeln, Platt-Quetschen, Gesicht
   client/Effekte.luau           Staub, Spritzer, Plopp, Booster-Spur
   client/Klaenge.luau           Soundeffekte: Rezepte, Server-Klänge, Figuren-Klänge umstimmen
+  client/Startmusik.luau        Titelmusik beim Spielstart mit Stumm-Knopf (Config.Musik)
   client/Kamera.luau            Weiche Kamera mit Federn bei harten Landungen
   client/Stimmung.luau          Farben und Licht auf dem Client, Höhlenstimmung im Durchgang und Glitzerdom
   client/Leben.luau             Möwen, schaukelnde Boote, Leuchtturm-Licht, Sprechblasen
