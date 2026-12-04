@@ -229,11 +229,11 @@ local function baue()
 	}, spieler:WaitForChild("PlayerGui"))
 	gui = g
 
-	-- Knopf oben rechts, unter dem Shop-Knopf
+	-- Knopf oben rechts, unter Shop-Knopf und Turbo-Anzeige (Hud.luau: 16..68 und 78..108)
 	local k = knopf(g, {
 		Name = "KleiderKnopf",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 80),
+		Position = UDim2.new(1, -16, 0, 118),
 		Size = UDim2.fromOffset(150, 40),
 		BackgroundColor3 = FARBE.Rosa,
 		Text = "👕 Kleider (K)",
