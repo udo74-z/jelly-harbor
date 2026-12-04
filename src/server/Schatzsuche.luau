@@ -2,12 +2,13 @@
 --
 -- 1. An der Schatzsucher-Bude auf dem Hafenplatz gibt es den Metalldetektor (Config.Schatz.DetektorPreis).
 --    Er wird gespeichert (PlayerData-Fortschritt "Detektor" = 1) und steht als Spieler-Attribut Detektor.
--- 2. Auf jeder Insel liegt für jeden Glibb mit Detektor ein eigener, unsichtbarer Schatz. Der Server schickt
---    seine Lage nur an diesen Spieler (Remote "Schatz", "Orte"); der Bildschirm piept damit (Schatzsuche.luau
---    im Client). Solange man auf einer Insel steht, hält der Glibb den Detektor in der Hand.
--- 3. Steht man direkt über dem Schatz (Config.Schatz.FundRadius), taucht eine Schatzkiste aus dem Sand auf
---    (der Server legt sie unter den Boden, jeder Bildschirm hebt sie hoch, Attribute Auftauchen und Ziel),
---    es gibt Config.Schatz.Lohn Perlen, und ein paar Sekunden später liegt woanders auf der Insel ein neuer Schatz.
+-- 2. Auf jeder Insel liegen für jeden Glibb mit Detektor eigene, unsichtbare Schätze (Config.Schatz.ProInsel,
+--    also höchstens 2). Der Server schickt ihre Lage nur an diesen Spieler (Remote "Schatz", "Orte"); der
+--    Bildschirm piept zum nächsten (Schatzsuche.luau im Client). Auf der Insel hält der Glibb den Detektor.
+-- 3. Steht man direkt über einem Schatz (Config.Schatz.FundRadius), taucht eine Schatzkiste aus dem Sand auf
+--    (der Server legt sie unter den Boden, jeder Bildschirm hebt sie hoch, Attribute Auftauchen und Ziel) und es
+--    gibt Config.Schatz.Lohn Perlen. Sind beide Schätze einer Insel ausgegraben, ist sie leer; erst nach
+--    Config.Schatz.Nachschub Sekunden liegen dort wieder neue (die Zeit sieht man auf der Anzeige).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +30,7 @@ local TAKT = 0.2
 local KISTE_BLEIBT = 8 -- Sekunden, dann verschwindet die Kiste wieder
 local TIEFE = 4.5 -- so tief liegt die Kiste, bevor sie auftaucht
 local LOHN_NACH = 1.4 -- Sekunden: Perlen, wenn die Kiste oben ist
-local BUDE = Vector3.new(-25, 8.45, 247) -- Mitte der Bude auf dem Hafenplatz (Boden)
+local BUDE = Vector3.new(-22.5, 8.45, 247) -- Mitte der Bude auf dem Hafenplatz (Boden), 14 tief bis zum Platzrand
 local INSEL_RAND = 12 -- auch am Strand zählt man noch als "auf der Insel"
 
 local function wert(name: string, standard: number): number
@@ -39,9 +40,8 @@ local function wert(name: string, standard: number): number
 end
 
 type Spieler = {
-	orte: { [string]: Vector3 }, -- Insel-Id -> Schatz (Boden)
-	alt: { [string]: Vector3 }, -- letzter gefundener Schatz je Insel
-	sperre: { [string]: number }, -- Insel-Id -> Serverzeit, ab dann gibt es einen neuen Schatz
+	orte: { [string]: { Vector3 } }, -- Insel-Id -> noch versteckte Schätze (Boden)
+	sperre: { [string]: number }, -- Insel-Id -> Serverzeit, ab dann gibt es dort wieder neue Schätze
 	letzterFund: number,
 	detektor: Model?,
 }
@@ -69,7 +69,7 @@ end
 local function datenVon(player: Player): Spieler
 	local d = daten[player]
 	if not d then
-		d = { orte = {}, alt = {}, sperre = {}, letzterFund = 0, detektor = nil }
+		d = { orte = {}, sperre = {}, letzterFund = 0, detektor = nil }
 		daten[player] = d
 	end
 	return d
@@ -78,7 +78,7 @@ end
 local function sendeOrte(player: Player)
 	local d = daten[player]
 	if remote and d and player.Parent then
-		pcall(remote.FireClient, remote, player, "Orte", d.orte)
+		pcall(remote.FireClient, remote, player, "Orte", d.orte, d.sperre)
 	end
 end
 
@@ -121,8 +121,9 @@ local DETEKTOR_TEILE = {
 	{
 		"Stange",
 		"Zylinder",
-		Vector3.new(3.3, 0.16, 0.16),
-		CFrame.new(0, -1.3, -1.6) * CFrame.Angles(math.atan2(-2.6, -2.0), 0, 0) * CFrame.Angles(0, math.pi / 2, 0),
+		Vector3.new(2.92, 0.16, 0.16),
+		-- von unter dem Kasten (0, -0.2, -0.6) schräg nach vorne unten bis auf die Spule (0, -2.5, -2.4)
+		CFrame.new(0, -1.35, -1.5) * CFrame.Angles(math.atan2(-2.3, 1.8), 0, 0) * CFrame.Angles(0, math.pi / 2, 0),
 		Color3.fromRGB(200, 204, 214),
 		M.Metal,
 	},
@@ -230,7 +231,7 @@ end
 -- Abschnitt: Bude am Hafen -----------------------------------------------------------------------
 
 local function kaufen(player: Player)
-	if not Jobs.nahGenug(player, BUDE + Vector3.new(4, 3, 0), 16) then
+	if not Jobs.nahGenug(player, BUDE + Vector3.new(5.6, 3, 0), 16) then
 		return
 	end
 	if not PlayerData.get(player) then
@@ -273,32 +274,33 @@ local function baueBude(eltern: Instance)
 	end
 	local tuerkis = Color3.fromRGB(110, 200, 210)
 	local sand = Color3.fromRGB(240, 222, 178)
-	T("Boden", "Block", Vector3.new(5, 0.3, 7), CFrame.new(0, 0.15, 0), F.holzHell, M.WoodPlanks, true)
-	T("Rueckwand", "Block", Vector3.new(5, 6.4, 0.4), CFrame.new(0, 3.2, 3.3), F.holz, M.WoodPlanks, true)
-	for _, x in { -2.3, 2.3 } do
-		T("Seitenwand", "Block", Vector3.new(0.4, 6.4, 6.6), CFrame.new(x, 3.2, 0), F.holz, M.WoodPlanks, true)
+	-- 10 breit, 14 tief, Wände 9 hoch (doppelt so groß wie die erste Bude), Theke bleibt in Glibb-Höhe
+	T("Boden", "Block", Vector3.new(10, 0.3, 14), CFrame.new(0, 0.15, 0), F.holzHell, M.WoodPlanks, true)
+	T("Rueckwand", "Block", Vector3.new(10, 9, 0.4), CFrame.new(0, 4.5, 6.8), F.holz, M.WoodPlanks, true)
+	for _, x in { -4.8, 4.8 } do
+		T("Seitenwand", "Block", Vector3.new(0.4, 9, 13.6), CFrame.new(x, 4.5, 0), F.holz, M.WoodPlanks, true)
 	end
 	-- Theke vorne
-	T("Theke", "Block", Vector3.new(4.2, 2.6, 1.1), CFrame.new(0, 1.3, -3), sand, M.WoodPlanks, true)
+	T("Theke", "Block", Vector3.new(8.4, 2.6, 1.4), CFrame.new(0, 1.3, -5.6), sand, M.WoodPlanks, true)
 	local platte =
-		T("Thekenplatte", "Block", Vector3.new(4.8, 0.25, 1.5), CFrame.new(0, 2.72, -3), F.holzDunkel, M.Wood, true)
+		T("Thekenplatte", "Block", Vector3.new(9.2, 0.25, 1.9), CFrame.new(0, 2.72, -5.6), F.holzDunkel, M.Wood, true)
 	-- gestreiftes Vordach, schräg nach vorne
-	for i = 0, 4 do
+	for i = 0, 9 do
 		T(
 			"Vordach",
 			"Block",
-			Vector3.new(1.05, 0.2, 4.6),
-			CFrame.new(-2.1 + i * 1.05, 6.9, -2.6) * CFrame.Angles(math.rad(-14), 0, 0),
+			Vector3.new(1.05, 0.2, 6),
+			CFrame.new(-4.725 + i * 1.05, 9.7, -5.2) * CFrame.Angles(math.rad(-14), 0, 0),
 			if i % 2 == 0 then tuerkis else F.weiss,
 			M.Fabric
 		)
 	end
-	T("Dach", "Block", Vector3.new(5.4, 0.3, 4), CFrame.new(0, 6.55, 1.6), tuerkis)
+	T("Dach", "Block", Vector3.new(10.8, 0.3, 9), CFrame.new(0, 9.15, 2.6), tuerkis)
 	-- Schild oben
-	local schild = T("Schild", "Block", Vector3.new(5.6, 1.4, 0.25), CFrame.new(0, 8.1, -0.6), F.creme)
-	B:schrift(schild, "🔎 Schatzsucher-Bude", Enum.NormalId.Front, F.dunkel, 40)
+	local schild = T("Schild", "Block", Vector3.new(10.4, 2.4, 0.25), CFrame.new(0, 11.6, -1.4), F.creme)
+	B:schrift(schild, "🔎 Schatzsucher-Bude", Enum.NormalId.Front, F.dunkel, 60)
 	-- Preisschild an der Theke
-	local preis = T("Preisschild", "Block", Vector3.new(3.4, 0.9, 0.1), CFrame.new(0, 1.6, -3.6), F.weiss)
+	local preis = T("Preisschild", "Block", Vector3.new(5.6, 1.2, 0.1), CFrame.new(0, 1.5, -6.35), F.weiss)
 	B:schrift(
 		preis,
 		string.format("Metalldetektor %d 💎", wert("DetektorPreis", 150)),
@@ -307,29 +309,57 @@ local function baueBude(eltern: Instance)
 		40
 	)
 	-- Schatzkarte an der Rückwand
-	local karte = T(
-		"Schatzkarte",
+	local karte =
+		T("Schatzkarte", "Block", Vector3.new(4.4, 3, 0.08), CFrame.new(1.6, 5, 6.56), Color3.fromRGB(245, 228, 190))
+	B:schrift(karte, "🗺️ ✖", Enum.NormalId.Front, F.rot, 60)
+	-- Detektoren zum Anschauen: einer auf der Theke, zwei an der Wand
+	detektorDeko(m, (platte.CFrame * CFrame.new(-2.6, 0.4, 0.2)) * CFrame.Angles(math.rad(-70), math.rad(30), 0))
+	detektorDeko(m, cf * CFrame.new(-2.4, 6.2, 6.1))
+	detektorDeko(m, cf * CFrame.new(-3.8, 6.2, 6.1))
+	-- Schatztruhe mit Goldstücken in der Ecke
+	T("Truhe", "Block", Vector3.new(2.6, 1.5, 1.7), CFrame.new(3.2, 1.05, 4.9), F.holz, M.WoodPlanks)
+	T(
+		"TruhenBand",
 		"Block",
-		Vector3.new(2.6, 1.8, 0.08),
-		CFrame.new(0.6, 4.2, 3.06),
-		Color3.fromRGB(245, 228, 190)
+		Vector3.new(2.7, 0.3, 1.8),
+		CFrame.new(3.2, 1.2, 4.9),
+		Color3.fromRGB(230, 180, 60),
+		M.Metal
 	)
-	B:schrift(karte, "🗺️ ✖", Enum.NormalId.Front, F.rot, 40)
-	-- zwei Detektoren zum Anschauen: einer auf der Theke, einer an der Wand
-	detektorDeko(m, (platte.CFrame * CFrame.new(-1.1, 0.4, 0.2)) * CFrame.Angles(math.rad(-70), math.rad(30), 0))
-	detektorDeko(m, cf * CFrame.new(-1.1, 4.8, 2.6))
+	for i, v in { Vector3.new(2.5, 2.0, 4.6), Vector3.new(3.3, 2.05, 5.1), Vector3.new(3.9, 2.0, 4.7) } do
+		T(
+			"Goldstueck" .. i,
+			"Zylinder",
+			Vector3.new(0.2, 0.7, 0.7),
+			CFrame.new(v) * CFrame.Angles(0, 0, math.pi / 2),
+			Color3.fromRGB(255, 205, 70),
+			M.Metal
+		)
+	end
+	-- Fässer an der Seitenwand
+	for i, z in { -1.2, 0.6 } do
+		T(
+			"Fass" .. i,
+			"Zylinder",
+			Vector3.new(2.2, 1.6, 1.6),
+			CFrame.new(-3.6, 1.4, z) * CFrame.Angles(0, 0, math.pi / 2),
+			F.holz,
+			M.Wood,
+			true
+		)
+	end
 	-- Schaufel in der Ecke
 	B:stab(
 		m,
 		"Schaufelstiel",
-		(cf * CFrame.new(1.6, 0.4, 2.4)).Position,
-		(cf * CFrame.new(1.9, 3.6, 2.9)).Position,
+		(cf * CFrame.new(4, 0.4, 2.2)).Position,
+		(cf * CFrame.new(4.2, 3.6, 2.7)).Position,
 		0.2,
 		F.holz,
 		M.Wood,
 		"Zylinder"
 	)
-	T("Schaufelblatt", "Block", Vector3.new(0.9, 1, 0.1), CFrame.new(1.55, 0.7, 2.35), F.metall, M.Metal)
+	T("Schaufelblatt", "Block", Vector3.new(0.9, 1, 0.1), CFrame.new(3.95, 0.7, 2.15), F.metall, M.Metal)
 	-- Prompt an der Theke
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "DetektorPrompt"
@@ -387,7 +417,7 @@ local function frei(pos: Vector3): boolean
 	return true
 end
 
-local function neuerSchatz(insel, alt: Vector3?): Vector3?
+local function neuerSchatz(insel, andere: { Vector3 }): Vector3?
 	local minAbstand = wert("MinAbstand", 22)
 	for versuch = 1, 60 do
 		local w = zufall:NextNumber(0, math.pi * 2)
@@ -401,7 +431,14 @@ local function neuerSchatz(insel, alt: Vector3?): Vector3?
 			continue
 		end
 		local a = if versuch < 40 then minAbstand else minAbstand * 0.5
-		if alt and (Vector3.new(x, 0, z) - Vector3.new(alt.X, 0, alt.Z)).Magnitude < a then
+		local zuNah = false
+		for _, o in andere do
+			if (Vector3.new(x, 0, z) - Vector3.new(o.X, 0, o.Z)).Magnitude < a then
+				zuNah = true
+				break
+			end
+		end
+		if zuNah then
 			continue
 		end
 		local y = bodenY(x, z)
@@ -479,10 +516,14 @@ local function baueKiste(eltern: Instance, cf: CFrame): Model
 	return m
 end
 
-local function gefunden(player: Player, d: Spieler, inselId: string, schatz: Vector3)
-	d.orte[inselId] = nil
-	d.alt[inselId] = schatz
-	d.sperre[inselId] = jetzt() + wert("NeuNach", 3)
+local function gefunden(player: Player, d: Spieler, inselId: string, nummer: number)
+	local liste = d.orte[inselId]
+	local schatz = table.remove(liste, nummer)
+	local rest = #liste
+	if rest == 0 then
+		-- Insel leer: erst nach einer Weile liegen hier wieder Schätze
+		d.sperre[inselId] = jetzt() + wert("Nachschub", 600)
+	end
 	d.letzterFund = jetzt()
 	sendeOrte(player)
 	-- Kiste: liegt zuerst unter dem Sand, jeder Bildschirm hebt sie hoch (Attribute Auftauchen, Ziel).
@@ -522,7 +563,16 @@ local function gefunden(player: Player, d: Spieler, inselId: string, schatz: Vec
 		PlayerData.setFortschritt(player, "Schaetze", zahl)
 		player:SetAttribute("Schaetze", zahl)
 		Jobs.klang(player, "Bonus", lohn)
-		Jobs.meldung(player, string.format("💰 Schatz gefunden! +%d Perlen (dein %d. Schatz)", lohn, zahl))
+		local hinweis = if rest > 0
+			then "Auf dieser Insel liegt noch 1 Schatz."
+			else string.format(
+				"Diese Insel ist leer. Neue Schätze in %d Minuten!",
+				math.max(1, math.floor(wert("Nachschub", 600) / 60 + 0.5))
+			)
+		Jobs.meldung(
+			player,
+			string.format("💰 Schatz gefunden! +%d Perlen (dein %d. Schatz). %s", lohn, zahl, hinweis)
+		)
 	end)
 end
 
@@ -547,24 +597,41 @@ local function pruefeSpieler(player: Player)
 	end
 	detektorAnlegen(player, d)
 	local id = insel.id
-	local schatz = d.orte[id]
-	if not schatz then
+	local liste = d.orte[id]
+	if not liste then
+		-- erster Besuch (oder Nachschub fällig): Schätze verstecken
 		if (d.sperre[id] or 0) > jetzt() then
 			return
 		end
-		schatz = neuerSchatz(insel, d.alt[id])
-		if schatz then
-			d.orte[id] = schatz
-			sendeOrte(player)
-		else
+		liste = {}
+		for _ = 1, math.max(1, math.floor(wert("ProInsel", 2))) do
+			local p = neuerSchatz(insel, liste)
+			if p then
+				table.insert(liste, p)
+			end
+		end
+		if #liste == 0 then
 			d.sperre[id] = jetzt() + 5
+			return
+		end
+		d.orte[id] = liste
+		d.sperre[id] = nil
+		sendeOrte(player)
+		return
+	end
+	if #liste == 0 then
+		if (d.sperre[id] or 0) <= jetzt() then
+			d.orte[id] = nil -- beim nächsten Takt neue Schätze
 		end
 		return
 	end
-	local dx, dz = pos.X - schatz.X, pos.Z - schatz.Z
 	local fundR = wert("FundRadius", 3.2)
-	if dx * dx + dz * dz <= fundR * fundR and math.abs(pos.Y - schatz.Y) < 9 and jetzt() - d.letzterFund > 2 then
-		gefunden(player, d, id, schatz)
+	for i, schatz in liste do
+		local dx, dz = pos.X - schatz.X, pos.Z - schatz.Z
+		if dx * dx + dz * dz <= fundR * fundR and math.abs(pos.Y - schatz.Y) < 9 and jetzt() - d.letzterFund > 2 then
+			gefunden(player, d, id, i)
+			return
+		end
 	end
 end
 

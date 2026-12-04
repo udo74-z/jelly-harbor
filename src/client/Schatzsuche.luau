@@ -3,8 +3,9 @@
 --
 -- 1. Detektor: Wer einen hat (Spieler-Attribut Detektor) und auf einer Insel steht, sieht unten ein Kästchen
 --    mit fünf Signal-Balken. Der Server schickt die Lage der eigenen Schätze (Remote "Schatz", "Orte").
---    Je näher man dem Schatz der Insel kommt, desto schneller und höher piept es, und das Lämpchen am
---    Detektor blinkt mit. Ohne Detektor steht dort nur ein Hinweis auf die Bude am Hafen.
+--    Je näher man dem nächsten Schatz der Insel kommt (höchstens 2 je Insel), desto schneller und höher
+--    piept es, und das Lämpchen am Detektor blinkt mit. Ohne Detektor steht dort nur ein Hinweis auf die
+--    Bude am Hafen.
 -- 2. Kisten: Neue Schatzkisten (Ordner Workspace.Schatzkisten) liegen erst unter dem Sand. Dieser
 --    Bildschirm hebt sie mit einer Sandwolke hoch und klappt den Deckel auf (Attribute Auftauchen, Ziel,
 --    am Deckel Scharnier). Das sieht jeder in der Nähe.
@@ -48,7 +49,8 @@ local function wert(name: string, standard: number): number
 	return if type(w) == "number" then w else standard
 end
 
-local orte: { [string]: Vector3 } = {}
+local orte: { [string]: { Vector3 } } = {} -- Insel-Id -> noch versteckte eigene Schätze
+local leerBis: { [string]: number } = {} -- Insel-Id -> Serverzeit, ab dann gibt es dort neue Schätze
 local kasten: Frame? = nil
 local zeile: TextLabel? = nil
 local balken: { Frame } = {}
@@ -168,18 +170,36 @@ local function schritt()
 		lampeBis = 0
 		lampe(false)
 	end
-	local schatz = orte[insel.id]
-	if not schatz then
+	local liste = orte[insel.id]
+	if not liste then
 		zeile.Text = "🔎 Der Detektor sucht ..."
 		setzeBalken(0)
 		return
 	end
-	local d = Vector3.new(pos.X - schatz.X, 0, pos.Z - schatz.Z).Magnitude
+	if #liste == 0 then
+		local rest = math.max(0, (leerBis[insel.id] or 0) - serverZeit())
+		zeile.Text = string.format(
+			"🏝️ Alles ausgegraben! Neue Schätze in %d:%02d",
+			math.floor(rest / 60),
+			math.floor(rest % 60)
+		)
+		setzeBalken(0)
+		return
+	end
+	-- der Detektor zeigt den nächsten Schatz
+	local d = math.huge
+	for _, schatz in liste do
+		d = math.min(d, Vector3.new(pos.X - schatz.X, 0, pos.Z - schatz.Z).Magnitude)
+	end
 	local reichweite = wert("Reichweite", 45)
 	local signal = math.clamp(1 - d / reichweite, 0, 1)
 	setzeBalken(signal)
 	if signal <= 0 then
-		zeile.Text = "🔎 Kein Signal. Lauf herum!"
+		zeile.Text = string.format(
+			"🔎 Kein Signal. Lauf herum! (%d %s hier)",
+			#liste,
+			if #liste == 1 then "Schatz" else "Schätze"
+		)
 		return
 	elseif signal < 0.4 then
 		zeile.Text = "🔎 Piep ... da ist was!"
@@ -319,15 +339,30 @@ function Schatzsuche.start()
 	task.spawn(function()
 		local r = remotes:WaitForChild("Schatz", 30)
 		if r and r:IsA("RemoteEvent") then
-			r.OnClientEvent:Connect(function(art, daten)
+			r.OnClientEvent:Connect(function(art, daten, sperre)
 				if art == "Orte" and type(daten) == "table" then
 					local neu = {}
-					for id, p in daten do
-						if type(id) == "string" and typeof(p) == "Vector3" then
-							neu[id] = p
+					for id, l in daten do
+						if type(id) == "string" and type(l) == "table" then
+							local liste = {}
+							for _, p in l do
+								if typeof(p) == "Vector3" then
+									table.insert(liste, p)
+								end
+							end
+							neu[id] = liste
 						end
 					end
 					orte = neu
+					local bis = {}
+					if type(sperre) == "table" then
+						for id, t in sperre do
+							if type(id) == "string" and type(t) == "number" then
+								bis[id] = t
+							end
+						end
+					end
+					leerBis = bis
 				end
 			end)
 		end

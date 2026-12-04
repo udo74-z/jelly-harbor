@@ -225,14 +225,110 @@ Config.TagLaenge = 20 * 60
 
 -- Schatzsuche auf den Inseln (Schatzsuche.luau): Mit dem Inselboot vom Hafen zu den Inseln fahren, dort mit dem
 -- Metalldetektor suchen. Je näher man einem versteckten Schatz kommt, desto schneller piept er. Steht man direkt
--- darüber, taucht eine Schatzkiste aus dem Sand auf. Jeder Glibb hat auf jeder Insel seinen eigenen Schatz.
+-- darüber, taucht eine Schatzkiste aus dem Sand auf. Jeder Glibb hat auf jeder Insel seine eigenen Schätze.
 Config.Schatz = {
 	DetektorPreis = 150, -- Perlen für den Metalldetektor (einmal kaufen, bleibt gespeichert)
 	Lohn = 50, -- Perlen pro gefundener Schatzkiste
 	FundRadius = 3.2, -- Studs: so nah (waagrecht) muss man über dem Schatz stehen
 	Reichweite = 45, -- Studs: ab hier piept der Detektor
-	NeuNach = 3, -- Sekunden: dann liegt auf dieser Insel ein neuer Schatz (woanders)
-	MinAbstand = 22, -- Studs: so weit liegt der neue Schatz mindestens vom alten weg
+	ProInsel = 2, -- so viele Schätze liegen höchstens auf einer Insel (je Glibb)
+	Nachschub = 600, -- Sekunden: ist eine Insel leer, liegen danach dort wieder neue Schätze
+	MinAbstand = 22, -- Studs: so weit liegen die Schätze einer Insel mindestens auseinander
+}
+
+-- Cocktailbar auf der Palmeninsel (Cocktailbar.luau): Beim Barkeeper-Glibb an der Strandbar einen Cocktail
+-- bestellen. Der Glibb hält das Glas eine Weile in der Hand und hat dann für Dauer Sekunden einen Effekt.
+Config.Cocktails = {
+	Dauer = 60, -- Sekunden: so lange hält der Effekt
+	TrinkZeit = 20, -- Sekunden: so lange hält der Glibb das Glas, dann ist es leer
+	Karte = {
+		{
+			id = "Kokos",
+			name = "Kokos-Wolke",
+			preis = 15,
+			farbe = Color3.fromRGB(250, 246, 236),
+			text = "weiße Wölkchen",
+		},
+		{
+			id = "Mango",
+			name = "Mango-Sonne",
+			preis = 20,
+			farbe = Color3.fromRGB(255, 170, 50),
+			text = "goldenes Funkeln",
+		},
+		{
+			id = "Beere",
+			name = "Beeren-Blubber",
+			preis = 25,
+			farbe = Color3.fromRGB(230, 70, 130),
+			text = "rosa Blubberblasen",
+		},
+		{
+			id = "Minze",
+			name = "Minz-Glitzer",
+			preis = 30,
+			farbe = Color3.fromRGB(110, 230, 180),
+			text = "der Glibb leuchtet",
+		},
+		{
+			id = "Regenbogen",
+			name = "Regenbogen-Traum",
+			preis = 50,
+			farbe = Color3.fromRGB(150, 120, 255),
+			text = "Regenbogen-Funken",
+		},
+	},
+}
+
+-- Eisdiele "Glibberino" am Strand der Perlenbucht (Leckereien.luau): Eis gegen Perlen. Der Glibb hält die Tüte
+-- EssZeit Sekunden (die Kugeln werden weniger) und glitzert Dauer Sekunden mit kühlen Eiskristallen.
+Config.Eis = {
+	Dauer = 30,
+	TrinkZeit = 15, -- Sekunden: so lange hält der Glibb die Tüte
+	Karte = {
+		{
+			id = "Erdbeer",
+			name = "Erdbeer-Wackel",
+			preis = 5,
+			kugeln = 1,
+			farbe = Color3.fromRGB(255, 140, 170),
+			text = "1 Kugel Erdbeere",
+		},
+		{
+			id = "Schoko",
+			name = "Schoko-Schlotz",
+			preis = 5,
+			kugeln = 1,
+			farbe = Color3.fromRGB(130, 82, 56),
+			text = "1 Kugel Schokolade",
+		},
+		{
+			id = "Vanille",
+			name = "Vanille-Wolke",
+			preis = 5,
+			kugeln = 1,
+			farbe = Color3.fromRGB(255, 240, 196),
+			text = "1 Kugel Vanille",
+		},
+		{
+			id = "Minze",
+			name = "Minz-Blubb",
+			preis = 8,
+			kugeln = 2,
+			farbe = Color3.fromRGB(150, 230, 200),
+			farben = { Color3.fromRGB(150, 230, 200), Color3.fromRGB(130, 82, 56) },
+			text = "2 Kugeln Minze und Schoko",
+		},
+		{
+			id = "Turm",
+			name = "Glibberino-Turm",
+			preis = 12,
+			kugeln = 3,
+			farbe = Color3.fromRGB(255, 140, 170),
+			farben = { Color3.fromRGB(255, 140, 170), Color3.fromRGB(150, 230, 200), Color3.fromRGB(255, 240, 196) },
+			text = "3 Kugeln: Erdbeere, Minze, Vanille",
+		},
+	},
 }
 
 -- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner

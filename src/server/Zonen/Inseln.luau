@@ -2,7 +2,8 @@
 --
 -- Muschelinsel: Holzsteg mit Bootsanleger, Fischerhütte mit Briefkasten 601, Palmen, Riesenmuscheln,
 --               Ruderboot.
--- Palmeninsel:  Palmen, Hängematte, Lagerfeuerstelle, Strandbar-Hütte, Holzsteg mit Bootsanleger.
+-- Palmeninsel:  Palmen, Hängematte, Lagerfeuerstelle, Strandbar mit Cocktailkarte (Barkeeper: Cocktailbar.luau),
+--               Holzsteg mit Bootsanleger.
 -- Schatzinsel:  Schatzkiste mit leuchtenden Perlen, kleiner Leuchtturm, Schiffswrack, Flaschenpost,
 --               Holzsteg mit Bootsanleger.
 -- An den Bootsanlegern legt das Inselboot an (Lage der Stege: Shared/Inselboot.luau).
@@ -13,6 +14,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local InselbootDaten = require(ReplicatedStorage.Shared.Inselboot)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Perlenbucht = require(script.Parent.Perlenbucht)
@@ -555,6 +557,41 @@ local function strandbar(K, eltern, cf: CFrame)
 	B:nachtlicht(laterne)
 	B:licht(laterne, rgb(255, 200, 140), 26, 1.2)
 	B:teil(bar, "Laternenhalter", "Block", Vector3.new(0.15, 0.9, 0.15), c * CFrame.new(-4.75, 7.4, -4.75), F.dunkel)
+	-- Cocktailkarte: Tafel auf zwei Beinen links vor der Bar, leicht zum Eingang gedreht
+	local tafelFuss = c * CFrame.new(-7.8, 0, -5.8)
+	local g = boden(tafelFuss.X, tafelFuss.Z)
+	local kartenCF = CFrame.new(tafelFuss.X, g, tafelFuss.Z) * c.Rotation * CFrame.Angles(0, math.rad(-25), 0)
+	for _, x in { -1.3, 1.3 } do
+		B:stab(
+			bar,
+			"Tafelbein",
+			(kartenCF * CFrame.new(x, -0.5, 0.3)).Position,
+			(kartenCF * CFrame.new(x, 5.6, 0.05)).Position,
+			0.25,
+			F.holz,
+			M.Wood,
+			"Block"
+		)
+	end
+	local karte = B:teil(
+		bar,
+		"Cocktailkarte",
+		"Block",
+		Vector3.new(3.2, 4.4, 0.2),
+		kartenCF * CFrame.new(0, 3.4, -0.1),
+		rgb(46, 64, 58),
+		M.Slate,
+		true
+	)
+	local zeilen = { "🍹 Cocktailkarte" }
+	for _, k in (Config.Cocktails and Config.Cocktails.Karte) or {} do
+		table.insert(zeilen, string.format("%s  %d 💎", k.name, k.preis))
+	end
+	B:schrift(karte, table.concat(zeilen, "\n"), Enum.NormalId.Front, F.weiss, 50)
+	table.insert(K.erg.Hindernisse, { x = tafelFuss.X, z = tafelFuss.Z, r = 3 })
+	-- Für Cocktailbar.luau: Barkeeper, Bestellen und Effekte (Lage = Mitte des Bar-Bodens, vorne = -Z)
+	bar:SetAttribute("Basis", c)
+	Perlenbucht.markiere(bar, "Cocktailbar")
 	return bar
 end
 
