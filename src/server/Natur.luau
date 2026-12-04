@@ -296,6 +296,12 @@ local function ellipsoid(
 	return p
 end
 
+-- Eigener Zufall für reine Deko (Beeren, Blüten) aus der Position: so bleibt die Zufallsfolge, mit
+-- der die Natur ihre Standorte wählt, unverändert (Wege und Hindernisse bleiben, wo sie geprüft sind).
+local function dekoZufall(pos: Vector3): Random
+	return Random.new(math.floor(pos.X * 7.3) * 7919 + math.floor(pos.Z * 5.1))
+end
+
 -- Zufällige Drehung um die Hochachse
 local function drehY(rng): CFrame
 	return CFrame.Angles(0, zw(rng, 0, math.pi * 2), 0)
@@ -348,12 +354,13 @@ local function laubbaum(parent: Instance, pos: Vector3, groesse: number, rng): M
 			variiere(gruen:Lerp(SONNEN_GRUEN, 0.35), rng, 0.05)
 		)
 	end
-	if rng:NextNumber() < 0.5 then
+	local deko = dekoZufall(pos)
+	if deko:NextNumber() < 0.5 then
 		-- Bonbon-Beeren außen an der Krone
-		local farbe = wahl(rng, BEEREN)
+		local farbe = wahl(deko, BEEREN)
 		for k = 1, 2 do
 			local phi = a + 1.2 + k * 2.3
-			local richtung = Vector3.new(math.cos(phi), zw(rng, -0.3, 0.3), math.sin(phi)).Unit
+			local richtung = Vector3.new(math.cos(phi), zw(deko, -0.3, 0.3), math.sin(phi)).Unit
 			kugel(m, mitte + richtung * kroneD * 0.49, 0.75 * g, farbe, nil, { kollision = false, schatten = false })
 		end
 	end
@@ -488,11 +495,17 @@ local function busch(parent: Instance, pos: Vector3, groesse: number, rng): Mode
 		local p = pos + Vector3.new(math.cos(phi) * d * 0.42, dk * 0.28, math.sin(phi) * d * 0.42)
 		kugel(m, p, dk, variiere(gruen, rng, 0.07))
 	end
-	if rng:NextNumber() < 0.6 then
-		local bluete = wahl(rng, BLUETEN)
+	local deko = dekoZufall(pos)
+	local mitBlueten = rng:NextNumber() < 0.35
+	local r2 = rng
+	if not mitBlueten and deko:NextNumber() < 0.4 then
+		mitBlueten, r2 = true, deko -- öfter Blüten, ohne die Zufallsfolge der Insel zu ändern
+	end
+	if mitBlueten then
+		local bluete = wahl(r2, BLUETEN)
 		for k = 1, 2 do
 			local phi = a + k * 2.1 + 0.5
-			local richtung = Vector3.new(math.cos(phi), zw(rng, 0.2, 0.7), math.sin(phi)).Unit
+			local richtung = Vector3.new(math.cos(phi), zw(r2, 0.2, 0.7), math.sin(phi)).Unit
 			kugel(m, mitte + richtung * d * 0.48, 0.55 * g, bluete, nil, { kollision = false, schatten = false })
 		end
 	end
@@ -2482,7 +2495,7 @@ do
 		-- Kronen: Nebenkugeln reichen bis 0,72 * Kronendurchmesser (Waldbaum bis 11,5 * Größe,
 		-- Laubbaum 0,7 * 10,6 * Größe), dazu der Versatz der Kronenmitte
 		waldbaum = { max = 6, mittel = 5, r = 3.8, rand = 6, fuss = 1.3, tiefe = 0.3, maxS = 0.7, krone = 8.7 },
-		laubbaum = { max = 7, mittel = 5.2, r = 4, rand = 6, fuss = 1, tiefe = 0.3, maxS = 0.7, krone = 7.9 },
+		laubbaum = { max = 7, mittel = 4.2, r = 4, rand = 6, fuss = 1, tiefe = 0.3, maxS = 0.7, krone = 7.9 },
 		birke = { max = 6, mittel = 5.5, r = 3, rand = 4.5, fuss = 0.8, tiefe = 0.3, maxS = 0.7, krone = 4 },
 		pappel = { max = 3, mittel = 3, r = 2.6, rand = 4, fuss = 0.8, tiefe = 0.3, maxS = 0.7, krone = 2.6 },
 		bluetenbaum = { max = 5, mittel = 4.5, r = 4, rand = 6, fuss = 1, tiefe = 0.3, maxS = 0.6, krone = 6.9 },
@@ -2524,7 +2537,7 @@ do
 		palme = { max = 11, mittel = 11, r = 4, rand = 7, fuss = 1, tiefe = 0.3, maxS = 0.5, krone = 10.8 },
 		busch = {
 			max = 5,
-			mittel = 3.8,
+			mittel = 3.4,
 			r = 2.3,
 			rand = 3.5,
 			fuss = 1.6,
