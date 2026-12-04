@@ -236,6 +236,50 @@ Config.Schatz = {
 	MinAbstand = 22, -- Studs: so weit liegen die Schätze einer Insel mindestens auseinander
 }
 
+-- Cocktailbar auf der Palmeninsel (Cocktailbar.luau): Beim Barkeeper-Glibb an der Strandbar einen Cocktail
+-- bestellen. Der Glibb hält das Glas eine Weile in der Hand und hat dann für Dauer Sekunden einen Effekt.
+Config.Cocktails = {
+	Dauer = 60, -- Sekunden: so lange hält der Effekt
+	TrinkZeit = 20, -- Sekunden: so lange hält der Glibb das Glas, dann ist es leer
+	Karte = {
+		{
+			id = "Kokos",
+			name = "Kokos-Wolke",
+			preis = 15,
+			farbe = Color3.fromRGB(250, 246, 236),
+			text = "weiße Wölkchen",
+		},
+		{
+			id = "Mango",
+			name = "Mango-Sonne",
+			preis = 20,
+			farbe = Color3.fromRGB(255, 170, 50),
+			text = "goldenes Funkeln",
+		},
+		{
+			id = "Beere",
+			name = "Beeren-Blubber",
+			preis = 25,
+			farbe = Color3.fromRGB(230, 70, 130),
+			text = "rosa Blubberblasen",
+		},
+		{
+			id = "Minze",
+			name = "Minz-Glitzer",
+			preis = 30,
+			farbe = Color3.fromRGB(110, 230, 180),
+			text = "der Glibb leuchtet",
+		},
+		{
+			id = "Regenbogen",
+			name = "Regenbogen-Traum",
+			preis = 50,
+			farbe = Color3.fromRGB(150, 120, 255),
+			text = "Regenbogen-Funken",
+		},
+	},
+}
+
 -- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner
 -- Gruppe in ein eigenes Spiel. In Studio wird die Fahrt nur nachgespielt (echte Teleports gibt es
 -- erst im veröffentlichten Spiel).
