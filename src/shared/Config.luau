@@ -225,14 +225,15 @@ Config.TagLaenge = 20 * 60
 
 -- Schatzsuche auf den Inseln (Schatzsuche.luau): Mit dem Inselboot vom Hafen zu den Inseln fahren, dort mit dem
 -- Metalldetektor suchen. Je näher man einem versteckten Schatz kommt, desto schneller piept er. Steht man direkt
--- darüber, taucht eine Schatzkiste aus dem Sand auf. Jeder Glibb hat auf jeder Insel seinen eigenen Schatz.
+-- darüber, taucht eine Schatzkiste aus dem Sand auf. Jeder Glibb hat auf jeder Insel seine eigenen Schätze.
 Config.Schatz = {
 	DetektorPreis = 150, -- Perlen für den Metalldetektor (einmal kaufen, bleibt gespeichert)
 	Lohn = 50, -- Perlen pro gefundener Schatzkiste
 	FundRadius = 3.2, -- Studs: so nah (waagrecht) muss man über dem Schatz stehen
 	Reichweite = 45, -- Studs: ab hier piept der Detektor
-	NeuNach = 3, -- Sekunden: dann liegt auf dieser Insel ein neuer Schatz (woanders)
-	MinAbstand = 22, -- Studs: so weit liegt der neue Schatz mindestens vom alten weg
+	ProInsel = 2, -- so viele Schätze liegen höchstens auf einer Insel (je Glibb)
+	Nachschub = 600, -- Sekunden: ist eine Insel leer, liegen danach dort wieder neue Schätze
+	MinAbstand = 22, -- Studs: so weit liegen die Schätze einer Insel mindestens auseinander
 }
 
 -- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner
