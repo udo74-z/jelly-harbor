@@ -35,6 +35,7 @@ local ShopUi = require(script.Parent.ShopUi)
 local KleiderschrankUi = require(script.Parent.KleiderschrankUi)
 local Startmusik = require(script.Parent.Startmusik)
 local Startziele = require(script.Parent.Startziele)
+local Zuhause = require(script.Parent.Zuhause)
 local Stimmung = require(script.Parent.Stimmung)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Wackeln = require(script.Parent.Wackeln)
@@ -86,6 +87,8 @@ local SYSTEME = {
 	{ "Navi", if inLobbyServer then nil else Navi },
 	-- Zielkarte für neue Spieler (braucht die Navigation für "Hinführen")
 	{ "Startziele", if inLobbyServer then nil else Startziele },
+	-- Knopf "Nach Hause" (Navigation zum eigenen Grundstück in der Glibbwiese)
+	{ "Zuhause", if inLobbyServer then nil else Zuhause },
 	{ "Karte", if inLobbyServer then nil else Karte },
 }
 for _, eintrag in SYSTEME do

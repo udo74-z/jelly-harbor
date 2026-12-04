@@ -251,6 +251,23 @@ Config.Startziele = {
 	AutoName = "Tröpfchen", -- nur falls das Autohaus keinen Namen nennt
 }
 
+-- Eigenes Zuhause in der Glibbwiese (Zuhause.luau, Zonen/Glibbwiese.luau): jeder Spieler bekommt ein
+-- Grundstück mit Haus. Ausbauen an der Haustür (E), Farbe wechseln (F). Stufe 1 gibt es gratis.
+Config.Zuhause = {
+	Aktiv = true,
+	Stufen = {
+		{ name = "Hütte", preis = 0 },
+		{ name = "Häuschen", preis = 1500 },
+		{ name = "Villa", preis = 6000 },
+	},
+}
+
+-- Tagesgeschenk im eigenen Briefkasten (Zuhause.luau): Perlen für Tag 1..7 einer Serie (danach wieder Tag 1).
+-- Wer einen Tag auslässt, fängt wieder bei Tag 1 an.
+Config.Tagesgeschenk = {
+	Perlen = { 50, 75, 100, 125, 150, 200, 300 },
+}
+
 -- Robux-Artikel. 0 = noch nicht eingerichtet (in Studio wird der Kauf dann nur simuliert).
 -- Die IDs gibt es auf create.roblox.com bei deinem Spiel unter "Monetarisierung".
 Config.Robux = {
