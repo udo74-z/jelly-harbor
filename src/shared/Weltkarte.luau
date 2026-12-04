@@ -992,7 +992,9 @@ Weltkarte.BACH = {
 	ufer = 9, -- Uferböschung
 	-- Wehr unterhalb des Teichs (Baumhausdorf): bis hier steht das Wasser mindestens auf stau (Runde 6)
 	wehr = { x = -524, z = -610 },
-	stau = 6,
+	stau = 7, -- oberhalb des Wehrs (Teich und Bach im Dorf)
+	stauUnten = 6, -- unterhalb des Wehrs bis dorthin, wo das Gelände abfällt (Runde 6, zweiter Anlauf)
+	randOben = 0.3, -- so hoch liegt das Ufer direkt an der Wasserkante über dem Spiegel
 }
 
 ----------------------------------------------------------------------
@@ -1073,6 +1075,17 @@ do
 		end
 		for i = 1, wehrI do
 			werte[i] = math.max(werte[i], B.stau)
+		end
+		-- Unterhalb des Wehrs (durch den Hügel zur Waldstraße) lag das Wasser bis zu 8 unter dem Ufer: dort
+		-- höchstens stauUnten und mindestens 1,2 unter dem Gelände, weiter nur bergab (bis es wieder tiefer liegt).
+		local grenze = B.stauUnten
+		for i = wehrI + 1, n do
+			local p = fein[i]
+			grenze = math.min(grenze, Weltkarte.hoeheBasis(p[1], p[2]) - 1.2)
+			if grenze <= werte[i] then
+				break
+			end
+			werte[i] = grenze
 		end
 		B.wehrIndex = wehrI
 	end
@@ -1298,9 +1311,12 @@ function Weltkarte.hoehe(x: number, z: number): number
 		local halbW = B.breite / 2
 		if db <= halbW then
 			h = spiegel - 2.8 + 1.8 * (db / halbW) ^ 2
+		elseif db < halbW + 1.5 then
+			-- Wasserkante: in 1,5 Studs vom Bett bis knapp über den Spiegel (Wasser steht bis an das Ufer)
+			h = mische(spiegel - 1, spiegel + B.randOben, (db - halbW) / 1.5)
 		elseif db < halbW + B.ufer then
-			local oben = math.max(h, spiegel + 1.5)
-			h = mische(spiegel - 1, oben, glatt(0, B.ufer, db - halbW))
+			local oben = math.max(h, spiegel + 0.8)
+			h = mische(spiegel + B.randOben, oben, glatt(0, B.ufer - 1.5, db - halbW - 1.5))
 		end
 	end
 
@@ -1312,8 +1328,11 @@ function Weltkarte.hoehe(x: number, z: number): number
 		local sohle
 		if dt <= T.r then
 			sohle = T.spiegel - 1 - 3 * (1 - (dt / T.r) ^ 2)
+		elseif dt < T.r + 1.5 then
+			-- Wasserkante wie am Bach: das Ufer liegt direkt am Wasser nur knapp darüber
+			sohle = mische(T.spiegel - 1, T.spiegel + B.randOben, (dt - T.r) / 1.5)
 		else
-			sohle = mische(T.spiegel - 1, math.max(h, T.spiegel + 1.5), glatt(0, 10, dt - T.r))
+			sohle = mische(T.spiegel + B.randOben, math.max(h, T.spiegel + 0.8), glatt(0, 8.5, dt - T.r - 1.5))
 		end
 		h = math.min(h, sohle)
 	end
@@ -1334,7 +1353,7 @@ function Weltkarte.wasserspiegel(x: number, z: number, bodenHoehe: number?): num
 		return T.spiegel
 	end
 	local spiegel, db = bachAn(x, z)
-	if spiegel and db <= Weltkarte.BACH.breite / 2 + 1 and h < spiegel then
+	if spiegel and db <= Weltkarte.BACH.breite / 2 + 1.5 and h < spiegel then
 		return spiegel
 	end
 	if h < Weltkarte.MEER then
