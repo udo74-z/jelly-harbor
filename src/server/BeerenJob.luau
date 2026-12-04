@@ -316,7 +316,7 @@ pfluecken = function(player: Player, beere: BasePart)
 	-- Schutz vor Tricks: nicht schneller von Beere zu Beere (bzw. von der Theke) als ein ehrlicher Glibb
 	local von = e.letzterOrt
 	local minZeit = if von
-		then math.max(0, (beere.Position - von).Magnitude - PROMPT_REICHWEITE) / Jobs.MAX_TEMPO
+		then math.max(0, (beere.Position - von).Magnitude - PROMPT_REICHWEITE) / Jobs.tempoFuer(player)
 		else 0
 	if os.clock() - e.letztePflueck < minZeit then
 		Jobs.meldung(player, "Hoppla, zu schnell! Kurz verschnaufen und nochmal.")
@@ -449,7 +449,7 @@ local function abgeben(player: Player, stelle: BasePart)
 		return
 	end
 	local weg = if e.letzterOrt then (stelle.Position - e.letzterOrt).Magnitude else 0
-	if os.clock() - e.letztePflueck < math.max(0, weg - PROMPT_REICHWEITE) / Jobs.MAX_TEMPO then
+	if os.clock() - e.letztePflueck < math.max(0, weg - PROMPT_REICHWEITE) / Jobs.tempoFuer(player) then
 		Jobs.meldung(player, "Hoppla, zu schnell! Kurz verschnaufen und nochmal.")
 		Jobs.klang(player, "Nein")
 		return

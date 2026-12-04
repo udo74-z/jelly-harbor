@@ -1202,7 +1202,7 @@ hauen = function(player: Player, a: Ader)
 	if a.schlaege == 0 then
 		-- Schutz vor Teleport-Tricks: der Weg vom Reservieren bis zur Ader braucht etwas Zeit
 		-- (18 = Prompt-Reichweite und Puffer, so wird ein ehrlicher Spieler mit allen Stufen nie abgelehnt)
-		local noetig = math.max(0, (a.reserviertAb - a.basis).Magnitude - 18) / Jobs.MAX_TEMPO
+		local noetig = math.max(0, (a.reserviertAb - a.basis).Magnitude - 18) / Jobs.tempoFuer(player)
 		if jetzt - a.reserviertSeit < noetig then
 			zuSchnell(player)
 			return
@@ -1295,7 +1295,7 @@ local function abladen(player: Player)
 	-- Kein fester Sockel: ein ehrlicher Turbo-Spieler ist von H1/H2 in gut 0,05 s da.
 	local jetzt = os.clock()
 	local reichweite = wert("HauAbstand", 9) + wert("MaxAbstand", 12)
-	local weg = math.max(0, (s.letztesErzBei - stelle.Position).Magnitude - reichweite) / Jobs.MAX_TEMPO
+	local weg = math.max(0, (s.letztesErzBei - stelle.Position).Magnitude - reichweite) / Jobs.tempoFuer(player)
 	local ganz = 0
 	for _, b in s.bauch do
 		ganz += b.hauzeit

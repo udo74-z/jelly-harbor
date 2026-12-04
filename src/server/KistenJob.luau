@@ -309,7 +309,7 @@ local function nehmen(player: Player, stelle: BasePart)
 	local t = letzteAbgabe[player]
 	if t and ausgabe and annahme then
 		local rueckweg = math.max(0, (ausgabe.Position - annahme.Position).Magnitude - PROMPT_REICHWEITE)
-		if os.clock() - t < rueckweg / Jobs.MAX_TEMPO then
+		if os.clock() - t < rueckweg / Jobs.tempoFuer(player) then
 			zuSchnell(player)
 			return
 		end
@@ -413,7 +413,7 @@ local function abladen(player: Player, stelle: BasePart)
 	if not Jobs.lebt(player) or not Jobs.nahGenug(player, stelle.Position, maxAbstand()) then
 		return
 	end
-	local minZeit = math.max(zahl(cfg().MinZeit, 1), math.max(0, s.weg - PROMPT_REICHWEITE) / Jobs.MAX_TEMPO)
+	local minZeit = math.max(zahl(cfg().MinZeit, 1), math.max(0, s.weg - PROMPT_REICHWEITE) / Jobs.tempoFuer(player))
 	if os.clock() - s.start < minZeit then
 		zuSchnell(player)
 		return

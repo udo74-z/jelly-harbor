@@ -47,8 +47,6 @@ local TAG_PAKET_PROMPT = "PaketPrompt"
 local MIN_LIEFERZEIT = 4 -- Sekunden, schützt vor Teleport-Tricks
 -- Lage des Pakets im Bauch (an LowerTorso): tief und vorne, ohne aus der Gelee-Hülle zu ragen
 local PAKET_VERSATZ = CFrame.new(0, -0.2, -0.3) * CFrame.Angles(0.1, 0.3, 0.1)
--- Schnellstes ehrliches Lauftempo (Studs/s), siehe Jobs.hoechstesTempo
-local MAX_TEMPO = Jobs.MAX_TEMPO
 local MAX_ABSTAND = 14 -- Studs zum Briefkasten beim Abliefern
 local STADT_LIEFERUNGEN = 3 -- die ersten Lieferungen einer Sitzung gehen in die Stadt
 
@@ -422,7 +420,7 @@ abliefern = function(player: Player, kasten: BasePart)
 	end
 
 	local dauer = os.clock() - job.start
-	if dauer < math.max(MIN_LIEFERZEIT, job.entfernung / MAX_TEMPO) then
+	if dauer < math.max(MIN_LIEFERZEIT, job.entfernung / Jobs.tempoFuer(player)) then
 		return
 	end
 

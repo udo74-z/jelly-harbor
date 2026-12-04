@@ -1040,7 +1040,7 @@ hacken = function(player: Player, b: Baum)
 	end
 	if b.hiebe == 0 then
 		-- Schutz vor Teleport-Tricks: der Weg vom Reservieren bis zum Baum braucht etwas Zeit
-		local noetig = math.max(0, (b.reserviertAb - b.basis).Magnitude - 18) / Jobs.MAX_TEMPO
+		local noetig = math.max(0, (b.reserviertAb - b.basis).Magnitude - 18) / Jobs.tempoFuer(player)
 		if jetzt - b.reserviertSeit < noetig then
 			zuSchnell(player)
 			return
@@ -1316,10 +1316,10 @@ local function abladen(player: Player)
 	end
 	-- Schutz vor Tricks: Tragen und der ganze Stamm (Hacken, Fall, Weg) brauchen Zeit
 	local jetzt = os.clock()
-	local tragen = math.max(wert("MinZeit", 1), ((a.aufgehobenBei - pos).Magnitude - 19) / Jobs.MAX_TEMPO)
+	local tragen = math.max(wert("MinZeit", 1), ((a.aufgehobenBei - pos).Magnitude - 19) / Jobs.tempoFuer(player))
 	local ganz = a.stammHacken
 		+ wert("FallDauer", 1.4)
-		+ math.max(0, flach(a.stammBasis - pos).Magnitude - 19) / Jobs.MAX_TEMPO
+		+ math.max(0, flach(a.stammBasis - pos).Magnitude - 19) / Jobs.tempoFuer(player)
 		+ 0.5
 	if jetzt - a.aufgehobenSeit < tragen or jetzt - a.stammStart < ganz then
 		zuSchnell(player)

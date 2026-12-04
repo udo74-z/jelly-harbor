@@ -133,7 +133,7 @@ end
 
 -- Schnellstes ehrliches Lauftempo in Studs/s: Grundtempo, alle Tempo-Stufen, Turbo und Booster, dazu
 -- 20 % Luft (etwa 45). Schneller kann niemand liefern; wer es doch tut, hat seine Figur versetzt.
--- Wichtig: Kommen später fahrbare Fahrzeuge dazu, muss dieser Wert mit nach oben (z. B. auf deren Höchsttempo).
+-- Zu Fuß. Wer ein Auto besitzt, darf schneller sein: siehe Jobs.tempoFuer.
 function Jobs.hoechstesTempo(): number
 	local tempo = Config.Basis.Tempo
 	for _, f in Config.Faehigkeiten do
@@ -165,6 +165,23 @@ function Jobs.kleidungZeigen(character: Model?, kat: string, zeigen: boolean)
 			teil.Transparency = if zeigen then basis :: number else 1
 		end
 	end
+end
+
+-- Mit dem schnellsten Auto (Shared/Fahrzeugtypen.luau, 74 -> etwa 89), ebenfalls mit 20 % Luft
+local okF, Fahrzeugtypen = pcall(require, ReplicatedStorage.Shared.Fahrzeugtypen)
+Jobs.MAX_TEMPO_AUTO = if okF
+		and type(Fahrzeugtypen) == "table"
+		and type(Fahrzeugtypen.hoechstesTempo) == "function"
+	then math.max(Jobs.MAX_TEMPO, Fahrzeugtypen.hoechstesTempo() * 1.2)
+	else Jobs.MAX_TEMPO
+
+-- Höchsttempo für diesen Spieler: zu Fuß, oder mit Auto, sobald er eins besitzt (Attribut "Autos")
+function Jobs.tempoFuer(player: Player): number
+	local autos = player:GetAttribute("Autos")
+	if type(autos) == "string" and autos ~= "" then
+		return Jobs.MAX_TEMPO_AUTO
+	end
+	return Jobs.MAX_TEMPO
 end
 
 -- Bauch- und Brust-Hülle der Glibb-Figur durchsichtiger machen (offen = true) oder zurückstellen.

@@ -467,9 +467,9 @@ end
 
 -- Bewegungsprüfung: Ist die Figur seit dem letzten sicheren Ort nicht schneller gewesen, als ein
 -- ehrlicher Glibb laufen kann? (Schutz gegen Teleport-Tricks)
-local function bewegungOk(runde: Runde, ort: Vector3, jetzt: number): boolean
+local function bewegungOk(player: Player, runde: Runde, ort: Vector3, jetzt: number): boolean
 	local weg = flach(ort - runde.letzterOrt).Magnitude
-	return weg <= (jetzt - runde.letzteZeit) * Jobs.MAX_TEMPO + BEWEGUNG_LUFT
+	return weg <= (jetzt - runde.letzteZeit) * Jobs.tempoFuer(player) + BEWEGUNG_LUFT
 end
 
 aufheben = function(player: Player, runde: Runde, rolle: BasePart)
@@ -480,7 +480,7 @@ aufheben = function(player: Player, runde: Runde, rolle: BasePart)
 		return
 	end
 	local jetzt = os.clock()
-	if not bewegungOk(runde, rolle.Position, jetzt) then
+	if not bewegungOk(player, runde, rolle.Position, jetzt) then
 		Jobs.meldung(player, "Hoppla, zu schnell! Kurz verschnaufen und nochmal.")
 		Jobs.klang(player, "Nein")
 		return
@@ -787,7 +787,7 @@ local function werfen(player: Player, blick: any, von: any, blickFigur: any)
 	local hrp = wurzel.Position
 	local basis = if von and (von - hrp).Magnitude <= VON_TOLERANZ then von :: Vector3 else hrp
 	-- 6. Bewegung seit dem letzten sicheren Ort
-	if not bewegungOk(runde, basis, jetzt) then
+	if not bewegungOk(player, runde, basis, jetzt) then
 		runde.letzterWurf = jetzt -- zählt als Versuch: höchstens eine Meldung pro Wurf-Pause
 		Jobs.meldung(player, "Hoppla, zu schnell! Kurz verschnaufen und nochmal.")
 		Jobs.klang(player, "Nein")
