@@ -317,6 +317,22 @@ Weltkarte.Zonen = {
 			{ x0 = -446, z0 = -562, x1 = -432, z1 = -548 }, -- Holzfäller-Lager: Zugang mit Tor
 		},
 	},
+	-- Glibbwiese (Zonen/Glibbwiese.luau, Zuhause.luau): Siedlung mit 12 Grundstücken für die eigenen Häuser der
+	-- Spieler, südlich der Waldstraße zwischen Wackelwald, Bach und Beerenhof. Straße "Wiesenweg" in der Mitte
+	-- (x = -545). Der Bach fließt östlich vorbei (bei z -440 etwa x -440).
+	{
+		id = "Glibbwiese",
+		name = "Glibbwiese",
+		art = "Rechteck",
+		x0 = -600,
+		z0 = -440,
+		x1 = -490,
+		z1 = -290,
+		hoehe = 9,
+		rand = 50,
+		farbe = Color3.fromRGB(196, 236, 180),
+		bauflaechen = { { x0 = -602, z0 = -442, x1 = -488, z1 = -288 } },
+	},
 	-- Bergwerk am Südfuß des Puddingvulkans (Zonen/Bergwerk.luau): ebener Hof, dahinter die Felswand mit
 	-- dem Mundloch. Steht vor dem Puddingvulkan, damit das Plateau vor dem Kegel greift.
 	{
@@ -565,6 +581,10 @@ knoten("HofNord", -720, -230, 12)
 knoten("Bucht", -640, 240, 6)
 knoten("Dorf", -560, -610, nil)
 knoten("LindenKreuz", 280, -570, 14)
+-- Glibbwiese: Abzweig von der Waldstraße, Einfahrt in die Siedlung, Ende des Wiesenwegs (Wendeplatz)
+knoten("WiesenNord", -525, -579, nil) -- westlich der Bachbrücke der Waldstraße
+knoten("WiesenTor", -545, -438, 9)
+knoten("WiesenSued", -545, -296, 9)
 knoten("BirkenKreuz", 420, -570, 14)
 Weltkarte.Knoten = KNOTEN
 
@@ -651,7 +671,7 @@ local STRASSEN_PLAN = {
 		name = "Waldstraße",
 		art = "Asphalt",
 		breite = 16,
-		punkte = { "KreuzN", { -215, -486 }, { -305, -508 }, { -400, -522 }, { -490, -548 }, "Dorf" },
+		punkte = { "KreuzN", { -215, -486 }, { -305, -508 }, { -400, -522 }, { -490, -548 }, "WiesenNord", "Dorf" },
 	},
 	{
 		id = "Werkstrasse",
@@ -687,6 +707,24 @@ local STRASSEN_PLAN = {
 		art = "Feldweg",
 		breite = 10,
 		punkte = { "HofNord", { -705, -330 }, { -655, -430 }, { -600, -525 }, "Dorf" },
+	},
+
+	-- Glibbwiese: Zufahrt von der Waldstraße und der Wiesenweg zwischen den Grundstücken
+	{
+		id = "WiesenZufahrt",
+		name = "Wiesenweg",
+		art = "Asphalt",
+		breite = 14,
+		punkte = { "WiesenNord", { -540, -520 }, "WiesenTor" },
+	},
+	{
+		id = "Wiesenweg",
+		name = "Wiesenweg",
+		art = "Asphalt",
+		breite = 14,
+		gehweg = true,
+		gerade = true,
+		punkte = { "WiesenTor", "WiesenSued" },
 	},
 
 	-- Wackelhausen (mit Gehwegen)
@@ -1469,6 +1507,7 @@ do
 		{ id = "Inselboot", name = "Inselboot", x = -27, z = 300, symbol = "⛵" },
 		{ id = "Fischmarkt", name = "Fischmarkt", x = -86, z = 186, symbol = "🐟" },
 		{ id = "Wackelhausen", name = "Wackelhausen", x = 340, z = -570, symbol = "🏡" },
+		{ id = "Glibbwiese", name = "Glibbwiese", x = -545, z = -365, symbol = "🏠" },
 		{ id = "Vulkangipfel", name = "Puddingvulkan", x = V.x, z = V.z, symbol = "🌋" },
 		{ id = "Baumhausdorf", name = "Baumhausdorf", x = -575, z = -665, symbol = "🌲" },
 		{ id = "WabbelWerke", name = "Wabbel-Werke", x = 770, z = -95, symbol = "🏭" },
