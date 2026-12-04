@@ -481,16 +481,82 @@ local function versteckeTeil(teil: BasePart)
 	end
 end
 
--- Alles Sichtbare der R15-Figur entfernen bzw. unsichtbar machen
-local function aufraeumen(character: Model)
+-- Eigener Roblox-Avatar: Hüte, Haare, Brillen und Halsschmuck des Spielers trägt der Glibb mit.
+-- Roblox lädt sie über die HumanoidDescription an die (unsichtbare) R15-Figur; hier werden sie vor dem
+-- Aufräumen als Vorlagen gemerkt und in baueAvatarSchmuck vergrößert an die Kopf-Hülle geschweißt.
+-- AccessoryType -> Kleiderschrank-Kategorie (trägt der Spieler dort etwas, ersetzt das den Avatar-Schmuck)
+local AVATAR_ARTEN: { [string]: string } = { Hat = "Kopf", Hair = "Kopf", Face = "Brille", Neck = "Hals" }
+local avatarVorlagen: { [Model]: { Accessory } } = {}
+local avatarGesehen: { [Model]: { [Instance]: boolean } } = {}
+
+local function avatarArt(inst: Instance): string?
+	if not inst:IsA("Accessory") then
+		return nil
+	end
+	local ok, typ = pcall(function()
+		return (inst :: Accessory).AccessoryType.Name
+	end)
+	return if ok then AVATAR_ARTEN[typ] else nil
+end
+
+-- Merkt erlaubten Avatar-Schmuck einer Spielerfigur als Vorlage. true, wenn etwas Neues dazukam.
+local function merkeAvatarSchmuck(character: Model, inst: Instance): boolean
+	if not Players:GetPlayerFromCharacter(character) or not avatarArt(inst) then
+		return false
+	end
+	local gesehen = avatarGesehen[character] or {}
+	avatarGesehen[character] = gesehen
+	if gesehen[inst] then
+		return false
+	end
+	gesehen[inst] = true
+	inst.Archivable = true
+	local ok, kopie = pcall(function()
+		return inst:Clone()
+	end)
+	if not ok or not kopie then
+		return false
+	end
+	local liste = avatarVorlagen[character] or {}
+	avatarVorlagen[character] = liste
+	if #liste >= 6 then
+		kopie:Destroy()
+		return false
+	end
+	table.insert(liste, kopie :: Accessory)
+	return true
+end
+
+local function vergissAvatar(character: Model)
+	local liste = avatarVorlagen[character]
+	if liste then
+		for _, v in liste do
+			v:Destroy()
+		end
+	end
+	avatarVorlagen[character] = nil
+	avatarGesehen[character] = nil
+end
+
+-- Alles Sichtbare der R15-Figur entfernen bzw. unsichtbar machen. true, wenn neuer Avatar-Schmuck
+-- gemerkt wurde (die Figur sollte dann neu eingekleidet werden).
+local function aufraeumen(character: Model): boolean
+	local neu = false
 	for _, kind in character:GetChildren() do
 		if istSchmuck(kind) then
+			if merkeAvatarSchmuck(character, kind) then
+				neu = true
+			end
 			kind:Destroy()
 		elseif istKoerperteil(character, kind) then
 			versteckeTeil(kind :: BasePart)
 		end
 	end
+	return neu
 end
+
+-- Wird gesetzt, sobald neuEinkleiden definiert ist (nachgeladener Avatar-Schmuck)
+local nachAvatarSchmuck: ((Model) -> ())? = nil
 
 -- Später nachgeladene Hüte, Kleidung, Gesichter oder Körperteile ebenfalls verstecken
 local verbindungen: { [Model]: { RBXScriptConnection } } = {}
@@ -517,7 +583,11 @@ local function beobachteNachladen(character: Model)
 			if inst.Parent == character and istSchmuck(inst) then
 				task.defer(function()
 					if inst.Parent then
+						local neu = merkeAvatarSchmuck(character, inst)
 						inst:Destroy()
+						if neu and nachAvatarSchmuck then
+							nachAvatarSchmuck(character)
+						end
 					end
 				end)
 			elseif istKoerperteil(character, inst) then
@@ -543,6 +613,7 @@ local function beobachteNachladen(character: Model)
 			elseif warImSpiel then
 				-- Figur wurde entfernt (z. B. Respawn): nicht mehr beobachten
 				trenne(character)
+				vergissAvatar(character)
 			end
 		end)
 	)
@@ -550,6 +621,7 @@ local function beobachteNachladen(character: Model)
 		liste,
 		character.Destroying:Connect(function()
 			trenne(character)
+			vergissAvatar(character)
 		end)
 	)
 	verbindungen[character] = liste
@@ -850,6 +922,87 @@ local function baueKleidung(bau: Bau, nummern: { number })
 	end
 end
 
+-- Wo der Avatar-Schmuck am Glibb-Kopf sitzt: Attachment-Name -> Punkt relativ zur Kopf-Hülle (in H,
+-- Roblox-Richtungen, vorne = -Z). Passt zu den Maßen der Kleiderschrank-Hüte und -Brillen.
+local AVATAR_ZIEL: { [string]: Vector3 } = {
+	HatAttachment = Vector3.new(0, 0.29, 0),
+	HairAttachment = Vector3.new(0, 0.29, 0),
+	FaceFrontAttachment = Vector3.new(0, 0.1, -0.33),
+	FaceCenterAttachment = Vector3.new(0, 0.1, 0),
+	NeckAttachment = Vector3.new(0, -0.27, 0),
+}
+local AVATAR_SKALA = 0.4 -- Vergrößerung je Stud Figurhöhe (der Glibb-Kopf ist viel größer als ein R15-Kopf)
+
+-- Ein Schmuckstück (Kopie der Vorlage) vergrößern und an die Kopf-Hülle schweißen
+local function avatarTeil(bau: Bau, vorlage: Accessory, kat: string): boolean
+	local kopf = bau.huellen.Kopf
+	local griff = vorlage:FindFirstChild("Handle")
+	if not kopf or not (griff and griff:IsA("BasePart")) then
+		return false
+	end
+	local anker: Attachment? = nil
+	for _, a in griff:GetChildren() do
+		if a:IsA("Attachment") and AVATAR_ZIEL[a.Name] then
+			anker = a
+			break
+		end
+	end
+	if not anker then
+		return false
+	end
+	local zielName = anker.Name
+	local kopie = vorlage:Clone()
+	local teil = kopie:FindFirstChild("Handle") :: BasePart
+	local a = teil:FindFirstChild(zielName) :: Attachment
+	local k = math.clamp(AVATAR_SKALA * bau.H, 0.8, 4)
+	-- alte Schweißnähte des Accessoires weg, alles vergrößern
+	for _, d in teil:GetDescendants() do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+			d:Destroy()
+		elseif d:IsA("SpecialMesh") then
+			d.Scale *= k
+			d.Offset *= k
+		elseif d:IsA("Attachment") then
+			d.Position *= k
+		end
+	end
+	teil.Size *= k
+	teil.Name = "AvatarSchmuck"
+	teil.Anchored = false
+	teil.CanCollide = false
+	teil.CanQuery = false
+	teil.CanTouch = false
+	teil.Massless = true
+	teil.CastShadow = false
+	teil:SetAttribute("GlibbTeil", true)
+	teil:SetAttribute("Kleidung", kat)
+	local versatz = CFrame.new(AVATAR_ZIEL[zielName] * bau.H) * a.CFrame:Inverse()
+	teil.CFrame = kopf.teil.CFrame * versatz
+	schweisse(teil, kopf.teil, versatz, 0)
+	teil.Parent = bau.ordner
+	kopie:Destroy() -- nur der Griff bleibt (ein Accessory im Glibb würde Roblox selbst anschweißen)
+	bau.anzahl += 1
+	return true
+end
+
+-- Avatar-Schmuck anbringen, außer in Kategorien, in denen Kleiderschrank-Kleidung getragen wird.
+-- Gibt zurück, ob etwas auf dem Kopf sitzt (dann keine Locke).
+local function baueAvatarSchmuck(bau: Bau, vorlagen: { Accessory }?, belegt: { [string]: boolean }): boolean
+	local aufKopf = false
+	for _, v in vorlagen or {} do
+		local kat = avatarArt(v)
+		if kat and not belegt[kat] then
+			local ok, fertig = pcall(avatarTeil, bau, v, kat)
+			if ok and fertig and kat == "Kopf" then
+				aufKopf = true
+			elseif not ok then
+				warn("[Glibb] Avatar-Schmuck: " .. tostring(fertig))
+			end
+		end
+	end
+	return aufKopf
+end
+
 -- Verwandelt eine R15-Figur (Spieler oder NPC) in einen Glibb. farbe: Standard Config.Farben.Glibb.
 -- aussehen (optional): Kleidung aus dem Kleiderschrank und Gesicht (siehe Shared/Kleidung.luau).
 -- Darf mehrfach aufgerufen werden (z. B. für eine neue Farbe): die alte Hülle wird ersetzt.
@@ -908,8 +1061,12 @@ function Glibb.verwandle(character: Model, farbe: Color3?, aussehen: Kleidung.Au
 	-- Was die Kleidung verdeckt (Hut über den Brauen, Frisur statt Locke)
 	local kleidung = if aussehen and type(aussehen.kleidung) == "table" then aussehen.kleidung else {}
 	local verdeckt: { [string]: boolean } = {}
+	local belegt: { [string]: boolean } = {} -- Kategorien mit Kleiderschrank-Kleidung
 	for _, nr in kleidung do
 		local s = Kleidung.stueck(nr)
+		if s then
+			belegt[s.kat] = true
+		end
 		if s and s.verdeckt then
 			for _, was in s.verdeckt do
 				verdeckt[was] = true
@@ -920,10 +1077,11 @@ function Glibb.verwandle(character: Model, farbe: Color3?, aussehen: Kleidung.Au
 	baueKoerper(bau, teil)
 	baueGesicht(bau, if aussehen then aussehen.gesicht else nil, verdeckt.Brauen)
 	baueGlieder(bau, teil)
-	if not verdeckt.Locke then
+	baueKleidung(bau, kleidung)
+	local avatarKopf = baueAvatarSchmuck(bau, avatarVorlagen[character], belegt)
+	if not verdeckt.Locke and not avatarKopf then
 		baueLocke(bau)
 	end
-	baueKleidung(bau, kleidung)
 	if bau.anzahl > 90 then
 		warn("[Glibb] Mehr Teile als geplant: " .. bau.anzahl)
 	end
@@ -947,9 +1105,57 @@ local function aussehenVon(player: Player): Kleidung.Aussehen?
 	return if ok and type(a) == "table" then a else nil
 end
 
-local function beschreibung(): HumanoidDescription
+-- Eigener Roblox-Avatar (einmal je Spieler geladen): Schmuck-Listen und Hautfarbe.
+-- In Studio-Tests mit negativer UserId oder ohne Netz bleibt das leer (normaler blauer Glibb).
+type Avatar = { hat: string, hair: string, face: string, neck: string, farbe: Color3? }
+local avatare: { [Player]: Avatar | false } = {}
+
+local function avatarVon(player: Player): Avatar?
+	local a = avatare[player]
+	if a ~= nil then
+		return a or nil
+	end
+	avatare[player] = false
+	if player.UserId <= 0 then
+		return nil
+	end
+	local ok, d = pcall(function()
+		return Players:GetHumanoidDescriptionFromUserId(player.UserId)
+	end)
+	if not ok or typeof(d) ~= "Instance" then
+		return nil -- ohne Avatar: normaler Glibb (kein warn, das passiert in Tests und offline ständig)
+	end
+	local neu: Avatar = {
+		hat = d.HatAccessory,
+		hair = d.HairAccessory,
+		face = d.FaceAccessory,
+		neck = d.NeckAccessory,
+		farbe = d.HeadColor,
+	}
+	d:Destroy()
+	avatare[player] = neu
+	-- für den Kleiderschrank (Sorte "Mein Avatar" zeigt diese Farbe)
+	player:SetAttribute("AvatarFarbe", neu.farbe)
+	return neu
+end
+
+-- Hautfarbe des Avatars (nil = unbekannt), für Sorte "Mein Avatar" bzw. ohne gewählte Sorte
+function Glibb.avatarFarbe(player: Player): Color3?
+	local a = avatare[player]
+	return if a then a.farbe else nil
+end
+
+local function beschreibung(player: Player?): HumanoidDescription
 	local d = Instance.new("HumanoidDescription")
 	local farbe = Config.Farben.Glibb
+	local avatar = if player then avatarVon(player) else nil
+	if avatar then
+		-- nur Schmuck, der zum Glibb passt (keine Kleidung, Rücken- oder Hüftteile)
+		d.HatAccessory = avatar.hat
+		d.HairAccessory = avatar.hair
+		d.FaceAccessory = avatar.face
+		d.NeckAccessory = avatar.neck
+	end
 	d.HeadColor = farbe
 	d.TorsoColor = farbe
 	d.LeftArmColor = farbe
@@ -972,7 +1178,7 @@ local function spawne(player: Player)
 	end
 	spawnLaeuft[player] = true
 	local ok, fehler = pcall(function()
-		player:LoadCharacterWithHumanoidDescription(beschreibung())
+		player:LoadCharacterWithHumanoidDescription(beschreibung(player))
 	end)
 	if not ok then
 		warn("[Glibb] Figur mit Beschreibung laden fehlgeschlagen: " .. tostring(fehler))
@@ -1003,9 +1209,17 @@ local function neuSpawnenSpaeter(player: Player, character: Model?)
 	end)
 end
 
+-- Körperfarbe: gewählte Gelee-Sorte, sonst Hautfarbe des Avatars, sonst Blaubeere
+local function farbeVon(player: Player, aussehen: Kleidung.Aussehen?): Color3
+	if aussehen and aussehen.farbe then
+		return aussehen.farbe
+	end
+	return Glibb.avatarFarbe(player) or Config.Farben.Glibb
+end
+
 local function beiFigur(player: Player, character: Model)
 	local aussehen = aussehenVon(player)
-	local farbe = if aussehen and aussehen.farbe then aussehen.farbe else Config.Farben.Glibb
+	local farbe = farbeVon(player, aussehen)
 	local ok, fehler = pcall(Glibb.verwandle, character, farbe, aussehen)
 	if not ok then
 		warn("[Glibb] Verwandeln fehlgeschlagen: " .. tostring(fehler))
@@ -1068,7 +1282,14 @@ local function spielerDazu(player: Player)
 	-- Nachgeladene Hüte/Kleidung des Avatars wieder entfernen
 	player.CharacterAppearanceLoaded:Connect(function(character)
 		if character:GetAttribute("Glibb") == true then
-			aufraeumen(character)
+			if aufraeumen(character) and nachAvatarSchmuck then
+				nachAvatarSchmuck(character)
+			end
+		end
+	end)
+	player.AncestryChanged:Connect(function()
+		if not player.Parent then
+			avatare[player] = nil
 		end
 	end)
 	task.spawn(spawne, player)
@@ -1087,12 +1308,29 @@ function Glibb.neuEinkleiden(player: Player): boolean
 		return false
 	end
 	local aussehen = aussehenVon(player)
-	local farbe = if aussehen and aussehen.farbe then aussehen.farbe else Config.Farben.Glibb
+	local farbe = farbeVon(player, aussehen)
 	local ok, fehler = pcall(Glibb.verwandle, character, farbe, aussehen)
 	if not ok then
 		warn("[Glibb] Neu einkleiden fehlgeschlagen: " .. tostring(fehler))
 	end
 	return ok
+end
+
+-- Avatar-Schmuck kam erst nach dem Verwandeln an: einmal neu einkleiden (nicht während eines Jobs,
+-- dort hängen Job-Teile an der alten Hülle; dann eben ohne Schmuck bis zum nächsten Umziehen)
+local einkleidenGeplant: { [Model]: boolean } = {}
+nachAvatarSchmuck = function(character: Model)
+	local player = Players:GetPlayerFromCharacter(character)
+	if not player or einkleidenGeplant[character] or character:GetAttribute("Glibb") ~= true then
+		return
+	end
+	einkleidenGeplant[character] = true
+	task.delay(0.2, function()
+		einkleidenGeplant[character] = nil
+		if player.Character == character and not player:GetAttribute("JobArt") then
+			Glibb.neuEinkleiden(player)
+		end
+	end)
 end
 
 -- Registriert eine Funktion, die bei jedem (Neu-)Spawn eines Glibbs aufgerufen wird

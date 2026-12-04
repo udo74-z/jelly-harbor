@@ -60,14 +60,20 @@ end
 
 local function stand(player: Player)
 	local h = hole(player)
-	local s = { kleid = {}, sorte = { 1 }, gesicht = { 1 }, traegt = {}, perlen = PlayerData.getPerlen(player) }
+	local s = {
+		kleid = {},
+		sorte = { 1, Kleidung.AVATAR_SORTE },
+		gesicht = { 1 },
+		traegt = {},
+		perlen = PlayerData.getPerlen(player),
+	}
 	for _, st in Kleidung.STUECKE do
 		if h("Kleid" .. st.nr) >= 1 then
 			table.insert(s.kleid, st.nr)
 		end
 	end
 	for _, so in Kleidung.SORTEN do
-		if so.nr ~= 1 and h("Sorte" .. so.nr) >= 1 then
+		if so.preis > 0 and h("Sorte" .. so.nr) >= 1 then
 			table.insert(s.sorte, so.nr)
 		end
 	end
@@ -83,7 +89,8 @@ local function stand(player: Player)
 			s.traegt[st.kat] = nr
 		end
 	end
-	s.traegtSorte = math.max(1, h("TraegtSorte"))
+	-- 0 = nie gewählt: dann trägt der Glibb die Farbe des eigenen Avatars
+	s.traegtSorte = if h("TraegtSorte") == 0 then Kleidung.AVATAR_SORTE else h("TraegtSorte")
 	s.traegtGesicht = math.max(1, h("TraegtGesicht"))
 	return s
 end
@@ -137,6 +144,9 @@ end
 
 local function besitzt(player: Player, art: string, nr: number): boolean
 	if (art == "Sorte" or art == "Gesicht") and nr == 1 then
+		return true
+	end
+	if art == "Sorte" and nr == Kleidung.AVATAR_SORTE then
 		return true
 	end
 	local _, schluessel = artikel(art, nr)

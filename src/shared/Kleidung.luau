@@ -5,7 +5,7 @@
 --
 -- Gespeichert wird alles im Fortschritt des Spielstands (PlayerData, nur ganze Zahlen):
 --   Kleid<nr>   = 1   Kleidungsstück gekauft
---   Sorte<nr>   = 1   Gelee-Sorte gekauft (Sorte 1 Blaubeere hat jeder)
+--   Sorte<nr>   = 1   Gelee-Sorte gekauft (Sorte 1 Blaubeere und 9 "Mein Avatar" hat jeder)
 --   Gesicht<nr> = 1   Gesicht gekauft (Gesicht 1 Normal hat jeder)
 --   Traegt<Kat> = nr  angezogen in dieser Kategorie (0 = nichts)
 --   TraegtSorte = nr, TraegtGesicht = nr
@@ -72,7 +72,10 @@ Kleidung.SORTEN = {
 	{ nr = 6, name = "Orange", farbe = Color3.fromRGB(255, 146, 56), preis = 150 },
 	{ nr = 7, name = "Cola", farbe = Color3.fromRGB(168, 103, 58), preis = 250 },
 	{ nr = 8, name = "Lakritz", farbe = Color3.fromRGB(60, 63, 115), preis = 250 },
+	-- Hautfarbe des eigenen Roblox-Avatars (Glibb.luau), gratis; ohne gewählte Sorte ist sie Standard
+	{ nr = 9, name = "Mein Avatar", farbe = nil :: Color3?, preis = 0, avatar = true },
 }
+Kleidung.AVATAR_SORTE = 9
 
 -- Gesichter: verändern Augen und Brauen (Glibb.luau). nr fest.
 Kleidung.GESICHTER = {
@@ -116,7 +119,7 @@ function Kleidung.ausFortschritt(hole: (string) -> number): Aussehen
 		end
 	end
 	local sorte = Kleidung.sorte(hole("TraegtSorte"))
-	if sorte and sorte.nr ~= 1 and hole("Sorte" .. sorte.nr) < 1 then
+	if sorte and sorte.nr ~= 1 and sorte.preis > 0 and hole("Sorte" .. sorte.nr) < 1 then
 		sorte = nil
 	end
 	local gesicht = Kleidung.gesicht(hole("TraegtGesicht"))

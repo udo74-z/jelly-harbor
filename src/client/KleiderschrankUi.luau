@@ -180,7 +180,11 @@ local function zeichne()
 	if aktiverReiter == "Sorte" then
 		for _, s in Kleidung.SORTEN do
 			local besitzt = enthaelt(stand.sorte, s.nr)
-			karte(s.name, { s.farbe }, s.preis, besitzt, stand.traegtSorte == s.nr, function()
+			-- "Mein Avatar": Hautfarbe des eigenen Roblox-Avatars (setzt der Server als Attribut)
+			local avatarFarbe = spieler:GetAttribute("AvatarFarbe")
+			local farbe = s.farbe
+				or (if typeof(avatarFarbe) == "Color3" then avatarFarbe else Color3.fromRGB(64, 140, 255))
+			karte(s.name, { farbe }, s.preis, besitzt, stand.traegtSorte == s.nr, function()
 				sende({ aktion = if besitzt then "anziehen" else "kaufen", art = "Sorte", nr = s.nr })
 			end)
 		end
