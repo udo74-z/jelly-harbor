@@ -77,6 +77,14 @@ local BLUETEN = {
 	Color3.fromRGB(255, 172, 120),
 	Color3.fromRGB(140, 196, 255),
 }
+-- Bonbon-Beeren an Laubbäumen (Stil "Bonbon-Hafen") und Sonnenseite der Kronen
+local BEEREN = {
+	Color3.fromRGB(255, 77, 106),
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(255, 210, 58),
+	Color3.fromRGB(255, 143, 208),
+}
+local SONNEN_GRUEN = Color3.fromRGB(214, 240, 140)
 local FRUECHTE = {
 	Color3.fromRGB(246, 104, 112), -- Apfel
 	Color3.fromRGB(255, 176, 86), -- Orange
@@ -297,7 +305,8 @@ end
 -- 3. Bäume: laubbaum, tanne, palme, obstbaum
 ----------------------------------------------------------------------
 
--- Runder Laubbaum: Stamm und 2 bis 3 Laubkugeln (3 bis 5 Teile). Höhe etwa 11 * groesse.
+-- Runder Laubbaum: Stamm und 2 bis 3 Laubkugeln, die obere hell wie von der Sonne beschienen, oft mit
+-- zwei Bonbon-Beeren (3 bis 7 Teile). Höhe etwa 11 * groesse.
 local function laubbaum(parent: Instance, pos: Vector3, groesse: number, rng): Model
 	local g = groesse
 	local m = modell("Laubbaum", parent)
@@ -334,10 +343,19 @@ local function laubbaum(parent: Instance, pos: Vector3, groesse: number, rng): M
 		local seite2 = Vector3.new(math.cos(b), 0, math.sin(b))
 		kugel(
 			m,
-			mitte + seite2 * kroneD * 0.3 + Vector3.new(0, kroneD * 0.12, 0),
+			mitte + seite2 * kroneD * 0.24 + Vector3.new(0, kroneD * 0.24, 0),
 			kroneD * 0.6,
-			variiere(gruen, rng, 0.08)
+			variiere(gruen:Lerp(SONNEN_GRUEN, 0.35), rng, 0.05)
 		)
+	end
+	if rng:NextNumber() < 0.5 then
+		-- Bonbon-Beeren außen an der Krone
+		local farbe = wahl(rng, BEEREN)
+		for k = 1, 2 do
+			local phi = a + 1.2 + k * 2.3
+			local richtung = Vector3.new(math.cos(phi), zw(rng, -0.3, 0.3), math.sin(phi)).Unit
+			kugel(m, mitte + richtung * kroneD * 0.49, 0.75 * g, farbe, nil, { kollision = false, schatten = false })
+		end
 	end
 	return m
 end
@@ -470,7 +488,7 @@ local function busch(parent: Instance, pos: Vector3, groesse: number, rng): Mode
 		local p = pos + Vector3.new(math.cos(phi) * d * 0.42, dk * 0.28, math.sin(phi) * d * 0.42)
 		kugel(m, p, dk, variiere(gruen, rng, 0.07))
 	end
-	if rng:NextNumber() < 0.35 then
+	if rng:NextNumber() < 0.6 then
 		local bluete = wahl(rng, BLUETEN)
 		for k = 1, 2 do
 			local phi = a + k * 2.1 + 0.5
@@ -2013,8 +2031,13 @@ do
 			local phi = a + k * (math.pi * 2 / nebenzahl) + zw(rng, -0.4, 0.4)
 			local d = kroneD * zw(rng, 0.55, 0.72)
 			local hoch = zw(rng, -0.22, 0.12) * kroneD
-			local p = mitte + Vector3.new(math.cos(phi) * kroneD * 0.36, hoch, math.sin(phi) * kroneD * 0.36)
 			local ton = farbe:Lerp(wahl(rng, WALD_GRUEN), 0.35)
+			if k == 1 then
+				-- Sonnenseite: höher und heller (zweifarbige Krone)
+				hoch = 0.2 * kroneD
+				ton = farbe:Lerp(SONNEN_GRUEN, 0.3)
+			end
+			local p = mitte + Vector3.new(math.cos(phi) * kroneD * 0.36, hoch, math.sin(phi) * kroneD * 0.36)
 			kugel(m, p, d, variiere(ton, rng, 0.06), nil, OHNE)
 		end
 		return m
@@ -2459,7 +2482,7 @@ do
 		-- Kronen: Nebenkugeln reichen bis 0,72 * Kronendurchmesser (Waldbaum bis 11,5 * Größe,
 		-- Laubbaum 0,7 * 10,6 * Größe), dazu der Versatz der Kronenmitte
 		waldbaum = { max = 6, mittel = 5, r = 3.8, rand = 6, fuss = 1.3, tiefe = 0.3, maxS = 0.7, krone = 8.7 },
-		laubbaum = { max = 5, mittel = 4.2, r = 4, rand = 6, fuss = 1, tiefe = 0.3, maxS = 0.7, krone = 7.9 },
+		laubbaum = { max = 7, mittel = 5.2, r = 4, rand = 6, fuss = 1, tiefe = 0.3, maxS = 0.7, krone = 7.9 },
 		birke = { max = 6, mittel = 5.5, r = 3, rand = 4.5, fuss = 0.8, tiefe = 0.3, maxS = 0.7, krone = 4 },
 		pappel = { max = 3, mittel = 3, r = 2.6, rand = 4, fuss = 0.8, tiefe = 0.3, maxS = 0.7, krone = 2.6 },
 		bluetenbaum = { max = 5, mittel = 4.5, r = 4, rand = 6, fuss = 1, tiefe = 0.3, maxS = 0.6, krone = 6.9 },
@@ -2501,7 +2524,7 @@ do
 		palme = { max = 11, mittel = 11, r = 4, rand = 7, fuss = 1, tiefe = 0.3, maxS = 0.5, krone = 10.8 },
 		busch = {
 			max = 5,
-			mittel = 3.4,
+			mittel = 3.8,
 			r = 2.3,
 			rand = 3.5,
 			fuss = 1.6,

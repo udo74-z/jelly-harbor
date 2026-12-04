@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
+local GeleeLaterne = require(ReplicatedStorage.Shared.GeleeLaterne)
 
 local Perlenbucht = {}
 
@@ -618,28 +619,74 @@ function Perlenbucht.muschel(B, eltern, x: number, z: number, groesse: number, f
 	return modell
 end
 
+-- Gelee-Baum (besonderer Baum der Perlenbucht): heller Stamm, Krone aus durchscheinenden Gelee-Kugeln
+-- in Bonbonfarben, die abends leuchten (Nachtlicht). Gibt den Platz für die Natur nicht frei.
+local GELEE_KRONE = { rgb(33, 212, 138), rgb(46, 196, 255), rgb(255, 61, 127), rgb(255, 184, 0) }
+function Perlenbucht.geleebaum(B, eltern, x: number, z: number, groesse: number?, mitLicht: boolean?)
+	local g = groesse or 1
+	local modell = Instance.new("Model")
+	modell.Name = "Geleebaum"
+	modell.Parent = eltern
+	if B.hindernisse then
+		table.insert(B.hindernisse, { x = x, z = z, r = 4 * g })
+	end
+	local y0 = boden(x, z) - 0.8
+	B:saeule(modell, "Stamm", Vector3.new(x, y0, z), 5.8 * g, 0.9 * g, rgb(201, 162, 217), M.SmoothPlastic, true)
+	local spitze = Vector3.new(x, y0 + 5.8 * g, z)
+	for i, k in { { 0, 2.4, 0, 5.2 }, { 1.9, 1.3, 0.6, 3.4 }, { -1.8, 1.6, -0.5, 3.6 }, { 0.3, 4.9, -0.3, 3 } } do
+		local d = k[4] * g
+		local p = B:teil(
+			modell,
+			"GeleeKrone",
+			"Ball",
+			Vector3.new(d, d, d),
+			CFrame.new(spitze + Vector3.new(k[1], k[2], k[3]) * g),
+			GELEE_KRONE[i],
+			M.Glass
+		)
+		p.Transparency = 0.25
+		p.CastShadow = false
+		B:nachtlicht(p)
+		if mitLicht and i == 1 then
+			B:licht(p, GELEE_KRONE[i], 18, 1.2)
+		end
+	end
+	return modell
+end
+
 -- Laterne im Pastell-Stil. Kopf mit Tag Nachtlicht, Licht nur wenn mitLicht und Budget frei.
 function Perlenbucht.laterne(B, eltern, unten: Vector3, farbe: Color3, mitLicht: boolean)
 	local modell = Instance.new("Model")
 	modell.Name = "Laterne"
 	modell.Parent = eltern
 	B:imBoden(B:saeule(modell, "Fuss", unten - Vector3.new(0, 0.6, 0), 1.4, 1.3, F.weiss, M.SmoothPlastic, true))
-	B:saeule(modell, "Mast", unten, 8.6, 0.45, farbe, M.SmoothPlastic, true)
-	B:saeule(modell, "Ring", unten + Vector3.new(0, 8.4, 0), 0.35, 1.3, F.weiss)
+	B:saeule(modell, "Mast", unten, 8.6, 0.45, F.weiss, M.SmoothPlastic, true)
+	B:saeule(modell, "Ring", unten + Vector3.new(0, 8.4, 0), 0.35, 1.3, farbe)
+	-- Gelee-Tropfen (GeleeLaterne.luau), Farbe je Ort; die Pastellfarbe bleibt am Ring
 	local kopf = B:teil(
 		modell,
 		"Lampe",
 		"Ball",
 		Vector3.new(1.7, 1.7, 1.7),
-		CFrame.new(unten + Vector3.new(0, 9.5, 0)),
+		CFrame.new(unten + Vector3.new(0, 9.6, 0)),
 		rgb(255, 238, 200),
 		M.SmoothPlastic
 	)
 	B:nachtlicht(kopf)
-	B:teil(modell, "Kappe", "Ei", Vector3.new(1.9, 0.7, 1.9), CFrame.new(unten + Vector3.new(0, 10.4, 0)), farbe)
 	if mitLicht then
 		B:licht(kopf, rgb(255, 222, 170), 30, 1.3)
 	end
+	local gelee = GeleeLaterne.kopf(kopf)
+	local perle = B:teil(
+		modell,
+		"Kappe",
+		"Ball",
+		Vector3.new(0.55, 0.55, 0.55),
+		CFrame.new(unten + Vector3.new(0, 10.8, 0)),
+		gelee,
+		M.Glass
+	)
+	perle.Transparency = GeleeLaterne.DURCHSICHT
 	return kopf
 end
 
@@ -1731,9 +1778,14 @@ local function baueStrandleben(K)
 		{ -585, 299 },
 		{ -500, 283 },
 	}
-	for _, p in palmen do
+	for i, p in palmen do
 		if istFrei(B, p[1], p[2], 1.5) and boden(p[1], p[2]) > 0.15 then
-			Perlenbucht.palme(B, ordner, p[1], p[2], zufall)
+			if i == 2 or i == 6 then
+				-- zwei Gelee-Bäume hinter den Häuschen (leuchten abends)
+				Perlenbucht.geleebaum(B, ordner, p[1], p[2], 0.9, i == 2)
+			else
+				Perlenbucht.palme(B, ordner, p[1], p[2], zufall)
+			end
 			B:flaeche("Palme", p[1], p[2], 1.2, 1.2)
 		end
 	end

@@ -1656,6 +1656,44 @@ local function baum(parent: Instance, pos: Vector3, g: number, rng: Random)
 	}, parent)
 end
 
+-- Gelee-Baum (besonderer Baum im Park): heller Stamm, Krone aus durchscheinenden Gelee-Kugeln in
+-- Bonbonfarben, die abends leuchten (Nachtlicht-Tag, Licht nur in der ersten Kugel).
+local GELEE_KRONE = {
+	Color3.fromRGB(33, 212, 138),
+	Color3.fromRGB(46, 196, 255),
+	Color3.fromRGB(255, 61, 127),
+	Color3.fromRGB(255, 184, 0),
+}
+local function geleebaum(parent: Instance, pos: Vector3, g: number, mitLicht: boolean)
+	local stammH = 5 * g
+	local boden = bodenWelt(pos.X, pos.Z)
+	saeule(Vector3.new(pos.X, boden + stammH / 2 - 0.6, pos.Z), stammH + 1.2, 0.9 * g, {
+		Name = "Stamm",
+		Color = Color3.fromRGB(201, 162, 217),
+		CanCollide = true,
+	}, parent)
+	local spitze = Vector3.new(pos.X, boden + stammH, pos.Z)
+	for i, k in
+		{
+			{ 0, 2.4, 0, 5.2 },
+			{ 1.9, 1.3, 0.6, 3.4 },
+			{ -1.8, 1.6, -0.5, 3.6 },
+			{ 0.3, 4.9, -0.3, 3 },
+		}
+	do
+		local p = kugel(spitze + Vector3.new(k[1], k[2], k[3]) * g, k[4] * g, {
+			Name = "GeleeKrone",
+			Color = GELEE_KRONE[i],
+			Material = Enum.Material.Glass,
+			Transparency = 0.25,
+			CanCollide = false,
+			CastShadow = false,
+		}, parent)
+		nachtlicht(p, mitLicht and i == 1, 18)
+		GeleeLaterne.lichtFarbe(p)
+	end
+end
+
 -- Blumenbeet: Einfassung, Erde, bunte Blüten und kleine Büsche. cf: Mitte am Boden.
 local function blumenbeet(parent: Instance, cf: CFrame, b: number, t: number, rng: Random)
 	teil({
@@ -2122,18 +2160,13 @@ local function parklaterne(parent: Instance, pos: Vector3, mitLicht: boolean)
 	)
 	nachtlicht(kopf, mitLicht, 26)
 	local farbe = GeleeLaterne.kopf(kopf)
-	kugel(
-		pos + Vector3.new(0, 9.4, 0),
-		0.55,
-		{
-			Name = "Laternenkappe",
-			Color = farbe,
-			Material = Enum.Material.Glass,
-			Transparency = 0.2,
-			CanCollide = false,
-		},
-		parent
-	)
+	kugel(pos + Vector3.new(0, 9.4, 0), 0.55, {
+		Name = "Laternenkappe",
+		Color = farbe,
+		Material = Enum.Material.Glass,
+		Transparency = 0.2,
+		CanCollide = false,
+	}, parent)
 end
 
 -- Rutsche mit Turm, Leiter und Dach. cf: Mitte des Turms am Boden, die Rutsche zeigt nach -Z.
@@ -2690,13 +2723,14 @@ local function spielplatz(parent: Instance, ergebnis, rng: Random)
 			{ 352, -675, 1 },
 			{ 395, -676, 1.1 },
 			{ 395, -644, 0.9 },
-			{ 306, -594, 0.9 },
-			{ 338, -660, 0.85 },
 			{ 383, -677, 0.9 },
 		}
 	do
 		baum(m, V(b[1], b[2]), b[3], rng)
 	end
+	-- zwei Gelee-Bäume als Blickfang (leuchten abends), an Stellen früherer Laubbäume
+	geleebaum(m, V(306, -594), 0.9, false)
+	geleebaum(m, V(338, -660), 0.85, true)
 	blumenbeet(m, cfAn(342, -590), 10, 2, rng)
 	blumenbeet(m, cfAn(358, -605), 4, 2, rng)
 	-- (kein Punkt in der Nordost-Ecke: zwischen Klettergerüst, Karussell und Hecke gäbe es von
