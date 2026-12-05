@@ -27,6 +27,7 @@ local OBEN = 118 + 40 + 8 -- unter Shop-Knopf, Turbo-Anzeige und Kleider-Knopf (
 local BREITE = 270
 local STUFEN = 4
 local AUTO_NAVI_NACH = 2.5 -- Sekunden nach dem Erscheinen: Navigation zur Post von selbst starten
+local AUSBLENDEN_NACH = 20 -- Sekunden: so lange bleibt ein neues Ziel sichtbar, wenn man nicht auf Hinführen tippt
 local SCHRIFT = Enum.Font.FredokaOne
 local SCHRIFT_KLEIN = Enum.Font.GothamBold
 
@@ -53,6 +54,9 @@ local knopf: TextButton? = nil
 local remote: RemoteEvent? = nil
 local letzteStufe: number? = nil
 local autoNaviErledigt = false
+local angeklicktStufe: number? = nil -- bei diesem Ziel wurde Hinführen angetippt: Karte bleibt
+local ausgeblendetStufe: number? = nil -- dieses Ziel ist nach 20 Sekunden verschwunden (Fortschritt bleibt)
+local zeigeNr = 0 -- zählt die Einblendungen, damit ein alter Zeitgeber nichts mehr ausblendet
 
 local function neu(klasse: string, props: { [string]: any }, parent: Instance?): any
 	local i = Instance.new(klasse)
@@ -232,6 +236,7 @@ local function baue()
 	ecken(k, 13)
 	kontur(k, FARBE.Weiss, 2)
 	k.Activated:Connect(function()
+		angeklicktStufe = letzteStufe
 		if hinfuehren(true) then
 			Klaenge.spiele("Klick")
 		end
@@ -303,12 +308,46 @@ local function aktualisiere()
 
 	local neueStufe = stufe ~= letzteStufe
 	letzteStufe = stufe
+	if not neueStufe and ausgeblendetStufe == stufe then
+		-- nach 20 Sekunden ausgeblendet: erst das nächste Ziel zeigt die Karte wieder
+		g.Visible = false
+		return
+	end
+	if neueStufe then
+		zeigeNr += 1
+		local nr = zeigeNr
+		task.delay(AUSBLENDEN_NACH, function()
+			if zeigeNr ~= nr or letzteStufe ~= stufe or angeklicktStufe == stufe or not g.Visible then
+				return
+			end
+			ausgeblendetStufe = stufe
+			local s = skalaWert()
+			if skala then
+				local tw = TweenService:Create(
+					skala,
+					TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+					{ Scale = s * 0.6 }
+				)
+				tw.Completed:Connect(function()
+					if ausgeblendetStufe == letzteStufe then
+						g.Visible = false
+					end
+					if skala then
+						skala.Scale = s
+					end
+				end)
+				tw:Play()
+			else
+				g.Visible = false
+			end
+		end)
+	end
 	if neueStufe and skala then
 		-- kleiner Hüpfer, wenn ein neues Ziel kommt
 		local s = skalaWert()
 		skala.Scale = s * (if g.Visible then 1.1 else 0.6)
 		TweenService:Create(skala, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = s }):Play()
-		if g.Visible and stufe > 1 then
+		if stufe > 1 then
 			Klaenge.spiele("Bonus")
 		end
 	end
