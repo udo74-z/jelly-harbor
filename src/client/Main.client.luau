@@ -1,6 +1,7 @@
 -- Startpunkt auf dem Client: Klänge, Startmusik, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
 -- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
--- Holzfäller-Effekte, Inselboot, Schatzsuche, Cocktailbar/Eisdiele, Mitfahren (Riesenrad, Karussell) und Umfallen.
+-- Holzfäller-Effekte, Inselboot, Schatzsuche, Cocktailbar/Eisdiele, Mitfahren (Riesenrad, Karussell),
+-- Gleitschirm, Autos (Fahren, Autohaus), Rennbahn und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,12 +11,16 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Spielmodus = require(Shared:WaitForChild("Spielmodus"))
+local Autohaus = require(script.Parent.Autohaus)
 local Bergbau = require(script.Parent.Bergbau)
 local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
+local Fahren = require(script.Parent.Fahren)
+local Gleitschirm = require(script.Parent.Gleitschirm)
 local Holzfaeller = require(script.Parent.Holzfaeller)
 local Inselboot = require(script.Parent.Inselboot)
 local Mitfahren = require(script.Parent.Mitfahren)
+local Rennen = require(script.Parent.Rennen)
 local Hud = require(script.Parent.Hud)
 local JobUhr = require(script.Parent.JobUhr)
 local Kamera = require(script.Parent.Kamera)
@@ -29,6 +34,8 @@ local Leckereien = require(script.Parent.Leckereien)
 local ShopUi = require(script.Parent.ShopUi)
 local KleiderschrankUi = require(script.Parent.KleiderschrankUi)
 local Startmusik = require(script.Parent.Startmusik)
+local Startziele = require(script.Parent.Startziele)
+local Zuhause = require(script.Parent.Zuhause)
 local Stimmung = require(script.Parent.Stimmung)
 local Tastenpfad = require(script.Parent.Tastenpfad)
 local Wackeln = require(script.Parent.Wackeln)
@@ -69,10 +76,19 @@ local SYSTEME = {
 	{ "Tastenpfad", if inLobbyServer then nil else Tastenpfad },
 	{ "Inselboot", if inLobbyServer then nil else Inselboot },
 	{ "Mitfahren", if inLobbyServer then nil else Mitfahren },
+	{ "Gleitschirm", if inLobbyServer then nil else Gleitschirm },
 	{ "Schatzsuche", if inLobbyServer then nil else Schatzsuche },
 	{ "Leckereien", if inLobbyServer then nil else Leckereien },
+	-- Fahrbare Autos und das Autohaus (Infokarte, "Meine Autos")
+	{ "Fahren", if inLobbyServer then nil else Fahren },
+	{ "Autohaus", if inLobbyServer then nil else Autohaus },
+	{ "Rennen", if inLobbyServer then nil else Rennen },
 	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
+	-- Zielkarte für neue Spieler (braucht die Navigation für "Hinführen")
+	{ "Startziele", if inLobbyServer then nil else Startziele },
+	-- Knopf "Nach Hause" (Navigation zum eigenen Grundstück in der Glibbwiese)
+	{ "Zuhause", if inLobbyServer then nil else Zuhause },
 	{ "Karte", if inLobbyServer then nil else Karte },
 }
 for _, eintrag in SYSTEME do

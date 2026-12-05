@@ -196,6 +196,9 @@ REZEPTE.Plopp = {
 	abstand = 0.4,
 	ort = "Figur",
 }
+-- Gleitschirm (Gleitschirm.luau, Client): Schirm geht auf (tiefes, langes Wusch) und Landung (weiches Plumpsen)
+REZEPTE.SchirmAuf = { datei = "swoosh.wav", laut = 0.3, tempo = { 0.62, 0.68 }, abstand = 1, ort = "Figur" }
+REZEPTE.SchirmLandung = { datei = "swoosh.wav", laut = 0.18, tempo = { 0.95, 1.02 }, abstand = 1, ort = "Figur" }
 -- Lieferung bezahlt: Briefkasten-Klappe (das Perlen-Glöckchen kommt extra, wenn die Perlen steigen)
 REZEPTE.Abgeliefert = { datei = "switch3.wav", laut = 0.24, tempo = { 1.05, 1.12 }, abstand = 0.4, ort = "Figur" }
 -- Extra-Belohnung: kleine Siegesmelodie
@@ -510,6 +513,15 @@ REZEPTE.FischRein = {
 
 ------------------------------------------------ Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
 -- Bootsglocke am Anleger ("Boot rufen"): zweimal die Schiffsglocke
+-- Autohupe (Server-Signal "Hupe" aus Fahrzeuge.luau an alle in der Nähe): zweimal tief "düt-düt"
+REZEPTE.Hupe = {
+	datei = "electronicpingshort.wav",
+	laut = 0.3,
+	tempo = { 0.5, 0.5 },
+	abstand = 0.5,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.17, tempo = 1.06 } },
+}
 REZEPTE.Klingel = {
 	datei = "electronicpingshort.wav",
 	laut = 0.2,
@@ -528,6 +540,25 @@ REZEPTE.Bootshorn = {
 	ort = "Oberflaeche",
 	folge = { { nach = 0, tempo = 1 }, { nach = 0.45, tempo = 0.84 } },
 	dauer = 3,
+}
+-- Rennbahn (Rennen.luau spielt sie selbst): Start-Ampel. Bei jedem Gelb ein kurzer Piep, bei Grün ein hoher,
+-- längerer Doppelton
+REZEPTE.AmpelPiep = {
+	datei = "electronicpingshort.wav",
+	laut = 0.26,
+	tempo = { 0.9, 0.9 },
+	abstand = 0.25,
+	ort = "Oberflaeche",
+	dauer = 1,
+}
+REZEPTE.AmpelLos = {
+	datei = "electronicpingshort.wav",
+	laut = 0.32,
+	tempo = { 1.35, 1.35 },
+	abstand = 0.5,
+	ort = "Oberflaeche",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.09, tempo = 1, laut = 0.9 } },
+	dauer = 1,
 }
 -- Metalldetektor: kurzes Piepen, je näher am Schatz, desto höher (wert 1 .. 10)
 REZEPTE.DetektorPiep = {
@@ -592,6 +623,8 @@ local SERVER_KLAENGE = {
 	-- Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
 	Klingel = true,
 	SchatzAuf = true,
+	-- Autos (Fahrzeuge.luau)
+	Hupe = true,
 }
 
 -- Standard-Klänge der Figuren (Roblox-Skript "RbxCharacterSounds"), weich und wabbelig umgestimmt.

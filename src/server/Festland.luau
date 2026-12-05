@@ -3,7 +3,7 @@
 -- Läuft im Hintergrund, damit der Server schnell startet. Reihenfolge:
 --   1. Straßen und Brücken (Strassen.luau, nach dem Bauplan src/shared/Weltkarte.luau)
 --   2. Die Orte (src/server/Zonen/*.luau): Wackelhausen, Puddingvulkan, Wackelwald,
---      Wabbel-Werke, Beerenhof, Perlenbucht und die drei Inseln
+--      Wabbel-Werke, Beerenhof, Perlenbucht, die drei Inseln und die Glibbwiese (Grundstücke der Spieler)
 --   3. Gelände (Gelaende.luau): entsteht danach Stück für Stück, nahe Stücke zuerst
 --   4. Parkende Autos auf den Parkplätzen der Orte (Fahrzeugmodelle.luau)
 --   5. Meldung an den Aufrufer: Briefkästen für den Kurier-Job, Wegpunkte für Bewohner
@@ -45,6 +45,8 @@ local ORTE = {
 	"Beerenhof",
 	"Perlenbucht",
 	"Inseln",
+	"Rennstrecke",
+	"Glibbwiese",
 }
 
 -- So viele Bewohner gehen in diesen Orten spazieren (die Stadt hat ihre eigenen)

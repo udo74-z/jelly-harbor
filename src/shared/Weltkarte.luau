@@ -329,6 +329,21 @@ Weltkarte.Zonen = {
 		farbe = Color3.fromRGB(199, 206, 234),
 		bauflaechen = { { x0 = 590, z0 = -260, x1 = 950, z1 = 70 } },
 	},
+	-- Rennbahn für Beschleunigungsrennen (Zonen/Rennstrecke.luau, Maße in Shared/Rennbahn.luau): vier gerade
+	-- Bahnen von West nach Ost, Tribüne im Norden, Rückfahrt im Süden, Zufahrt von den Wabbel-Werken
+	{
+		id = "Rennbahn",
+		name = "Rennbahn",
+		art = "Rechteck",
+		x0 = 560,
+		z0 = -512,
+		x1 = 952,
+		z1 = -384,
+		hoehe = 10,
+		rand = 40,
+		farbe = Color3.fromRGB(255, 196, 214),
+		bauflaechen = { { x0 = 554, z0 = -518, x1 = 958, z1 = -380 } },
+	},
 	{
 		id = "Beerenhof",
 		name = "Beerenhof",
@@ -356,6 +371,22 @@ Weltkarte.Zonen = {
 			{ x0 = -474, z0 = -636, x1 = -404, z1 = -562 }, -- Holzfäller-Lager: Fällgebiet, Hütte, Holzplatz
 			{ x0 = -446, z0 = -562, x1 = -432, z1 = -548 }, -- Holzfäller-Lager: Zugang mit Tor
 		},
+	},
+	-- Glibbwiese (Zonen/Glibbwiese.luau, Zuhause.luau): Siedlung mit 12 Grundstücken für die eigenen Häuser der
+	-- Spieler, südlich der Waldstraße zwischen Wackelwald, Bach und Beerenhof. Straße "Wiesenweg" in der Mitte
+	-- (x = -545). Der Bach fließt östlich vorbei (bei z -440 etwa x -440).
+	{
+		id = "Glibbwiese",
+		name = "Glibbwiese",
+		art = "Rechteck",
+		x0 = -600,
+		z0 = -440,
+		x1 = -490,
+		z1 = -290,
+		hoehe = 9,
+		rand = 50,
+		farbe = Color3.fromRGB(196, 236, 180),
+		bauflaechen = { { x0 = -602, z0 = -442, x1 = -488, z1 = -288 } },
 	},
 	-- Bergwerk am Südfuß des Puddingvulkans (Zonen/Bergwerk.luau): ebener Hof, dahinter die Felswand mit
 	-- dem Mundloch. Steht vor dem Puddingvulkan, damit das Plateau vor dem Kegel greift.
@@ -600,11 +631,16 @@ knoten("LindenSued", 280, -420, 14)
 knoten("LindenNord", 280, -700, 14)
 knoten("BirkenNord", 420, -700, 14)
 knoten("Werkstor", 600, -100, 11)
+knoten("RennbahnTor", 576, -384, 10)
 knoten("Hoftor", -590, 0, 12)
 knoten("HofNord", -720, -230, 12)
 knoten("Bucht", -640, 240, 6)
 knoten("Dorf", -560, -610, nil)
 knoten("LindenKreuz", 280, -570, 14)
+-- Glibbwiese: Abzweig von der Waldstraße, Einfahrt in die Siedlung, Ende des Wiesenwegs (Wendeplatz)
+knoten("WiesenNord", -525, -579, nil) -- westlich der Bachbrücke der Waldstraße
+knoten("WiesenTor", -545, -438, 9)
+knoten("WiesenSued", -545, -296, 9)
 knoten("BirkenKreuz", 420, -570, 14)
 Weltkarte.Knoten = KNOTEN
 
@@ -691,7 +727,7 @@ local STRASSEN_PLAN = {
 		name = "Waldstraße",
 		art = "Asphalt",
 		breite = 16,
-		punkte = { "KreuzN", { -215, -486 }, { -305, -508 }, { -400, -522 }, { -490, -548 }, "Dorf" },
+		punkte = { "KreuzN", { -215, -486 }, { -305, -508 }, { -400, -522 }, { -490, -548 }, "WiesenNord", "Dorf" },
 	},
 	{
 		id = "Werkstrasse",
@@ -699,6 +735,13 @@ local STRASSEN_PLAN = {
 		art = "Asphalt",
 		breite = 18,
 		punkte = { "KreuzO", { 530, -112 }, "Werkstor" },
+	},
+	{
+		id = "Rennbahnstrasse",
+		name = "Rennbahnstraße",
+		art = "Asphalt",
+		breite = 16,
+		punkte = { "Werkstor", { 584, -170 }, { 578, -290 }, "RennbahnTor" },
 	},
 	{
 		id = "BirkenZufahrt",
@@ -727,6 +770,24 @@ local STRASSEN_PLAN = {
 		art = "Feldweg",
 		breite = 10,
 		punkte = { "HofNord", { -705, -330 }, { -655, -430 }, { -600, -525 }, "Dorf" },
+	},
+
+	-- Glibbwiese: Zufahrt von der Waldstraße und der Wiesenweg zwischen den Grundstücken
+	{
+		id = "WiesenZufahrt",
+		name = "Wiesenweg",
+		art = "Asphalt",
+		breite = 14,
+		punkte = { "WiesenNord", { -540, -520 }, "WiesenTor" },
+	},
+	{
+		id = "Wiesenweg",
+		name = "Wiesenweg",
+		art = "Asphalt",
+		breite = 14,
+		gehweg = true,
+		gerade = true,
+		punkte = { "WiesenTor", "WiesenSued" },
 	},
 
 	-- Wackelhausen (mit Gehwegen)
@@ -1510,10 +1571,17 @@ do
 		-- Fischmarkt: an der Theke beginnt das Angeln (FischJob.luau), geangelt wird am Angelsteg dahinter
 		{ id = "Fischmarkt", name = "Fischmarkt", x = -86, z = 186, symbol = "🐟", job = "Fisch" },
 		{ id = "Wackelhausen", name = "Wackelhausen", x = 340, z = -570, symbol = "🏡" },
+		{ id = "Glibbwiese", name = "Glibbwiese", x = -545, z = -365, symbol = "🏠" },
 		{ id = "Vulkangipfel", name = "Puddingvulkan", x = V.x, z = V.z, symbol = "🌋" },
+		-- Gleitschirm-Start: Rampe an der Aussichtsplattform auf dem Kraterrand (Zonen/Puddingvulkan.luau rechnet
+		-- die genaue Lage, das hier ist die Mitte der Rampe). Hingeführt wird wie zum Gipfel bis zum Parkplatz am
+		-- Ende der Vulkanstraße, von dort geht es die Treppe hoch.
+		{ id = "Gleitschirm", name = "Gleitschirm-Start", x = 76, z = -998, symbol = "🪂", navi = V.strassenEnde },
 		{ id = "Baumhausdorf", name = "Baumhausdorf", x = -575, z = -665, symbol = "🌲" },
 		{ id = "WabbelWerke", name = "Wabbel-Werke", x = 770, z = -95, symbol = "🏭" },
 		{ id = "Beerenhof", name = "Beerenhof", x = -725, z = -95, symbol = "🍓" },
+		-- Rennbahn: Mitte des Vorstart-Platzes, von dort geht es in die Startboxen
+		{ id = "Rennbahn", name = "Rennbahn", x = 578, z = -440, symbol = "🏁" },
 		-- Startplätze der Festland-Jobs (KistenJob.luau, BeerenJob.luau, ZeitungJob.luau, HolzJob.luau,
 		-- BergbauJob.luau). job = Wert des Spieler-Attributs JobArt, solange dieser Job läuft (die Karte
 		-- zeigt solche Orte als Job-Abzeichen).
@@ -2063,6 +2131,14 @@ do
 				Vector3.new(-60, 12.25, -800),
 				Vector3.new(-60, 12.25, -810),
 			},
+		},
+		-- Rennbahn: Wiesenpfad vom Ende des Ahornwegs (Wackelhausen) auf den Vorstart-Platz, damit der Weg
+		-- von Wackelhausen nicht quer durch die Gärten führt (kein gebauter Weg, nur Wiese)
+		{
+			id = "Rennbahnpfad",
+			name = "Pfad zur Rennbahn",
+			breite = 4,
+			punkte = verbinde(amBoden(526, -570, 548, -520, 0), amBoden(548, -520, 570, -470, 0)),
 		},
 		-- Holzfäller-Lager (Zonen/Holzlager.luau): von der Mitte der Waldstraße (Fahrbahn-Oberkante
 		-- gemessen 10,748 … 10,77) durch das Tor bis auf den Lagerplatz (endet 11,5 Studs neben dem Hackklotz)

@@ -523,22 +523,24 @@ local function baueGelaende()
 	terrain:FillCylinder(CFrame.new(0, -8, 0), 32, 228, Enum.Material.Grass)
 end
 
--- Prüft, ob ein Punkt auf einer gepflasterten Fläche liegt
-local function aufPflaster(x: number, z: number): boolean
+-- Prüft, ob ein Punkt auf einer gepflasterten Fläche liegt (rand: so viel größer gelten die Flächen)
+local function aufPflaster(x: number, z: number, rand: number?): boolean
+	local m = rand or 0
 	for _, f in pflasterFormen do
 		if f.art == "ring" then
 			local r = math.sqrt(x * x + z * z)
-			if r >= f.innen and r <= f.aussen then
+			if r >= f.innen - m and r <= f.aussen + m then
 				return true
 			end
 		elseif f.art == "kreis" then
 			local dx, dz = x - f.x, z - f.z
-			if dx * dx + dz * dz <= f.r * f.r then
+			local rr = f.r + m
+			if dx * dx + dz * dz <= rr * rr then
 				return true
 			end
 		elseif f.art == "rechteck" then
 			local lokal = f.cf:PointToObjectSpace(Vector3.new(x, f.cf.Y, z))
-			if math.abs(lokal.X) <= f.halbX and math.abs(lokal.Z) <= f.halbZ then
+			if math.abs(lokal.X) <= f.halbX + m and math.abs(lokal.Z) <= f.halbZ + m then
 				return true
 			end
 		end
@@ -551,23 +553,24 @@ local function pflasterRechteck(cf: CFrame, breiteX: number, laengeZ: number)
 end
 
 -- Unter Straßen und Plätzen wird das Gras zu Sand, damit kein Deko-Gras durch das Pflaster wächst.
--- Nur Zellen (4x4 Studs), die ganz unter dem Pflaster liegen.
+-- Eine Zelle (4x4 Studs) zählt, wenn ihre Mitte auf dem Pflaster liegt oder höchstens PFLASTER_RAND daneben
+-- (mehr gäbe sichtbare Sandstreifen neben den Wegen). Früher mussten alle vier Ecken auf dem Pflaster liegen, dann blieb unter schmalen, schrägen Wegen
+-- (Zufahrt zum Autohaus, Ausfahrten) fast überall Gras. Das fiel erst auf, als das Stadtgelände 2 Studs
+-- tiefer kam (vorher lag es über den Wegen).
+local PFLASTER_RAND = 0.5
 local function entferneGrasUnterPflaster()
 	local terrain = Workspace.Terrain
 	local R = 264
 	local region = Region3.new(Vector3.new(-R, BODEN - 4, -R), Vector3.new(R, BODEN, R))
 	local materialien, belegung = terrain:ReadVoxels(region, 4)
 	local groesse = materialien.Size
-	local rand = 0.3
 	for i = 1, groesse.X do
-		local x0 = -R + (i - 1) * 4 + rand
-		local x1 = -R + i * 4 - rand
+		local x = -R + (i - 0.5) * 4
 		local spalte = materialien[i][1]
 		for k = 1, groesse.Z do
 			if spalte[k] == Enum.Material.Grass then
-				local z0 = -R + (k - 1) * 4 + rand
-				local z1 = -R + k * 4 - rand
-				if aufPflaster(x0, z0) and aufPflaster(x1, z0) and aufPflaster(x0, z1) and aufPflaster(x1, z1) then
+				local z = -R + (k - 0.5) * 4
+				if aufPflaster(x, z, PFLASTER_RAND) then
 					spalte[k] = Enum.Material.Sand
 				end
 			end
@@ -1478,7 +1481,8 @@ local function briefkasten(parent, cf: CFrame, x: number, z: number, nr: number)
 		Color = rot,
 	}, parent)
 	kasten:SetAttribute("HausNr", nr)
-	zylinderAchseX(cf * CFrame.new(x, 4.25, z) * QUER_Z, 2.1, 1.5, {
+	-- Deckel 0,1 kürzer als der Kasten: sonst liegen seine Stirnseiten genau auf Vorder- und Rückseite (Flackern)
+	zylinderAchseX(cf * CFrame.new(x, 4.25, z) * QUER_Z, 2.0, 1.5, {
 		Name = "Deckel",
 		Color = rot,
 		CanCollide = false,
@@ -3779,167 +3783,19 @@ local function baueWerkstatt(welt: Folder): Part
 end
 
 ----------------------------------------------------------------------
--- Autohaus (Platzhalter)
+-- Autohaus: Showroom mit Drehtellern und Abholplatz (baut Zonen/Autohaus.luau)
 ----------------------------------------------------------------------
 
 local AUTOHAUS_WINKEL = 150
 local AUTOHAUS_RADIUS = 192
-
--- Leitkegel. pos = Boden.
-local function leitkegel(pos: Vector3, parent)
-	local orange = Color3.fromRGB(255, 150, 90)
-	teil({
-		Name = "Kegelfuss",
-		Size = Vector3.new(1.6, 0.25, 1.6),
-		CFrame = CFrame.new(pos + Vector3.new(0, 0.125, 0)),
-		Color = orange,
-	}, parent)
-	zylinder(pos + Vector3.new(0, 0.65, 0), 0.8, 1.2, { Name = "Kegel", Color = orange }, parent)
-	zylinder(pos + Vector3.new(0, 1.35, 0), 0.6, 0.9, { Name = "Kegel", Color = FARBE.Weiss }, parent)
-	zylinder(pos + Vector3.new(0, 1.9, 0), 0.5, 0.55, { Name = "Kegel", Color = orange }, parent)
-end
+local autohausInfo = nil
 
 local function baueAutohaus(welt: Folder)
-	local m = modell("Autohaus", welt)
 	local w = math.rad(AUTOHAUS_WINKEL)
 	local pos = Vector3.new(math.cos(w) * AUTOHAUS_RADIUS, BODEN, math.sin(w) * AUTOHAUS_RADIUS)
 	local cf = CFrame.lookAt(pos, Vector3.new(0, BODEN, 0))
-	local blau = Color3.fromRGB(110, 170, 230)
-
-	teil({
-		Name = "Boden",
-		Size = Vector3.new(30, 1, 22),
-		CFrame = cf * CFrame.new(0, -0.1, 0),
-		Color = Color3.fromRGB(226, 224, 234),
-		Material = Enum.Material.Concrete,
-	}, m)
-	pflasterRechteck(cf, 30, 22)
-	local wegVon, wegBis = -11, -(AUTOHAUS_RADIUS - GEHWEG_AUSSEN[2]) - 0.3
-	teil({
-		Name = "Zufahrt",
-		Size = Vector3.new(8, 1, wegVon - wegBis),
-		CFrame = cf * CFrame.new(0, -0.12, (wegVon + wegBis) / 2),
-		Color = Color3.fromRGB(206, 204, 214),
-		Material = Enum.Material.Concrete,
-	}, m)
-	pflasterRechteck(cf * CFrame.new(0, 0, (wegVon + wegBis) / 2), 8, wegVon - wegBis)
-	-- Parkplatz-Striche
-	for _, x in { -10.5, -3.5, 3.5, 10.5 } do
-		strich(cf * CFrame.new(x, 0.42, 4.5), Vector3.new(0.35, 0.05, 9), m)
-	end
-
-	-- Eingangsschild auf zwei Pfosten
-	for _, x in { -11.5, 11.5 } do
-		zylinder(
-			(cf * CFrame.new(x, 0.4 + 6, -9.5)).Position,
-			12,
-			0.8,
-			{ Name = "Schildpfosten", Color = FARBE.Weiss },
-			m
-		)
-		kugel((cf * CFrame.new(x, 12.8, -9.5)).Position, 1.3, { Name = "Pfostenkugel", Color = blau }, m)
-	end
-	local schild = teil({
-		Name = "Schild",
-		Size = Vector3.new(22.6, 3.6, 0.5), -- reicht in beide Pfosten (x = ±11,5)
-		CFrame = cf * CFrame.new(0, 10.6, -9.5),
-		Color = blau,
-	}, m)
-	schrift(schild, "AUTOHAUS - bald", FARBE.Weiss, Enum.NormalId.Front)
-	schrift(schild, "AUTOHAUS - bald", FARBE.Weiss, Enum.NormalId.Back)
-	schwebeSchild(schild, "Autohaus\nbald geöffnet", 4.5, 140, 220, 60)
-
-	-- Absperrungen links und rechts der Einfahrt
-	for _, s in { -1, 1 } do
-		local x = s * 9.5
-		for _, dx in { -3, 3 } do
-			teil({
-				Name = "Absperrpfosten",
-				Size = Vector3.new(0.35, 2.4, 0.35),
-				CFrame = cf * CFrame.new(x + dx, 0.4 + 1.2, -10.4),
-				Color = FARBE.Metall,
-			}, m)
-		end
-		for k = 0, 3 do
-			teil({
-				Name = "Absperrbrett",
-				Size = Vector3.new(1.5, 0.7, 0.15),
-				CFrame = cf * CFrame.new(x - 2.25 + k * 1.5, 0.4 + 1.9, -10.6),
-				Color = if k % 2 == 0 then Color3.fromRGB(240, 96, 104) else FARBE.Weiss,
-				CanCollide = false,
-			}, m)
-		end
-	end
-	for _, p in { { -4.5, -8 }, { 4.5, -8 }, { -13, 9 }, { 13.6, -8.4 } } do
-		leitkegel(cf.Position + cf:VectorToWorldSpace(Vector3.new(p[1], 0.4, p[2])), m)
-	end
-
-	-- Auto unter einer Plane (Vorfreude!)
-	local plane = Color3.fromRGB(150, 196, 236)
-	local auto = cf * CFrame.new(0, 0.4, 4.5)
-	for _, x in { -2.7, 2.7 } do
-		for _, z in { -3.3, 3.3 } do
-			zylinderAchseX(
-				auto * CFrame.new(x, 1.0, z),
-				0.9,
-				2.0,
-				{ Name = "Rad", Color = Color3.fromRGB(70, 72, 86) },
-				m
-			)
-		end
-	end
-	teil({
-		Name = "Plane",
-		Size = Vector3.new(6.0, 1.9, 10),
-		CFrame = auto * CFrame.new(0, 1.85, 0),
-		Color = plane,
-		Material = Enum.Material.Fabric,
-	}, m)
-	teil({
-		Name = "Plane",
-		Size = Vector3.new(5.2, 1.5, 5.6),
-		CFrame = auto * CFrame.new(0, 3.5, 0.6),
-		Color = plane,
-		Material = Enum.Material.Fabric,
-	}, m)
-	local schleife = teil({
-		Name = "Schleife",
-		Size = Vector3.new(6.2, 0.4, 0.5),
-		CFrame = auto * CFrame.new(0, 2.9, -3.4),
-		Color = Color3.fromRGB(240, 96, 104),
-		CanCollide = false,
-	}, m)
-	kugel((schleife.CFrame * CFrame.new(0, 0.5, 0)).Position, 1.0, {
-		Name = "Schleife",
-		Color = Color3.fromRGB(240, 96, 104),
-		CanCollide = false,
-	}, m)
-
-	-- Reifenstapel und Baucontainer
-	for k = 0, 2 do
-		local p = cf.Position + cf:VectorToWorldSpace(Vector3.new(10.5, 0.4 + 0.45 + k * 0.9, 6))
-		zylinder(p, 0.9, 2.6, { Name = "Reifen", Color = Color3.fromRGB(70, 72, 86) }, m)
-		zylinder(p, 0.95, 1.2, { Name = "Felge", Color = FARBE.SteinHell, CanCollide = false }, m)
-	end
-	teil({
-		Name = "Baucontainer",
-		Size = Vector3.new(4.5, 4.5, 8),
-		CFrame = cf * CFrame.new(11.5, 0.4 + 2.25, -2),
-		Color = Color3.fromRGB(255, 226, 140),
-	}, m)
-	local glas = teil({
-		Name = "Fenster",
-		Size = Vector3.new(0.15, 1.6, 3),
-		CFrame = cf * CFrame.new(11.5 - 2.3, 0.4 + 2.8, -2),
-		Color = FARBE.Glas,
-		Material = Enum.Material.Glass,
-		CanCollide = false,
-	}, m)
-	fensterLicht(glas)
-	laterne(cf.Position + cf:VectorToWorldSpace(Vector3.new(-14, 0.4, -10)), m, true)
-
-	hindernis(pos)
-	hindernis((cf * CFrame.new(0, 0, (wegVon + wegBis) / 2)).Position)
+	local AutohausBau = require(script.Parent.Zonen.Autohaus)
+	autohausInfo = AutohausBau.bauen(welt, cf, { pflaster = pflasterRechteck, hindernis = hindernis })
 end
 
 ----------------------------------------------------------------------
@@ -3950,6 +3806,10 @@ end
 local function ausfahrtHindernisse()
 	for _, grad in AUSFAHRT_WINKEL do
 		local w = math.rad(grad)
+		-- Fahrbahn und Gehwege (bis ±15) von Strassen.luau, vom Ring-Gehweg bis zum Strand: kein Gras darunter
+		local richtung = Vector3.new(math.cos(w), 0, math.sin(w))
+		local von, bis = GEHWEG_AUSSEN[1], 262
+		pflasterRechteck(CFrame.lookAt(richtung * ((von + bis) / 2), richtung * bis), 30, bis - von)
 		for r = 160, 290, 10 do
 			hindernis(Vector3.new(math.cos(w) * r, 0, math.sin(w) * r))
 		end
@@ -4050,6 +3910,7 @@ export type Welt = {
 	Postschalter: Part,
 	Ladentheke: Part,
 	Wegpunkte: { Vector3 },
+	Autohaus: any, -- { modell, abholplaetze, mitte, eingang } aus Zonen/Autohaus.luau (nil, wenn es fehlt)
 }
 
 function WorldBuilder.bauen(): Welt
@@ -4127,6 +3988,7 @@ function WorldBuilder.bauen(): Welt
 		Postschalter = schalter,
 		Ladentheke = theke,
 		Wegpunkte = berechneWegpunkte(),
+		Autohaus = autohausInfo,
 	}
 end
 

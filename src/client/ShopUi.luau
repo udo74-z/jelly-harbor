@@ -22,6 +22,18 @@ local ShopUi = {}
 
 local spieler = Players.LocalPlayer
 
+-- X im Schließen-Knopf (SchliessenX.luau). Fehlt das Modul, steht ein einfaches "X" darin.
+local function zeichneX(knopf: any, optionen: { [string]: any }?)
+	local ok = pcall(function()
+		local modul = script.Parent:FindFirstChild("SchliessenX")
+		assert(modul and modul:IsA("ModuleScript"))
+		require(modul).zeichne(knopf, optionen)
+	end)
+	if not ok then
+		knopf.Text = "X"
+	end
+end
+
 -- Klänge (Klaenge.luau): Fehlt das Modul oder geht dort etwas schief, bleibt der Shop einfach still.
 local Klaenge: any = nil
 do
@@ -776,6 +788,7 @@ local function baueFenster(parent: Instance)
 	kontur(schliessKnopf, FARBE.Weiss, 3)
 	-- Maus freigeben, auch in der Ich-Perspektive oder mit Shift-Lock
 	sicher(schliessKnopf, "Modal", true)
+	zeichneX(schliessKnopf, { groesse = 20 })
 	local xSkala = neu("UIScale", { Scale = 1 }, schliessKnopf)
 	schliessKnopf.MouseEnter:Connect(function()
 		tween(xSkala, 0.12, { Scale = 1.1 })

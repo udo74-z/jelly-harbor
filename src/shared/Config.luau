@@ -166,7 +166,7 @@ Config.Erz = {
 		Tiefe = { Kupfer = 25, Eisen = 45, Gold = 30 }, -- Tiefe Kammer (weiter weg, mehr wert)
 		Halle = { Gold = 30, Kristall = 70 }, -- Kristallhöhle (Glitzerdom): fast nur Gelee-Kristalle
 	},
-	KristallAb = 25, -- so viele Erze muss man insgesamt abgeladen haben, dann öffnet sich die Kristallhöhle
+	KristallAb = 20, -- so viele Erze muss man insgesamt abgeladen haben, dann öffnet sich die Kristallhöhle
 	RekordBonus = 25, -- Extra-Perlen am Schichtende für einen neuen eigenen Rekord
 	Bauch = 3, -- so viele Erzbrocken passen in den Bauch
 	HauAbstand = 9, -- Studs: so nah muss man beim Hauen an der Ader stehen
@@ -238,6 +238,36 @@ Config.UpgradePreise = { 100, 250, 500, 900, 1500 }
 -- Pro Stufe Gummi-Körper: Chance, dass das Paket beim Umplumpsen im Bauch bleibt
 Config.GummiHalteChance = 0.15
 
+-- Startziele für neue Spieler (Startziele.luau): eine kleine Karte rechts oben führt durch die ersten Minuten.
+--   1. Job annehmen (Navi führt zur Post, dort startet der Bauch-Kurier)
+--   2. Ersten Lohn verdienen -> Willkommensbonus
+--   3. Perlen für das erste Auto sparen (Fortschrittsbalken; ohne Autohaus: für das erste Upgrade)
+--   4. Das Auto im Autohaus kaufen (ohne Autohaus: eine Fähigkeit im Shop verbessern)
+-- Danach (oder nach ✕) kommt die Karte nie wieder (gespeichert im Fortschritt "Startziele").
+Config.Startziele = {
+	Aktiv = true,
+	Willkommensbonus = 100, -- Perlen nach dem ersten Lohn, damit das erste Auto in etwa 3 Minuten erreichbar ist
+	AutoPreis = 300, -- nur falls das Autohaus seinen Preis nicht selbst nennt
+	AutoName = "Tröpfchen", -- nur falls das Autohaus keinen Namen nennt
+}
+
+-- Eigenes Zuhause in der Glibbwiese (Zuhause.luau, Zonen/Glibbwiese.luau): jeder Spieler bekommt ein
+-- Grundstück mit Haus. Ausbauen an der Haustür (E), Farbe wechseln (F). Stufe 1 gibt es gratis.
+Config.Zuhause = {
+	Aktiv = true,
+	Stufen = {
+		{ name = "Hütte", preis = 0 },
+		{ name = "Häuschen", preis = 1500 },
+		{ name = "Villa", preis = 6000 },
+	},
+}
+
+-- Tagesgeschenk im eigenen Briefkasten (Zuhause.luau): Perlen für Tag 1..7 einer Serie (danach wieder Tag 1).
+-- Wer einen Tag auslässt, fängt wieder bei Tag 1 an.
+Config.Tagesgeschenk = {
+	Perlen = { 50, 75, 100, 125, 150, 200, 300 },
+}
+
 -- Robux-Artikel. 0 = noch nicht eingerichtet (in Studio wird der Kauf dann nur simuliert).
 -- Die IDs gibt es auf create.roblox.com bei deinem Spiel unter "Monetarisierung".
 Config.Robux = {
@@ -261,6 +291,19 @@ Config.Musik = {
 
 -- Ein kompletter Tag (Tag und Nacht) dauert so viele Sekunden
 Config.TagLaenge = 20 * 60
+
+-- Gleitschirm-Start auf dem Puddingvulkan (Gleitschirm.luau, Rampe in Zonen/Puddingvulkan.luau, Fliegen im
+-- Client Gleitschirm.luau): An der Rampe einen Schirm leihen, dann gleitet der Glibb von der Startkante ins Tal.
+-- Gelenkt wird wie beim Laufen (Stick am Handy, W A S D oder Pfeiltasten am PC): Der Schirm dreht sich langsam
+-- in die gedrückte Richtung. Ohne Eingabe fliegt er geradeaus. Landen kann man überall: Der Flug endet, sobald
+-- der Boden oder das Wasser nah ist oder man irgendwo anstößt.
+Config.Gleitschirm = {
+	Preis = 100, -- Perlen pro Flug (abgezogen erst, wenn der Flug wirklich startet)
+	Tempo = 36, -- Studs/s vorwärts (Laufen: 16)
+	Sinken = 7, -- Studs/s nach unten: vom Gipfel etwa 30 Sekunden und 1000 Studs weit (bis zur Stadt)
+	Drehen = 70, -- Grad pro Sekunde, so schnell dreht der Schirm höchstens
+	MaxFlug = 150, -- Sekunden: spätestens dann endet ein Flug (Sicherung)
+}
 
 -- Schatzsuche auf den Inseln (Schatzsuche.luau): Mit dem Inselboot vom Hafen zu den Inseln fahren, dort mit dem
 -- Metalldetektor suchen. Je näher man einem versteckten Schatz kommt, desto schneller piept er. Steht man direkt
@@ -373,9 +416,11 @@ Config.Eis = {
 -- Lobby: Alle landen zuerst am Fähranleger "Wackelkai". Wer in eine Fähre steigt, fährt mit seiner
 -- Gruppe in ein eigenes Spiel. In Studio wird die Fahrt nur nachgespielt (echte Teleports gibt es
 -- erst im veröffentlichten Spiel).
+-- Seit 2026-12-04 aus: Neue Spieler sollen sofort in der Stadt loslegen und Freunde jederzeit nachkommen
+-- können (Roblox misst, wer in der ersten Minute wieder geht). Mit true kommt die Lobby wieder.
 Config.Lobby = {
-	Aktiv = true, -- false = keine Lobby, alle landen direkt in der Stadt
-	InStudio = true, -- false = beim Testen in Studio die Lobby überspringen
+	Aktiv = false, -- false = keine Lobby, alle landen direkt in der Stadt
+	InStudio = false, -- false = beim Testen in Studio die Lobby überspringen
 	MaxSpieler = 5, -- so viele Glibbs passen auf eine Fähre und in ein Spiel
 	Faehren = 3, -- Anzahl der Fähren am Anleger
 	Wartezeit = 20, -- Sekunden vom ersten Einsteigen bis zum Ablegen

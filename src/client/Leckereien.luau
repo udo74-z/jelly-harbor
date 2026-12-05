@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
+local SchliessenX = require(script.Parent.SchliessenX)
+
 local Leckereien = {}
 
 -- Stand -> Config-Abschnitt, Titel und Randfarbe
@@ -112,11 +114,12 @@ local function baueKarte(g: ScreenGui, stand: string)
 	zu.Font = SCHRIFT
 	zu.TextSize = 18
 	zu.TextColor3 = FARBE.KnopfText
-	zu.Text = "✕"
+	zu.Text = ""
 	local zuEcke = Instance.new("UICorner")
 	zuEcke.CornerRadius = UDim.new(1, 0)
 	zuEcke.Parent = zu
 	zu.Parent = titel
+	SchliessenX.zeichne(zu, { groesse = 13 })
 	zu.Activated:Connect(schliessen)
 	for i, c in karte(stand) do
 		local b = Instance.new("TextButton")

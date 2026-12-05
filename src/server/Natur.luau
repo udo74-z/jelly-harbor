@@ -51,7 +51,7 @@ local FESTE_BEREICHE = {
 	{ -60.1, -60.1, 32 }, -- Post (225°, r 85)
 	{ -86, 186, 32 }, -- Fischmarkt
 	{ 119, 206, 30 }, -- Leuchtturm mit Felssockel
-	{ -166.3, 96, 32 }, -- Autohaus-Platzhalter (150°, r 192)
+	{ -175.7, 107.8, 46 }, -- Autohaus mit Hof und Abholplatz (Mitte des Hofs, Zonen/Autohaus.luau)
 	{ -27, 90, 30 }, -- Wabbel-Werkstatt mit ~18 Studs Rand
 	{ 0, 22, 12 }, -- Spawn
 }

@@ -234,7 +234,7 @@ end
 
 -- Darf der Spieler in die Kristallhöhle? (insgesamt KristallAb Erze abgeladen)
 local function kristallOffen(player: Player): boolean
-	return Werkzeuge.zaehler(player, "ErzGesamt") >= math.max(0, wert("KristallAb", 25))
+	return Werkzeuge.zaehler(player, "ErzGesamt") >= math.max(0, wert("KristallAb", 20))
 end
 
 local function loreVoll(): number
@@ -1202,7 +1202,7 @@ hauen = function(player: Player, a: Ader)
 	if a.schlaege == 0 then
 		-- Schutz vor Teleport-Tricks: der Weg vom Reservieren bis zur Ader braucht etwas Zeit
 		-- (18 = Prompt-Reichweite und Puffer, so wird ein ehrlicher Spieler mit allen Stufen nie abgelehnt)
-		local noetig = math.max(0, (a.reserviertAb - a.basis).Magnitude - 18) / Jobs.MAX_TEMPO
+		local noetig = math.max(0, (a.reserviertAb - a.basis).Magnitude - 18) / Jobs.tempoFuer(player)
 		if jetzt - a.reserviertSeit < noetig then
 			zuSchnell(player)
 			return
@@ -1295,7 +1295,7 @@ local function abladen(player: Player)
 	-- Kein fester Sockel: ein ehrlicher Turbo-Spieler ist von H1/H2 in gut 0,05 s da.
 	local jetzt = os.clock()
 	local reichweite = wert("HauAbstand", 9) + wert("MaxAbstand", 12)
-	local weg = math.max(0, (s.letztesErzBei - stelle.Position).Magnitude - reichweite) / Jobs.MAX_TEMPO
+	local weg = math.max(0, (s.letztesErzBei - stelle.Position).Magnitude - reichweite) / Jobs.tempoFuer(player)
 	local ganz = 0
 	for _, b in s.bauch do
 		ganz += b.hauzeit
@@ -1322,7 +1322,7 @@ local function abladen(player: Player)
 	Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (schon %d Erze)", lohn, s.abgeladen))
 	-- Gesamtzahl (gespeichert): bei KristallAb öffnet sich die Kristallhöhle (Gitter am Durchbruch, Bergbau.luau)
 	local gesamt = Werkzeuge.zaehlerDazu(player, "ErzGesamt", #arten)
-	local ab = math.max(0, wert("KristallAb", 25))
+	local ab = math.max(0, wert("KristallAb", 20))
 	if vorher < ab and gesamt >= ab then
 		Jobs.klang(player, "Bonus", 0)
 		Jobs.meldung(
@@ -1458,7 +1458,7 @@ local function zeitUm(player: Player)
 		text ..= string.format(" Dein Rekord: %d.", alt)
 	end
 	local gesamt = Werkzeuge.zaehler(player, "ErzGesamt")
-	local ab = math.max(0, wert("KristallAb", 25))
+	local ab = math.max(0, wert("KristallAb", 20))
 	if gesamt < ab then
 		text ..= string.format(" Noch %d Erz bis zur Kristallhöhle.", ab - gesamt)
 	end
