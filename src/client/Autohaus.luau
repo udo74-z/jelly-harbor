@@ -21,6 +21,7 @@ local Automodelle = require(Shared:WaitForChild("Automodelle"))
 local Fahrzeugtypen = require(Shared:WaitForChild("Fahrzeugtypen"))
 local Klaenge = require(script.Parent.Klaenge)
 local Navi = require(script.Parent.Navi)
+local SchliessenX = require(script.Parent.SchliessenX)
 
 local Autohaus = {}
 
@@ -463,13 +464,14 @@ local function baueKarte(parent: ScreenGui)
 	})
 	haupt.Activated:Connect(hauptKnopf)
 
-	local zu = knopf(rahmen, "✕", FARBE.Rosa, {
+	local zu = knopf(rahmen, "", FARBE.Rosa, {
 		Name = "Zu",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -14, 0, 14),
 		Size = UDim2.fromOffset(46, 46),
 		ZIndex = 23,
 	})
+	SchliessenX.zeichne(zu, { groesse = 20 })
 	zu.Activated:Connect(karteSchliessen)
 
 	karte = rahmen
@@ -653,12 +655,14 @@ local function baueGarage(parent: ScreenGui)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 21,
 	})
-	local zu = knopf(rahmen, "✕", FARBE.Rosa, {
+	local zu = knopf(rahmen, "", FARBE.Rosa, {
+		Name = "Zu",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -14, 0, 14),
 		Size = UDim2.fromOffset(46, 46),
 		ZIndex = 23,
 	})
+	SchliessenX.zeichne(zu, { groesse = 20 })
 	zu.Activated:Connect(garageSchliessen)
 
 	local liste = neu("ScrollingFrame", {

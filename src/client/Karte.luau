@@ -22,6 +22,18 @@ local Workspace = game:GetService("Workspace")
 
 local Karte = {}
 
+-- X im Schließen-Knopf (SchliessenX.luau). Fehlt das Modul, steht ein einfaches "X" darin.
+local function zeichneX(knopf: any, optionen: { [string]: any }?)
+	local ok = pcall(function()
+		local modul = script.Parent:FindFirstChild("SchliessenX")
+		assert(modul and modul:IsA("ModuleScript"))
+		require(modul).zeichne(knopf, optionen)
+	end)
+	if not ok then
+		knopf.Text = "X"
+	end
+end
+
 -- Klänge (Klaenge.luau): Fehlt das Modul oder geht dort etwas schief, bleibt die Karte einfach still.
 local Klaenge: any = nil
 do
@@ -1699,10 +1711,11 @@ local function baueNaviPille(gui: ScreenGui)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(22, 22),
 		TextSize = 13,
-		Text = "✕",
+		Text = "",
 		ZIndex = 13,
 	})
 	rund(kreisZu)
+	zeichneX(kreisZu, { groesse = 10, dicke = 2.5 })
 	kontur(kreisZu, rgb(255, 255, 255), 1.5, 0, true)
 	naviPilleZu = zu
 	p.Activated:Connect(function()
@@ -1990,10 +2003,11 @@ local function baueInfokarte(p: Frame)
 		Size = UDim2.fromOffset(24, 24),
 		TextSize = 14,
 		TextColor3 = FARBEN.Text,
-		Text = "✕",
+		Text = "",
 		ZIndex = 36,
 	})
 	rund(zeichen)
+	zeichneX(zeichen, { groesse = 11, dicke = 2.5, farbe = FARBEN.Text, randSichtbarkeit = 1 })
 	zu.Activated:Connect(function()
 		klang("Klick")
 		Wahl.aufheben()
@@ -2132,8 +2146,9 @@ local function baueGrosseKarte(gui: ScreenGui, schliessen: () -> ())
 	})
 	kontur(titel, FARBEN.SchriftRand, 2.5, 0)
 
-	local zu = rundKnopf(p, "✕", FARBEN.Nord, 40)
+	local zu = rundKnopf(p, "", FARBEN.Nord, 40)
 	zu.Name = "Schliessen"
+	zeichneX(zu, { groesse = 17 })
 	zu.AnchorPoint = Vector2.new(1, 0)
 	zu.Position = UDim2.new(1, -12, 0, 10)
 	zu.Activated:Connect(schliessen)

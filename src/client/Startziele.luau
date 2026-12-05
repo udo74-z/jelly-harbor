@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Weltkarte = require(Shared:WaitForChild("Weltkarte"))
 local Klaenge = require(script.Parent.Klaenge)
+local SchliessenX = require(script.Parent.SchliessenX)
 local Navi = require(script.Parent.Navi)
 
 local Startziele = {}
@@ -237,19 +238,26 @@ local function baue()
 	end)
 	knopf = k
 
-	-- ✕: 36-Pixel-Fläche (gut für Kinderfinger)
+	-- X: unsichtbare 36-Pixel-Fläche (gut für Kinderfinger), darin ein runder Punkt mit X
 	local zu = neu("TextButton", {
 		Name = "Zu",
 		AnchorPoint = Vector2.new(1, 0),
 		BackgroundTransparency = 1,
 		Position = UDim2.new(1, -2, 0, 0),
 		Size = UDim2.fromOffset(36, 32),
-		Font = SCHRIFT,
-		TextColor3 = FARBE.Rand,
-		TextSize = 18,
-		Text = "✕",
+		Text = "",
 		ZIndex = 4,
 	}, flaeche)
+	local zuPunkt = neu("Frame", {
+		Name = "Punkt",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = FARBE.Rand,
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(24, 24),
+		ZIndex = 5,
+	}, zu)
+	neu("UICorner", { CornerRadius = UDim.new(1, 0) }, zuPunkt)
+	SchliessenX.zeichne(zuPunkt, { groesse = 11 })
 	zu.Activated:Connect(function()
 		Klaenge.spiele("Klick")
 		g.Visible = false
