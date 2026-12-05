@@ -1595,7 +1595,7 @@ local function bauBach(plan, parent: Instance)
 			local q = quer(richtung)
 			local breit = B.breite + 6
 			local oben = B.stau + 0.3
-			local unten = B.stau - 3.5
+			local unten = B.stau - 5.2 -- reicht bis unter das Bachbett (4,5 unter dem Spiegel)
 			teil({
 				Name = "Wehr",
 				Size = Vector3.new(breit, oben - unten, 0.8),

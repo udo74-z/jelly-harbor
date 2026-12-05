@@ -84,7 +84,7 @@ local GELAENDE_FARBEN = {
 
 local WASSER = {
 	WaterColor = Color3.fromRGB(40, 188, 198), -- Türkis
-	WaterTransparency = 0.5, -- vorher 0.72: im flachen Bach war das Wasser dann fast unsichtbar
+	WaterTransparency = 0.3, -- vorher 0.72 und 0.5: Im Bach war das Wasser dann kaum zu sehen
 	WaterReflectance = 0.4,
 	WaterWaveSize = 0.12,
 	WaterWaveSpeed = 7,

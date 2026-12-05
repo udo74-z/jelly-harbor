@@ -1350,7 +1350,7 @@ function Weltkarte.hoehe(x: number, z: number): number
 	if spiegel then
 		local halbW = B.breite / 2
 		if db <= halbW then
-			h = spiegel - 2.8 + 1.8 * (db / halbW) ^ 2
+			h = spiegel - 4.5 + 3.5 * (db / halbW) ^ 2 -- 4,5 tief: Flaches Wasser war in Studio fast unsichtbar
 		elseif db < halbW + 1.5 then
 			-- Wasserkante: in 1,5 Studs vom Bett bis knapp über den Spiegel (Wasser steht bis an das Ufer)
 			h = mische(spiegel - 1, spiegel + B.randOben, (db - halbW) / 1.5)
