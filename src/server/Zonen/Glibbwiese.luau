@@ -7,7 +7,7 @@
 -- Grundstücke: 6 je Straßenseite, je 23 Studs breit und 40 tief. Lokale Koordinaten eines Grundstücks
 -- (Glibbwiese.grundstuecke): Ursprung = Mitte der Vorderkante (zur Straße) auf Bodenhöhe, lokales -Z zeigt
 -- zur Straße, +Z ins Grundstück hinein, +X nach rechts (von der Straße aus gesehen).
---   Haus:       Mitte bei (HAUS_X, 0, HAUS_Z), höchstens 15 breit und 18 tief
+--   Haus:       Mitte bei (HAUS_X, 0, HAUS_Z), höchstens 20 breit und 18 tief, Tür am Ende des Gartenwegs
 --   Stellplatz: x 4..11, z 1..14 (Auto steht bei STELLPLATZ, Nase zur Straße)
 --   Gartenweg:  x -5..-2, z 0..17, Schild vorne links davon, Briefkasten vorne rechts daneben (x -0,5)
 
@@ -30,7 +30,7 @@ local Z_START = -432 -- Vorderkante der ersten Reihe (Nord)
 Glibbwiese.BODEN = BODEN
 Glibbwiese.BREITE = BREITE
 Glibbwiese.TIEFE = TIEFE
-Glibbwiese.HAUS_X = -3
+Glibbwiese.HAUS_X = -1
 Glibbwiese.HAUS_Z = 27
 Glibbwiese.STELLPLATZ = Vector3.new(7.5, 0, 8)
 
