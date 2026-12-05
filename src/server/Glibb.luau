@@ -847,47 +847,9 @@ local function baueLocke(bau: Bau)
 	anGelee(bau, "Locke", locke, relativ, l2.groesse * H, stil, 0)
 end
 
-local KLEID_MATERIAL = {
-	Stoff = Enum.Material.Fabric,
-	Metall = Enum.Material.Metal,
-	Neon = Enum.Material.Neon,
-}
-
--- Ein Kleidungsteil (Form aus KleidungDaten) an einem Träger-Teil. versatz im Raum des Trägers.
-local function kleidTeil(bau: Bau, kat: string, t: Kleidung.Teil, traeger: BasePart, versatz: CFrame)
-	local H = bau.H
-	local g = Vector3.new(t.groesse[1], t.groesse[2], t.groesse[3]) * H
-	local p: BasePart
-	if t.form == "Zylinder" then
-		-- Roblox-Zylinder liegen längs der X-Achse: hinstellen. Durchmesser groesse[1], Höhe groesse[2]
-		local zyl = Instance.new("Part")
-		zyl.Shape = Enum.PartType.Cylinder
-		zyl.Size = Vector3.new(math.max(g.Y, 0.05), math.max(g.X, 0.05), math.max(g.X, 0.05))
-		versatz *= CFrame.Angles(0, 0, math.rad(90))
-		p = zyl
-	else
-		local teilNeu = Instance.new("Part")
-		teilNeu.Size = Vector3.new(1, 1, 1)
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = if t.form == "Block"
-			then Enum.MeshType.Brick
-			elseif t.form == "Keil" then Enum.MeshType.Wedge
-			else Enum.MeshType.Sphere
-		mesh.Scale = g
-		mesh.Parent = teilNeu
-		p = teilNeu
-	end
-	p.Name = "Kleid"
-	p.Color = Kleidung.farbe(t.farbe)
-	p.Material = KLEID_MATERIAL[t.mat or ""] or Enum.Material.SmoothPlastic
-	p.Transparency = t.durchsicht or 0
-	p.Reflectance = if t.mat == "Metall" then 0.15 else 0
-	p.CastShadow = false
-	p.Anchored = false
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Massless = true
+-- Ein Kleidungsteil (Form aus KleidungDaten, gebaut in Kleidung.baueTeil) an einem Träger-Teil
+local function kleidTeil(bau: Bau, kat: string, t: Kleidung.Teil, traeger: BasePart, seite: number?)
+	local p, versatz = Kleidung.baueTeil(t, bau.H, seite)
 	p.CFrame = traeger.CFrame * versatz
 	p:SetAttribute("GlibbTeil", true)
 	p:SetAttribute("Kleidung", kat)
@@ -898,23 +860,18 @@ end
 
 -- Kleidung aus dem Kleiderschrank an die Hüllen hängen (wackelt mit dem Gelee)
 local function baueKleidung(bau: Bau, nummern: { number })
-	local H = bau.H
 	for _, nr in nummern do
 		local s = Kleidung.stueck(nr)
 		if s then
 			for _, t in s.teile do
-				local d = t.dreh or { 0, 0, 0 }
-				-- Daten: vorne = +z; Roblox: vorne = -Z (Spiegelung dreht X- und Y-Drehung um)
-				local dreh = CFrame.Angles(math.rad(-d[1]), math.rad(-d[2]), math.rad(d[3]))
 				if t.an == "Fuss" then
 					for seite, fuss in bau.fuesse do
-						local v = CFrame.new(t.pos[1] * seite * H, t.pos[2] * H, -t.pos[3] * H) * dreh
-						kleidTeil(bau, s.kat, t, fuss, v)
+						kleidTeil(bau, s.kat, t, fuss, seite)
 					end
 				else
 					local h = bau.huellen[t.an]
 					if h then
-						kleidTeil(bau, s.kat, t, h.teil, CFrame.new(t.pos[1] * H, t.pos[2] * H, -t.pos[3] * H) * dreh)
+						kleidTeil(bau, s.kat, t, h.teil)
 					end
 				end
 			end

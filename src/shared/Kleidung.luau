@@ -107,6 +107,56 @@ function Kleidung.farbe(hex: string): Color3
 	return if ok then c else Color3.new(1, 1, 1)
 end
 
+local MATERIAL = {
+	Stoff = Enum.Material.Fabric,
+	Metall = Enum.Material.Metal,
+	Neon = Enum.Material.Neon,
+}
+
+-- Baut ein Kleidungsteil (ohne Parent, nicht verankert) für eine Figur der Höhe H.
+-- Gibt das Teil und seine Lage relativ zum Träger zurück (Hüllenmitte bzw. Fuß; Roblox-Richtungen,
+-- vorne = -Z). seite = -1 spiegelt nach links (Schuhe). Benutzt vom Server (Glibb.luau) und von der
+-- Vorschau im Kleiderschrank.
+function Kleidung.baueTeil(t: Teil, H: number, seite: number?): (BasePart, CFrame)
+	local d = t.dreh or { 0, 0, 0 }
+	-- Daten: vorne = +z; Roblox: vorne = -Z (Spiegelung dreht X- und Y-Drehung um)
+	local dreh = CFrame.Angles(math.rad(-d[1]), math.rad(-d[2]), math.rad(d[3]))
+	local versatz = CFrame.new(t.pos[1] * (seite or 1) * H, t.pos[2] * H, -t.pos[3] * H) * dreh
+	local g = Vector3.new(t.groesse[1], t.groesse[2], t.groesse[3]) * H
+	local p: BasePart
+	if t.form == "Zylinder" then
+		-- Roblox-Zylinder liegen längs der X-Achse: hinstellen. Durchmesser groesse[1], Höhe groesse[2]
+		local zyl = Instance.new("Part")
+		zyl.Shape = Enum.PartType.Cylinder
+		zyl.Size = Vector3.new(math.max(g.Y, 0.05), math.max(g.X, 0.05), math.max(g.X, 0.05))
+		versatz *= CFrame.Angles(0, 0, math.rad(90))
+		p = zyl
+	else
+		local teilNeu = Instance.new("Part")
+		teilNeu.Size = Vector3.new(1, 1, 1)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = if t.form == "Block"
+			then Enum.MeshType.Brick
+			elseif t.form == "Keil" then Enum.MeshType.Wedge
+			else Enum.MeshType.Sphere
+		mesh.Scale = g
+		mesh.Parent = teilNeu
+		p = teilNeu
+	end
+	p.Name = "Kleid"
+	p.Color = Kleidung.farbe(t.farbe)
+	p.Material = MATERIAL[t.mat or ""] or Enum.Material.SmoothPlastic
+	p.Transparency = t.durchsicht or 0
+	p.Reflectance = if t.mat == "Metall" then 0.15 else 0
+	p.CastShadow = false
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	return p, versatz
+end
+
 -- Aus den Fortschritt-Zahlen (getFortschritt(name) -> Zahl) das Aussehen bauen.
 -- Ungültiges (nicht gekauft, unbekannt) wird übersprungen.
 function Kleidung.ausFortschritt(hole: (string) -> number): Aussehen
