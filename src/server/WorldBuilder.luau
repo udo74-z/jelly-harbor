@@ -523,22 +523,24 @@ local function baueGelaende()
 	terrain:FillCylinder(CFrame.new(0, -8, 0), 32, 228, Enum.Material.Grass)
 end
 
--- Prüft, ob ein Punkt auf einer gepflasterten Fläche liegt
-local function aufPflaster(x: number, z: number): boolean
+-- Prüft, ob ein Punkt auf einer gepflasterten Fläche liegt (rand: so viel größer gelten die Flächen)
+local function aufPflaster(x: number, z: number, rand: number?): boolean
+	local m = rand or 0
 	for _, f in pflasterFormen do
 		if f.art == "ring" then
 			local r = math.sqrt(x * x + z * z)
-			if r >= f.innen and r <= f.aussen then
+			if r >= f.innen - m and r <= f.aussen + m then
 				return true
 			end
 		elseif f.art == "kreis" then
 			local dx, dz = x - f.x, z - f.z
-			if dx * dx + dz * dz <= f.r * f.r then
+			local rr = f.r + m
+			if dx * dx + dz * dz <= rr * rr then
 				return true
 			end
 		elseif f.art == "rechteck" then
 			local lokal = f.cf:PointToObjectSpace(Vector3.new(x, f.cf.Y, z))
-			if math.abs(lokal.X) <= f.halbX and math.abs(lokal.Z) <= f.halbZ then
+			if math.abs(lokal.X) <= f.halbX + m and math.abs(lokal.Z) <= f.halbZ + m then
 				return true
 			end
 		end
@@ -551,23 +553,24 @@ local function pflasterRechteck(cf: CFrame, breiteX: number, laengeZ: number)
 end
 
 -- Unter Straßen und Plätzen wird das Gras zu Sand, damit kein Deko-Gras durch das Pflaster wächst.
--- Nur Zellen (4x4 Studs), die ganz unter dem Pflaster liegen.
+-- Eine Zelle (4x4 Studs) zählt, wenn ihre Mitte auf dem Pflaster liegt oder höchstens PFLASTER_RAND daneben
+-- (mehr gäbe sichtbare Sandstreifen neben den Wegen). Früher mussten alle vier Ecken auf dem Pflaster liegen, dann blieb unter schmalen, schrägen Wegen
+-- (Zufahrt zum Autohaus, Ausfahrten) fast überall Gras. Das fiel erst auf, als das Stadtgelände 2 Studs
+-- tiefer kam (vorher lag es über den Wegen).
+local PFLASTER_RAND = 0.5
 local function entferneGrasUnterPflaster()
 	local terrain = Workspace.Terrain
 	local R = 264
 	local region = Region3.new(Vector3.new(-R, BODEN - 4, -R), Vector3.new(R, BODEN, R))
 	local materialien, belegung = terrain:ReadVoxels(region, 4)
 	local groesse = materialien.Size
-	local rand = 0.3
 	for i = 1, groesse.X do
-		local x0 = -R + (i - 1) * 4 + rand
-		local x1 = -R + i * 4 - rand
+		local x = -R + (i - 0.5) * 4
 		local spalte = materialien[i][1]
 		for k = 1, groesse.Z do
 			if spalte[k] == Enum.Material.Grass then
-				local z0 = -R + (k - 1) * 4 + rand
-				local z1 = -R + k * 4 - rand
-				if aufPflaster(x0, z0) and aufPflaster(x1, z0) and aufPflaster(x0, z1) and aufPflaster(x1, z1) then
+				local z = -R + (k - 0.5) * 4
+				if aufPflaster(x, z, PFLASTER_RAND) then
 					spalte[k] = Enum.Material.Sand
 				end
 			end
@@ -3950,6 +3953,10 @@ end
 local function ausfahrtHindernisse()
 	for _, grad in AUSFAHRT_WINKEL do
 		local w = math.rad(grad)
+		-- Fahrbahn und Gehwege (bis ±15) von Strassen.luau, vom Ring-Gehweg bis zum Strand: kein Gras darunter
+		local richtung = Vector3.new(math.cos(w), 0, math.sin(w))
+		local von, bis = GEHWEG_AUSSEN[1], 262
+		pflasterRechteck(CFrame.lookAt(richtung * ((von + bis) / 2), richtung * bis), 30, bis - von)
 		for r = 160, 290, 10 do
 			hindernis(Vector3.new(math.cos(w) * r, 0, math.sin(w) * r))
 		end
