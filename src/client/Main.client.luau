@@ -39,6 +39,7 @@ local Startziele = require(script.Parent.Startziele)
 local Zuhause = require(script.Parent.Zuhause)
 local Stimmung = require(script.Parent.Stimmung)
 local Tastenpfad = require(script.Parent.Tastenpfad)
+local Ueberraschungen = require(script.Parent.Ueberraschungen)
 local Wackeln = require(script.Parent.Wackeln)
 local ZeitungUi = require(script.Parent.ZeitungUi)
 
@@ -92,6 +93,8 @@ local SYSTEME = {
 	{ "Startziele", if inLobbyServer then nil else Startziele },
 	-- Knopf "Nach Hause" (Navigation zum eigenen Grundstück in der Glibbwiese)
 	{ "Zuhause", if inLobbyServer then nil else Zuhause },
+	-- Goldene Bohnen, Trampolin, Muschel-Töne, Konfetti, Glühwürmchen
+	{ "Ueberraschungen", if inLobbyServer then nil else Ueberraschungen },
 	{ "Karte", if inLobbyServer then nil else Karte },
 }
 for _, eintrag in SYSTEME do
@@ -157,6 +160,11 @@ end
 -- Der Server setzt den Wert als Attribut (die Fähigkeit "Gummi-Körper" erhöht ihn).
 -- Ein normaler Sprung bringt einen nie zum Plumpsen: Die Schwelle liegt immer deutlich darüber.
 local function landeSchwelle(humanoid: Humanoid): number
+	-- Nach dem Pudding-Trampolin landet man eine Weile weich (setzt Ueberraschungen.luau nur hier im Client)
+	local weich = spieler:GetAttribute("WeichLandenBis")
+	if typeof(weich) == "number" and os.clock() < weich then
+		return math.huge
+	end
 	local wert = spieler:GetAttribute("HarteLandung")
 	local schwelle = if typeof(wert) == "number" then wert else Config.Ragdoll.HarteLandung
 	return math.max(schwelle, sprungTempo(humanoid) * 1.25)
