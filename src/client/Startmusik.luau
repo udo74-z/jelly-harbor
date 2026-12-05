@@ -86,7 +86,7 @@ local function baueKnopf(spieler: Player): (ScreenGui?, TextButton?)
 	knopf.Font = Enum.Font.FredokaOne
 	knopf.TextSize = 26
 	knopf.TextColor3 = Color3.fromRGB(70, 130, 220)
-	knopf.Text = "♪"
+	knopf.Text = "🎵"
 	knopf.Parent = gui
 
 	local ecke = Instance.new("UICorner")

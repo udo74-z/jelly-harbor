@@ -652,9 +652,9 @@ local function bauErzgang(parent: Instance)
 	end
 	for _, w in
 		{
-			{ y = 23.1, x = 0, breite = 7.6, text = "↑ Tiefe Kammer" },
-			{ y = 21.7, x = -0.6, breite = 7.6, text = "← Kristallhöhle" },
-			{ y = 20.3, x = 0.6, breite = 6, text = "Erzgang →" },
+			{ y = 23.1, x = 0, breite = 7.6, text = "⬆️ Tiefe Kammer" },
+			{ y = 21.7, x = -0.6, breite = 7.6, text = "⬅️ Kristallhöhle" },
+			{ y = 20.3, x = 0.6, breite = 6, text = "Erzgang ➡️" },
 		}
 	do
 		local brett = stueck(

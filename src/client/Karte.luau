@@ -907,7 +907,7 @@ local function baueJobAbzeichen(e: Frame, ort: any, jobId: string, eintrag: any)
 	schrift(haken, {
 		Size = UDim2.fromScale(1, 1),
 		TextSize = 11,
-		Text = "✓",
+		Text = "✅",
 		ZIndex = Z.Symbol,
 	})
 	-- "JOB" unter dem Abzeichen (nur große Karte)
@@ -2213,7 +2213,7 @@ local function baueGrosseKarte(gui: ScreenGui, schliessen: () -> ())
 	minus.Activated:Connect(function()
 		zoomeUm(1 / 1.4, nil)
 	end)
-	local ich = rundKnopf(knoepfe, "◎", FARBEN.Glibb, 42)
+	local ich = rundKnopf(knoepfe, "📍", FARBEN.Glibb, 42)
 	ich.LayoutOrder = 3
 	ich.Activated:Connect(function()
 		local f = figur
@@ -2963,7 +2963,7 @@ function Wahl.aktualisiereInfokarte()
 		zeile1 = jobInfo.text
 		zeile2 = jobInfo.lohn or ""
 		if jobArt == a.job then
-			zeile2 = if jobInfo.lohn then "✓ Läuft gerade · " .. jobInfo.lohn else "✓ Läuft gerade"
+			zeile2 = if jobInfo.lohn then "✅ Läuft gerade · " .. jobInfo.lohn else "✅ Läuft gerade"
 		end
 	end
 	if laeuft then
@@ -2971,12 +2971,12 @@ function Wahl.aktualisiereInfokarte()
 		zeile2 = "Schließ die Karte und folge den Pfeilen!"
 	end
 	-- Ohne Platz für Zeile 2 (kompakte Karte, schmale Seitenkarte) muss das Wichtige in Zeile 1:
-	-- "✓ Läuft gerade" samt Lohn oder der Lohn allein ersetzt die Beschreibung, der Schwimm-Hinweis
+	-- "✅ Läuft gerade" samt Lohn oder der Lohn allein ersetzt die Beschreibung, der Schwimm-Hinweis
 	-- kommt dazu
 	if k.modus == "kompakt" or (k.modus == "seite" and not k.zeile2.Visible) then
 		if zeile2 == SCHWIMM_TEXT and zeile1 ~= SCHWIMM_TEXT then
 			zeile1 = if zeile1 ~= "" then zeile1 .. " · " .. SCHWIMM_TEXT else SCHWIMM_TEXT
-		elseif string.sub(zeile2, 1, #"✓") == "✓" then
+		elseif string.sub(zeile2, 1, #"✅") == "✅" then
 			zeile1 = zeile2
 		elseif a.art == "Job" and not laeuft and zeile2 ~= "" then
 			-- Lohn statt Beschreibung: Was es gibt, ist für Kinder wichtiger als was zu tun ist

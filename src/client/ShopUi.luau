@@ -1127,7 +1127,7 @@ aktualisiere = function()
 			setzeKnopf(k.perlenKnopf, "Maximal verbessert!", false, FARBE.Mint)
 			setzeKnopf(k.robuxKnopf, "Maximum erreicht", false, FARBE.Robux)
 		else
-			k.wertText.Text = wirkungName(f) .. " " .. wirkung(f, s) .. "  →  " .. wirkung(f, s + 1)
+			k.wertText.Text = wirkungName(f) .. " " .. wirkung(f, s) .. "  »  " .. wirkung(f, s + 1)
 			local preis = upgradePreis(s + 1)
 			if preis then
 				setzeKnopf(k.perlenKnopf, "Verbessern: " .. tausender(preis) .. " Perlen", p >= preis, FARBE.Mint)
