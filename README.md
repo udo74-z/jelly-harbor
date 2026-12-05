@@ -33,7 +33,7 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   Gelee-Kiste vor dem Bauch zur Laderampe der großen Halle ("Annahme") und lädt sie dort ab. Eine
   Schicht hat 5 Kisten, für jede gibt es Perlen und am Ende einen Schicht-Bonus. Wer umplumpst, lässt
   die Kiste fallen und kann sie wieder aufheben.
-- **Gelee-Lieferjob** (Wabbel-Werke, frei nach der ersten geschafften Kisten-Schicht): Am rosa
+- **Gelee-Lieferjob** (Wabbel-Werke, jede geschaffte Kisten-Schicht belädt den Wagen für genau eine Tour): Am rosa
   Gelee-Express vor Laderampe 2 "Lieferjob annehmen". Daneben steht dann der eigene Lieferwagen mit
   5 Gelee-Kisten (nur du darfst ihn fahren, E = einsteigen). Das Navi führt zu 5 Adressen (Stadt,
   Wackelhausen, Beerenhof, Perlenbucht, nie dieselben wie in der letzten Tour). Dort hinten am Wagen

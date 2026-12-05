@@ -202,7 +202,7 @@ local JOB_INFO = {
 	Liefer = {
 		titel = "Gelee-Lieferjob",
 		kurz = "Liefern",
-		text = "Nach einer Kisten-Schicht mit dem Gelee-Express 5 Kisten ausliefern",
+		text = "Vor jeder Tour eine Kisten-Schicht, dann mit dem Gelee-Express 5 Kisten ausliefern",
 		lohn = nil :: string?,
 	},
 	Erz = {

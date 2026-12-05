@@ -1,8 +1,9 @@
 -- Job: Gelee-Lieferjob mit dem Gelee-Express (Wabbel-Werke)
 --
--- 1. Freischalten: Wer eine ganze Kisten-Schicht geschafft hat (5 Kisten zur Laderampe, KistenJob.luau),
---    darf den Lieferjob annehmen. Das wird gespeichert (Fortschritt "KistenSchichten"), gilt also auch
---    beim nächsten Besuch.
+-- 1. Freischalten: Jede geschaffte Kisten-Schicht (5 Kisten zur Laderampe, KistenJob.luau) belädt den
+--    Gelee-Express für genau EINE Liefertour. Ist die letzte Kiste der Tour abgegeben, braucht die
+--    nächste Tour erst wieder eine Kisten-Schicht. Mehrere Schichten hintereinander sammeln keine
+--    Touren an. Bricht man eine Tour ab, bleibt die Freigabe. Gespeichert (Fortschritt "LieferFreigabe").
 -- 2. Am rosa Gelee-Express vor Laderampe 2 "Lieferjob annehmen": Auf einem Abholplatz daneben steht
 --    der eigene, fahrbare Lieferwagen mit 5 Gelee-Kisten. Nur der Spieler selbst darf ihn fahren.
 -- 3. Zu Adresse 1 fahren (Ziel-Marke und Navi), hinten am Wagen "Kiste ausladen" und die Kiste zum
@@ -35,6 +36,7 @@ local TAG_ABHOLUNG = "LieferwagenAbholung"
 local TAG_KASTEN = "Briefkasten"
 local SYMBOL = "🍮"
 local FORTSCHRITT = "KistenSchichten" -- gespeichert: so viele Kisten-Schichten hat der Spieler geschafft
+local FREIGABE = "LieferFreigabe" -- gespeichert: 1 = Gelee-Express beladen, eine Tour ist frei
 
 -- Lage der Kiste vor der Brust (an UpperTorso), wie bei der Kisten-Schicht
 local TRAGE_VERSATZ = CFrame.new(0, -0.45, -1.45)
@@ -60,7 +62,7 @@ type Tour = {
 
 local touren: { [Player]: Tour } = {}
 local letzteZiele: { [Player]: { [BasePart]: boolean } } = {}
-local freigeschaltet: { [Player]: boolean } = {} -- auch ohne geladene Spielstände (Studio)
+local freigeschaltet: { [Player]: boolean } = {} -- Stand dieser Sitzung (auch ohne Spielstände in Studio)
 local stand: BasePart? = nil
 local abholplaetze: { BasePart } = {}
 local welt
@@ -125,11 +127,16 @@ local function erreichbar(nr: number): boolean
 end
 
 local function istFrei(player: Player): boolean
-	if freigeschaltet[player] then
-		return true
+	local hier = freigeschaltet[player]
+	if hier ~= nil then
+		return hier
 	end
-	local noetig = math.max(1, math.floor(zahl(cfg().SchichtenNoetig, 1)))
-	return PlayerData.getFortschritt(player, FORTSCHRITT) >= noetig
+	return PlayerData.getFortschritt(player, FREIGABE) >= 1
+end
+
+local function freigabeSetzen(player: Player, frei: boolean)
+	freigeschaltet[player] = frei
+	PlayerData.setFortschritt(player, FREIGABE, if frei then 1 else 0)
 end
 
 local function wagenPos(t: Tour): Vector3?
@@ -417,7 +424,7 @@ local function annehmen(player: Player)
 	if not istFrei(player) then
 		Jobs.meldung(
 			player,
-			"Der Gelee-Express braucht erst Hilfe an der Rampe: Schaff eine Kisten-Schicht (5 Kisten zur Laderampe)!"
+			"Der Gelee-Express ist noch leer: Bring erst 5 Kisten zur Laderampe (Kisten-Schicht), dann kannst Du ausliefern!"
 		)
 		Jobs.klang(player, "Nein")
 		return
@@ -548,6 +555,10 @@ abgeben = function(player: Player, t: Tour, kasten: BasePart)
 	Jobs.klang(player, "KisteAb", t.nr)
 	Jobs.klang(player, "Abgeliefert", lohn)
 	Jobs.meldung(player, string.format("Geliefert! +%d Perlen (%d/%d)", lohn, t.nr, #t.ziele))
+	if t.nr >= #t.ziele then
+		-- Wagen leer: Für die nächste Tour braucht es wieder eine Kisten-Schicht
+		freigabeSetzen(player, false)
+	end
 	t.nr += 1
 	t.legVon = kasten.Position
 	t.legStart = os.clock()
@@ -574,6 +585,11 @@ local function zurueck(player: Player, t: Tour)
 		player,
 		string.format("Tour geschafft! +%d Perlen Rückgabe-Bonus, zusammen %d Perlen.", lohn, t.verdient)
 	)
+	task.delay(3, function()
+		if player.Parent and not touren[player] and not istFrei(player) then
+			Jobs.meldung(player, "Für die nächste Tour erst wieder 5 Kisten zur Laderampe bringen!")
+		end
+	end)
 	beenden(player)
 end
 
@@ -716,15 +732,21 @@ function LieferJob.init(w, r, Glibb)
 		end,
 	})
 
-	-- Geschaffte Kisten-Schicht schaltet den Lieferjob frei (und wird gezählt)
+	-- Geschaffte Kisten-Schicht belädt den Gelee-Express für eine Tour (und wird gezählt)
 	KistenJob.beiSchichtGeschafft(function(player: Player)
 		local vorher = istFrei(player)
-		freigeschaltet[player] = true
+		local ersteSchicht = PlayerData.getFortschritt(player, FORTSCHRITT) == 0
+		freigabeSetzen(player, true)
 		PlayerData.setFortschritt(player, FORTSCHRITT, PlayerData.getFortschritt(player, FORTSCHRITT) + 1)
 		if not vorher then
 			task.wait(2.5)
 			if player.Parent then
-				Jobs.meldung(player, "Neu: Am Gelee-Express vor der Laderampe wartet jetzt der Gelee-Lieferjob!")
+				Jobs.meldung(
+					player,
+					if ersteSchicht
+						then "Neu: Am Gelee-Express vor der Laderampe wartet jetzt der Gelee-Lieferjob!"
+						else "Der Gelee-Express ist beladen: Du kannst eine Liefertour fahren!"
+				)
 				Jobs.klang(player, "Bonus")
 			end
 		end
@@ -770,8 +792,9 @@ LieferJob._intern = {
 	aufpassen = aufpassen,
 	adressenWaehlen = adressenWaehlen,
 	freischalten = function(player: Player)
-		freigeschaltet[player] = true
+		freigabeSetzen(player, true)
 	end,
+	istFrei = istFrei,
 }
 
 return LieferJob
