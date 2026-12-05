@@ -12,6 +12,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -559,6 +560,29 @@ local function aktuellerFahrersitz(): (Model?, VehicleSeat?)
 	return nil, nil
 end
 
+-- Sitzt der eigene Glibb in einem Fahrzeug (als Fahrer oder Mitfahrer)? Dann blenden wir auf diesem
+-- Bildschirm alle Prompts aus, sonst steht "Fahren" oder "Kiste ausladen" mitten über dem Wagen.
+-- Aussteigen geht über den Knopf unten oder Springen; nach dem Aussteigen kommen die Prompts wieder.
+local promptsAus = false
+local function promptsImAuto()
+	local character = spieler.Character
+	local h = character and character:FindFirstChildOfClass("Humanoid")
+	local sitz = h and h.SeatPart
+	local imAuto = false
+	local teil: Instance? = sitz
+	while teil and teil ~= Workspace do
+		if CollectionService:HasTag(teil, TAG) then
+			imAuto = true
+			break
+		end
+		teil = teil.Parent
+	end
+	if imAuto ~= promptsAus then
+		promptsAus = imAuto
+		ProximityPromptService.Enabled = not imAuto
+	end
+end
+
 function Fahren.start()
 	remote = ReplicatedStorage:WaitForChild("Remotes"):FindFirstChild("Fahrzeug") :: RemoteEvent?
 	local ok, fehler = pcall(baueAnzeige)
@@ -595,6 +619,7 @@ function Fahren.start()
 	RunService.RenderStepped:Connect(function(dt)
 		pcall(raederSchritt, dt)
 		pcall(anzeigeSchritt)
+		pcall(promptsImAuto)
 	end)
 
 	UserInputService.InputBegan:Connect(function(eingabe, vomSpiel)
