@@ -1481,7 +1481,8 @@ local function briefkasten(parent, cf: CFrame, x: number, z: number, nr: number)
 		Color = rot,
 	}, parent)
 	kasten:SetAttribute("HausNr", nr)
-	zylinderAchseX(cf * CFrame.new(x, 4.25, z) * QUER_Z, 2.1, 1.5, {
+	-- Deckel 0,1 kürzer als der Kasten: sonst liegen seine Stirnseiten genau auf Vorder- und Rückseite (Flackern)
+	zylinderAchseX(cf * CFrame.new(x, 4.25, z) * QUER_Z, 2.0, 1.5, {
 		Name = "Deckel",
 		Color = rot,
 		CanCollide = false,

@@ -650,10 +650,11 @@ local function briefkasten(fuss: Vector3, blick: Vector3, nr: number, parent: In
 	}, m)
 	kasten:SetAttribute("HausNr", nr)
 	-- runder Deckel und Fähnchen
+	-- Deckel 0,1 kürzer als der Kasten: sonst liegen seine Stirnseiten genau auf Vorder- und Rückseite (Flackern)
 	deko({
 		Name = "Deckel",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(2.6, 2, 2),
+		Size = Vector3.new(2.5, 2, 2),
 		CFrame = cf * CFrame.new(0, 0.75, 0) * CFrame.Angles(0, math.rad(90), 0),
 		Color = FARBE.Briefkasten,
 	}, m)
