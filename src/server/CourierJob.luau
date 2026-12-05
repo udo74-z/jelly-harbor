@@ -261,7 +261,8 @@ local function eintragen(kasten: any): boolean
 	prompt.HoldDuration = 0.2
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	Jobs.jobPrompt(prompt, nil, "Zeitung") -- während der eigenen Zeitungsrunde ausblenden (ZeitungJob.luau)
+	-- während der eigenen Zeitungsrunde und des Gelee-Lieferjobs ausblenden (dort gibt es eigene Prompts)
+	Jobs.jobPrompt(prompt, nil, "Zeitung,Liefer")
 	prompt.Parent = kasten
 	prompt.Triggered:Connect(function(player)
 		abliefern(player, kasten)

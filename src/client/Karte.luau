@@ -199,6 +199,12 @@ local JOB_INFO = {
 		text = "Am Angelsteg Fische angeln und am Fischmarkt verkaufen",
 		lohn = nil :: string?,
 	},
+	Liefer = {
+		titel = "Gelee-Lieferjob",
+		kurz = "Liefern",
+		text = "Nach einer Kisten-Schicht mit dem Gelee-Express 5 Kisten ausliefern",
+		lohn = nil :: string?,
+	},
 	Erz = {
 		titel = "Bergwerk",
 		kurz = "Erz",
@@ -231,6 +237,11 @@ local function ladeJobLohn()
 	if kiste then
 		local bonus = if zahl(C.Kisten, "SchichtBonus") then " + Schicht-Bonus" else ""
 		JOB_INFO.Kisten.lohn = string.format("%d Perlen pro Kiste%s", kiste, bonus)
+	end
+	local liefer = zahl(C.Liefer, "LohnProKiste")
+	if liefer then
+		local bonus = if zahl(C.Liefer, "RueckgabeBonus") then " + Rückgabe-Bonus" else ""
+		JOB_INFO.Liefer.lohn = string.format("ab %d Perlen pro Kiste%s", liefer, bonus)
 	end
 	local beere = zahl(C.Beeren, "LohnProBeere")
 	if beere then

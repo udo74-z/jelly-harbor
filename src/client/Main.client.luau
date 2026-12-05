@@ -29,6 +29,7 @@ local Karte = require(script.Parent.Karte)
 local Leben = require(script.Parent.Leben)
 local LobbyUi = require(script.Parent.LobbyUi)
 local Navi = require(script.Parent.Navi)
+local Lieferdienst = require(script.Parent.Lieferdienst)
 local Schatzsuche = require(script.Parent.Schatzsuche)
 local Leckereien = require(script.Parent.Leckereien)
 local ShopUi = require(script.Parent.ShopUi)
@@ -85,6 +86,8 @@ local SYSTEME = {
 	{ "Rennen", if inLobbyServer then nil else Rennen },
 	{ "JobUhr", if inLobbyServer then nil else JobUhr },
 	{ "Navi", if inLobbyServer then nil else Navi },
+	-- Gelee-Lieferjob: Navigation zur nächsten Adresse startet von selbst
+	{ "Lieferdienst", if inLobbyServer then nil else Lieferdienst },
 	-- Zielkarte für neue Spieler (braucht die Navigation für "Hinführen")
 	{ "Startziele", if inLobbyServer then nil else Startziele },
 	-- Knopf "Nach Hause" (Navigation zum eigenen Grundstück in der Glibbwiese)

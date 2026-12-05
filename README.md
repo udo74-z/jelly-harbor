@@ -33,6 +33,13 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   Gelee-Kiste vor dem Bauch zur Laderampe der großen Halle ("Annahme") und lädt sie dort ab. Eine
   Schicht hat 5 Kisten, für jede gibt es Perlen und am Ende einen Schicht-Bonus. Wer umplumpst, lässt
   die Kiste fallen und kann sie wieder aufheben.
+- **Gelee-Lieferjob** (Wabbel-Werke, frei nach der ersten geschafften Kisten-Schicht): Am rosa
+  Gelee-Express vor Laderampe 2 "Lieferjob annehmen". Daneben steht dann der eigene Lieferwagen mit
+  5 Gelee-Kisten (nur du darfst ihn fahren, E = einsteigen). Das Navi führt zu 5 Adressen (Stadt,
+  Wackelhausen, Beerenhof, Perlenbucht, nie dieselben wie in der letzten Tour). Dort hinten am Wagen
+  "Kiste ausladen" und am Briefkasten "Gelee-Kiste abgeben". Weite Wege bringen mehr. Zum Schluss den
+  Wagen zurück zu den Wabbel-Werken fahren: Rückgabe-Bonus. Steckt der Wagen fest, gibt es am Stand
+  einen neuen ("Neuer Lieferwagen"), die Tour läuft weiter.
 - **Job Beeren-Ernte** (Beerenhof): Am Hofladen "Beeren pflücken". In einem Beerenfeld leuchten dann
   8 reife Beeren nur für dich. Pflück sie in den Bauch (man sieht sie durch das Gelee) und gib sie
   am Hofladen ab. Mit vollem Bauch gibt es einen Bonus. Beim Umplumpsen fliegen ein paar Beeren
@@ -86,7 +93,7 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   `Config.Holz`, `Config.Erz`, `Config.Fisch`).
 - **Fähigkeiten**: Tempo, Sprungkraft und Gummi-Körper in je 5 Stufen, mit Perlen oder Robux.
   Dazu der Speed-Booster (10 Minuten schneller) und der Game Pass "Turbo-Glibb".
-- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die sieben Jobs
+- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die acht Jobs
   haben eigene orange-goldene Abzeichen (siehe *Karte und Navigation*).
 - **Navigation**: Auf der großen Karte einen Job, einen Ort oder irgendeine Stelle anklicken und
   "Hinführen" drücken. Leuchtende Pfeile auf dem Boden zeigen dann den Weg über die Straßen.
@@ -185,8 +192,8 @@ verdecken würde.
 
 - **Jobs auf der Karte:** Bauch-Kurier (📦 an der Post), Kisten-Schicht (🚚 in den Wabbel-Werken),
   Beeren-Ernte (🧺 am Hofladen des Beerenhofs), Zeitungsrunde (📰 am Kiosk in Wackelhausen),
-  Holzfäller (🪓 im Holzfäller-Lager im Wackelwald), Bergwerk (⛏️ am Südfuß des Puddingvulkans) und
-  Angeln (🐟 am Fischmarkt) haben
+  Holzfäller (🪓 im Holzfäller-Lager im Wackelwald), Bergwerk (⛏️ am Südfuß des Puddingvulkans),
+  Angeln (🐟 am Fischmarkt) und Gelee-Lieferjob (🚐 am Gelee-Express in den Wabbel-Werken) haben
   große orange-goldene Abzeichen, die sanft leuchten. Auf der großen Karte stehen "JOB" und der Name
   daneben. Läuft ein Job gerade, hat sein Abzeichen einen grünen Haken ✓. In der Liste rechts (Legende)
   stehen die Jobs ganz oben unter "💼 Jobs", darunter die Orte. Auf schmalen Bildschirmen gibt es dafür
@@ -311,6 +318,7 @@ src/
   server/Jobs.luau              Gemeinsame Job-Helfer: ein Job pro Spieler, Ziel, Meldungen, Klang-Signale
   server/CourierJob.luau        Job Bauch-Kurier
   server/KistenJob.luau         Job Kisten-Schicht (Wabbel-Werke)
+  server/LieferJob.luau         Gelee-Lieferjob mit dem Gelee-Express (Wabbel-Werke)
   server/BeerenJob.luau         Job Beeren-Ernte (Beerenhof)
   server/ZeitungJob.luau        Job Zeitungsrunde (Wackelhausen)
   server/ZeitungPlan.luau       Zeitungsrunde: welche Häuser, in welcher Reihenfolge
@@ -326,6 +334,7 @@ src/
   client/ShopUi.luau            Shop-Fenster
   client/Karte.luau             Minikarte und große Karte, Job-Abzeichen, Ziel wählen, Route zeichnen
   client/Navi.luau              Navigation: Leuchtpfeile, Zielsäule, Zielschild, Randpfeil, Ankunft
+  client/Lieferdienst.luau      Gelee-Lieferjob: Navi zur nächsten Adresse startet von selbst
   client/Wegfinder.luau         Sucht den Weg über Straßen und Gehwege (ohne Roblox, reine Rechnung)
   client/Wackeln.luau           Gelee-Wackeln, Platt-Quetschen, Gesicht
   client/Effekte.luau           Staub, Spritzer, Plopp, Booster-Spur

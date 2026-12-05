@@ -1130,8 +1130,39 @@ local function baueHalle(ordner: Instance)
 			DEKO
 		)
 		schrift(nr, tostring(i), FARBE.SchildBlau)
-		-- Platz für einen Lieferwagen, rückwärts an die Rampe gestellt
-		parkplatz(Vector3.new(x, OBEN, H.z1 + 7 + 10), Vector3.new(0, 0, 1), "Lieferwagen")
+		-- Platz für einen Lieferwagen, rückwärts an die Rampe gestellt. An Laderampe 2 (Tor 3 und 4)
+		-- stellt der Gelee-Lieferjob (LieferJob.luau) selbst Wagen hin: Tor 3 = Job-Stand mit
+		-- "Lieferjob annehmen", Tor 4 = Abholplatz für den fahrbaren Job-Wagen.
+		local stelle = Vector3.new(x, OBEN, H.z1 + 7 + 10)
+		if i == 3 or i == 4 then
+			local marke = block(
+				m,
+				if i == 3 then "LieferwagenStand" else "LieferwagenAbholung",
+				Vector3.new(1, 0.2, 1),
+				CFrame.lookAt(stelle, stelle + Vector3.zAxis),
+				FARBE.Weiss,
+				nil,
+				{ CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1 }
+			)
+			markiere(marke, if i == 3 then "LieferwagenStand" else "LieferwagenAbholung")
+		else
+			parkplatz(stelle, Vector3.new(0, 0, 1), "Lieferwagen")
+		end
+	end
+	-- Zweiter Abholplatz für Job-Wagen (zwei Spieler gleichzeitig): östlich von Laderampe 2.
+	-- Zwischen den Rampen steht die Rohrbrücke, westlich der Halle ist kein Pflaster.
+	for _, x in { 884 } do
+		local stelle = Vector3.new(x, OBEN, H.z1 + 7 + 10)
+		local marke = block(
+			m,
+			"LieferwagenAbholung",
+			Vector3.new(1, 0.2, 1),
+			CFrame.lookAt(stelle, stelle + Vector3.zAxis),
+			FARBE.Weiss,
+			nil,
+			{ CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1 }
+		)
+		markiere(marke, "LieferwagenAbholung")
 	end
 	laderampe(m, 738, 774, H.z1)
 	laderampe(m, 828, 864, H.z1)

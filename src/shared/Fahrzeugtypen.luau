@@ -118,6 +118,87 @@ Fahrzeugtypen.TYPEN = {
 	},
 }
 
+-- Job-Fahrzeug des Gelee-Lieferjobs (Server/LieferJob.luau): der rosa Gelee-Express-Lieferwagen aus
+-- Shared/Fahrzeugmodelle.luau, mit offener Fahrerkabine (ein Glibb-Kopf passt unter kein Dach).
+-- Kein Preis: Man kann ihn nicht kaufen, es gibt ihn nur während des Jobs.
+Fahrzeugtypen.GELEE_EXPRESS_LACK = Color3.fromRGB(255, 150, 170)
+
+local function geleeExpressBauen(cf: CFrame, farbe: Color3?): Model
+	local shared = script.Parent
+	local Fahrzeugmodelle = require(shared:WaitForChild("Fahrzeugmodelle") :: ModuleScript) :: any
+	local model: Model = Fahrzeugmodelle.bauen("Lieferwagen", farbe or Fahrzeugtypen.GELEE_EXPRESS_LACK, cf, nil)
+	local basis = model.PrimaryPart or model:FindFirstChild("Fahrgestell") :: BasePart
+	-- Kabine öffnen: Dach, Scheiben und Säulen weg, dafür eine niedrige Windschutzscheibe
+	for _, kind in model:GetChildren() do
+		if kind:IsA("BasePart") and (kind.Name == "Dach" or kind.Name == "Scheiben" or kind.Name == "Saeule") then
+			kind:Destroy()
+		end
+	end
+	local function teil(name: string, groesse: Vector3, lage: CFrame, farbe: Color3, material: Enum.Material?)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = groesse
+		p.CFrame = basis.CFrame * lage
+		p.Color = farbe
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = model
+		return p
+	end
+	local glas = teil(
+		"Windschutz",
+		Vector3.new(5.2, 1.1, 0.12),
+		CFrame.new(0, 3.85, -4.75) * CFrame.Angles(math.rad(-18), 0, 0),
+		Color3.fromRGB(172, 214, 240),
+		Enum.Material.Glass
+	)
+	glas.Transparency = 0.35
+	teil("Windschutzrahmen", Vector3.new(5.4, 0.18, 0.22), CFrame.new(0, 4.42, -4.6), Color3.fromRGB(255, 250, 240))
+	-- Felgen drehen mit ihrem Rad (Server/Fahrzeuge.luau: Teile "RadVL_..." gehören zum Rad)
+	for _, kind in model:GetChildren() do
+		local ecke = string.match(kind.Name, "^Felge(%u%u)$")
+		if ecke and kind:IsA("BasePart") then
+			kind.Name = "Rad" .. ecke .. "_Felge"
+		end
+	end
+	-- Der Laderaum bleibt fest (sichtbar, mit Kollision); "Karosserie" wird ein unsichtbarer Quader
+	-- unter dem Sitz, der den ganzen Wagen abdeckt (wie bei den Autohaus-Autos)
+	local laderaum = model:FindFirstChild("Karosserie")
+	if laderaum then
+		laderaum.Name = "Laderaum"
+	end
+	local koerper = teil("Karosserie", Vector3.new(6.0, 2.3, 12.4), CFrame.new(0, 2.15, 0), Color3.new(0, 0, 0))
+	koerper.Transparency = 1
+	koerper.CanCollide = true
+	koerper.CanQuery = true
+	koerper.CanTouch = true
+	-- Sitz etwas höher: oben auf der Sitzbank statt in ihr
+	local sitz = basis:FindFirstChild("Fahrersitz")
+	if sitz and sitz:IsA("Attachment") then
+		sitz.CFrame = CFrame.new(-1.3, 4.0, -3.0)
+	end
+	return model
+end
+
+Fahrzeugtypen.TYPEN.GeleeExpress = {
+	name = "Gelee-Express",
+	bauer = geleeExpressBauen,
+	tempo = 44,
+	rueckwaerts = 16,
+	beschleunigung = 20,
+	lenkung = 92,
+	schwebe = 0.05,
+	kante = 1.0,
+	preis = nil, -- Job-Fahrzeug, nicht im Autohaus
+	beschreibung = "Der rosa Lieferwagen der Wabbel-Werke. Schnell und wackelig.",
+}
+
 -- Reihenfolge im Autohaus (günstigstes zuerst)
 Fahrzeugtypen.AUTOHAUS = {
 	"Troepfchen",

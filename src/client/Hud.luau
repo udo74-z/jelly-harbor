@@ -1155,8 +1155,11 @@ local function pruefeJobPrompt(prompt: Instance)
 	if typeof(nurBei) == "string" and nurBei ~= "" then
 		zeigen = art == nurBei
 	end
-	if typeof(nichtBei) == "string" and nichtBei ~= "" and art == nichtBei then
-		zeigen = false
+	-- NichtBeiJob darf mehrere Jobs mit Komma enthalten, z. B. "Zeitung,Liefer"
+	if typeof(nichtBei) == "string" and nichtBei ~= "" and typeof(art) == "string" then
+		if table.find(string.split(nichtBei, ","), art) then
+			zeigen = false
+		end
 	end
 	if prompt.Enabled ~= zeigen then
 		prompt.Enabled = zeigen

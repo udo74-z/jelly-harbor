@@ -57,6 +57,7 @@ local annahme: BasePart? = nil -- Palette auf der Laderampe
 local stapel: { BasePart } = {} -- abgeladene Kisten auf der Palette (älteste zuerst)
 local stapelZahl = 0 -- wie viele Kisten insgesamt abgeladen wurden (für den nächsten Platz)
 local welt
+local beiSchicht: { (Player) -> () } = {} -- Rückrufe für "Schicht geschafft" (KistenJob.beiSchichtGeschafft)
 
 -- Abschnitt: Kleine Helfer -----------------------------------------------------------------------
 
@@ -452,6 +453,10 @@ local function abladen(player: Player, stelle: BasePart)
 			string.format("Schicht geschafft! +%d Perlen (davon %d Schicht-Bonus)", lohn + bonus, bonus)
 		)
 		beenden(player)
+		-- Andere Module (Gelee-Lieferjob) erfahren von der geschafften Schicht
+		for _, fn in beiSchicht do
+			task.spawn(fn, player)
+		end
 		return
 	end
 	PlayerData.addPerlen(player, lohn)
@@ -582,6 +587,12 @@ function KistenJob.init(w, r, Glibb)
 			end
 		end
 	end)
+end
+
+-- Ruft fn(player) auf, sobald ein Spieler eine ganze Kisten-Schicht geschafft hat (LieferJob.luau
+-- schaltet damit den Gelee-Lieferjob frei)
+function KistenJob.beiSchichtGeschafft(fn: (Player) -> ())
+	table.insert(beiSchicht, fn)
 end
 
 return KistenJob

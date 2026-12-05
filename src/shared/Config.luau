@@ -56,6 +56,24 @@ Config.Kisten = {
 	MinZeit = 1, -- Sekunden: so lange dauert ein Weg mindestens (Schutz vor Teleport-Tricks)
 }
 
+-- Job: Gelee-Lieferjob mit dem Gelee-Express (Wabbel-Werke, LieferJob.luau)
+-- Frei nach einer geschafften Kisten-Schicht. Mit dem Lieferwagen 5 Gelee-Kisten an 5 Adressen
+-- bringen (hinten ausladen, zum Briefkasten tragen), dann den Wagen zurückfahren.
+-- Lohn pro Kiste = LohnProKiste + ProStud * Luftlinie vom letzten Halt (weite Wege bringen mehr).
+-- Geschätzt: eine Tour dauert 2 bis 3 Minuten und bringt etwa 200 bis 280 Perlen (etwa 1,5 Perlen/s).
+Config.Liefer = {
+	Kisten = 5, -- so viele Adressen hat eine Tour
+	LohnProKiste = 12, -- Grundlohn pro abgegebener Kiste
+	ProStud = 0.08, -- Extra-Perlen pro Stud Luftlinie vom letzten Halt
+	RueckgabeBonus = 25, -- Extra-Perlen, wenn der Wagen zurück an den Wabbel-Werken ist (plus ProStud)
+	SchichtenNoetig = 1, -- so viele Kisten-Schichten muss man geschafft haben (gespeichert)
+	WagenAbstand = 40, -- Studs: so nah muss der Wagen beim Ausladen am Briefkasten stehen
+	MaxAbstand = 12, -- Studs: so nah muss man beim Abgeben am Briefkasten stehen
+	MinAdressAbstand = 80, -- Studs: so weit liegen zwei Adressen nacheinander mindestens auseinander
+	MaxAdressAbstand = 450, -- und möglichst höchstens so weit
+	Rueckgabe = 24, -- Studs: so nah am Stand oder an einem Abholplatz gilt der Wagen als zurück
+}
+
 -- Job: Beeren-Ernte am Beerenhof
 -- Am Hofladen anfangen, im Beerenfeld die leuchtenden reifen Beeren in den Bauch pflücken und am
 -- Hofladen abgeben. Wer umplumpst, verliert ein paar Beeren (im Feld werden dafür neue reif).

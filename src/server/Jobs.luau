@@ -1,5 +1,5 @@
 -- Gemeinsame Helfer für alle Jobs (Bauch-Kurier, Kisten-Schicht, Beeren-Ernte, Zeitungsrunde, Holzfäller,
--- Bergwerk, Angeln)
+-- Bergwerk, Angeln, Gelee-Lieferjob)
 --
 -- 1. Ein Job pro Spieler: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst nur eine
 --    Warnung. Drückt er innerhalb von 6 Sekunden nochmal, wird der alte Job beendet und der neue
@@ -224,7 +224,8 @@ function Jobs.besitzerPrompt(prompt: ProximityPrompt, player: Player, extraTag: 
 end
 
 -- Prompt, den der Client nur zeigt, solange der Job läuft (nurBei) oder solange er nicht läuft
--- (nichtBei). Der Server prüft trotzdem selbst, ob die Aktion erlaubt ist.
+-- (nichtBei; mehrere Jobs mit Komma: "Zeitung,Liefer"). Der Server prüft trotzdem selbst, ob die
+-- Aktion erlaubt ist.
 function Jobs.jobPrompt(prompt: ProximityPrompt, nurBei: string?, nichtBei: string?)
 	prompt:SetAttribute("NurBeiJob", nurBei)
 	prompt:SetAttribute("NichtBeiJob", nichtBei)

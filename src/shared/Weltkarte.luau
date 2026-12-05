@@ -1586,6 +1586,8 @@ do
 		-- BergbauJob.luau). job = Wert des Spieler-Attributs JobArt, solange dieser Job läuft (die Karte
 		-- zeigt solche Orte als Job-Abzeichen).
 		{ id = "KistenSchicht", name = "Kisten-Schicht", x = 855.6, z = -72, symbol = "🚚", job = "Kisten" },
+		-- Gelee-Lieferjob (LieferJob.luau): Hof vor dem rosa Gelee-Express an Laderampe 2 (Tor 3)
+		{ id = "GeleeExpress", name = "Gelee-Express", x = 837, z = -112, symbol = "🚐", job = "Liefer" },
 		{ id = "BeerenErnte", name = "Beeren-Ernte", x = -616, z = 16.8, symbol = "🧺", job = "Beeren" },
 		-- Zeitungsrunde: Punkt auf dem Kiosk-Vorplatz vor dem Zeitungsständer
 		{ id = "Zeitungsrunde", name = "Zeitungsrunde", x = 378.8, z = -591, symbol = "📰", job = "Zeitung" },
