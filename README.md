@@ -5,10 +5,8 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
 
 ## Was schon drin ist
 
-- **Lobby "Wackelkai"**: Alle landen zuerst an einem Fähranleger auf einer kleinen Sandinsel. Drei
-  Fähren (Erdbeer, Minze, Zitrone) nehmen je bis zu **5 Glibbs** mit. Wer an Bord geht, fährt mit
-  seiner Gruppe in ein **eigenes Spiel** mit der ganzen Welt. Im Stadthafen bringt die
-  "Fähre zum Wackelkai" einen wieder zurück.
+- **Start direkt in der Stadt**: Neue Glibbs bekommen rechts oben eine Zielkarte (erster Job, erste Perlen,
+  erstes Auto). Die frühere Lobby "Wackelkai" mit Fähren ist aus (siehe *Lobby*).
 - **Hafenstadt auf der Insel**: Marktplatz mit Brunnen, Häuser mit Briefkästen, Post, Fischmarkt,
   Leuchtturm mit drehendem Licht, Hafen mit Booten und Bojen, Wabbel-Werkstatt (Shop), Autohaus
   (noch ohne Verkauf).
@@ -155,10 +153,7 @@ Du brauchst: Roblox Studio, [GitHub Desktop](https://desktop.github.com/) und Ro
 3. In Studio: *Plugins* → *Rojo* → **Connect**. Die Skripte erscheinen unter
    `ServerScriptService.Server`, `StarterPlayer.StarterPlayerScripts.Client`, `ReplicatedStorage.Shared`
    und `ReplicatedFirst.Ankunft`.
-4. **Play** drücken. Du landest zuerst in der Lobby am **Wackelkai**. Lauf auf das Deck einer Fähre:
-   Nach dem Countdown (oder mit **Jetzt ablegen**) fährt sie los, und du kommst in der Hafenstadt an.
-   In Studio wird die Fahrt nur nachgespielt, echte Fahrten in ein eigenes Spiel gibt es erst im
-   veröffentlichten Spiel (siehe *Lobby und eigene Spiele*).
+4. **Play** drücken. Du landest direkt in der Hafenstadt.
    Die Stadt steht sofort. Das Festland entsteht in der ersten Minute im Hintergrund
    (Straßen und Orte zuerst, dann das Gelände Stück für Stück, nahe Stücke zuerst, dann die Natur).
    Im Fenster *Output* siehst du Meldungen wie `[Festland] ... fertig nach ... s`.
@@ -221,42 +216,21 @@ verdecken würde.
 - Es gibt immer nur **ein** Ziel. Ein neues Ziel ersetzt das alte. In der Lobby ist alles versteckt
   und geht nach der Fähre weiter.
 
-## Lobby und eigene Spiele
+## Lobby (zurzeit aus)
 
-Es gibt nur **einen** Roblox-Ort, du musst nichts extra einrichten. Was ein Server baut, hängt davon ab,
-wie er gestartet wurde:
+Seit Dezember 2026 ist die Lobby "Wackelkai" mit den Fähren aus (`Config.Lobby.Aktiv = false`): Alle landen
+direkt in der Stadt, und Freunde können jederzeit über *Beitreten* nachkommen. Der Lobby-Code ist noch da;
+mit `Aktiv = true` kommt sie wieder (dann gilt: höchstens `MaxSpieler` Glibbs je eigenem Spiel, in Studio
+wird die Fahrt nur nachgespielt).
 
-| Server | Was dort ist |
-| --- | --- |
-| Öffentlicher Server (dorthin kommt jeder, der das Spiel startet) | Nur die Lobby "Wackelkai" mit den Fähren |
-| Eigener Server einer Fähren-Gruppe | Die ganze Welt, höchstens 5 Glibbs, dazu der Anleger "Fähre zum Wackelkai" im Stadthafen |
-| Roblox Studio (Play) | Welt **und** Lobby, die Fahrt wird nur nachgespielt (in Studio gibt es keine Teleports) |
-
-- Gespeichert wird nur im Spiel, nie in der Lobby. Vor der Rückfahrt zum Wackelkai wird gespeichert.
-  Die Booster-Zeit läuft nur im Spiel ab, in der Lobby bleibt sie stehen.
-- Erst später beim Veröffentlichen wichtig: Die Servergröße (maximale Spielerzahl des Orts, im Creator
-  Dashboard bzw. in Studio unter *Spieleinstellungen* → *Orte*) muss mindestens 5 sein, besser 20 bis 30,
-  damit in der Lobby viele Platz haben. Die eigenen Spiele bleiben trotzdem bei höchstens 5 Glibbs, darum
-  kümmert sich das Spiel selbst. Im *Team Test* von Studio klappen die Fahrten vermutlich nicht.
-- **Mit Freunden spielen:** in der Lobby treffen (über *Beitreten* bei Freunden) und in dieselbe Fähre
-  steigen. In ein Spiel, das schon läuft, kann man nicht nachkommen.
-- Einstellungen in `src/shared/Config.luau` unter `Config.Lobby`:
-
-| Feld | Bedeutung |
-| --- | --- |
-| `Aktiv` | `false` = keine Lobby, alle landen direkt in der Stadt |
-| `InStudio` | `false` = beim Testen in Studio die Lobby überspringen |
-| `MaxSpieler` | so viele Glibbs passen auf eine Fähre und in ein Spiel (5) |
-| `Faehren` | Anzahl der Fähren am Anleger (3, höchstens 4) |
-| `Wartezeit` | Sekunden vom ersten Einsteigen bis zum Ablegen |
-| `WartezeitVoll` | Sekunden bis zum Ablegen, sobald die Fähre voll ist |
-| `FahrtDauer` | so lange ist eine Fähre unterwegs, bevor sie wieder anlegt |
+**Servergröße:** Die Glibbwiese hat 12 Grundstücke. Die maximale Spielerzahl des Orts (Creator Hub bzw.
+Studio *Spieleinstellungen* → *Orte*) darf darum höchstens **12** sein, sonst bekommt der 13. Glibb kein Zuhause.
 
 ## Robux-Artikel (erst später, wenn das Spiel veröffentlicht wird)
 
 Solange in `src/shared/Config.luau` bei `Config.Robux` überall **0** steht, werden Käufe in Studio nur
 **simuliert**: Du kannst alles ausprobieren, ohne echte Robux. Im veröffentlichten Spiel steht dann
-"Dieser Artikel ist noch nicht eingerichtet."
+auf den Robux-Knöpfen "Robux: bald", und gekauft werden kann nichts.
 
 Zum Einrichten auf dem [Creator Dashboard](https://create.roblox.com/dashboard/creations) beim Spiel
 anlegen und die Nummern (IDs) in `Config.Robux` eintragen:
@@ -353,8 +327,18 @@ src/
   first/Ankunft.client.luau     Zeigt den Fahrt-Bildschirm nach der Fahrt weiter, bis das Spiel geladen ist
 ```
 
+## Veröffentlichen
+
+Die Schritt-für-Schritt-Anleitung (privat veröffentlichen, Servergröße, Altersfreigabe, Name, Beschreibung,
+Icon, Vorschaubilder, Robux-Artikel) steht im Dokument
+[Jelly Harbor veröffentlichen: Checkliste](https://claude.ai/artifact/Gmt6weUoVHurKR9M5M8bXb).
+
+- **Speichern:** Jeder Server trägt beim Speichern eine Sitzungs-Marke und einen Speicherstand ein. Wer
+  schnell den Server wechselt, verliert so keine Perlen, und kein Server überschreibt einen neueren Stand.
+
 ## Nächste Schritte
 
-- Fahrbare Autos (die parkenden Autos sind schon dafür vorbereitet) und ein echtes Autohaus
-- Weitere Jobs, z. B. Fischmarkt-Helfer und Leuchtturm-Putzer (die Fenster sind schon markiert)
-- Speichern mit Session-Lock (z. B. ProfileStore), sobald es Handel gibt
+- Spieler-Bindung: tägliche Ziele, Sammelalbum, Freunde-Bonus (Roblox empfiehlt Spiele, zu denen Spieler
+  zurückkommen)
+- Kosmetik für Robux (Kleidung, Autolacke) vor Robux-Fähigkeiten
+- Bei Handel zwischen Spielern: echtes Session-Lock (z. B. ProfileStore)
