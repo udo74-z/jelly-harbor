@@ -7,6 +7,8 @@
 --   * Gelee-See im Krater (rosa, durchsichtig, leuchtet nachts, blubbert)
 --   * Sahne-Rand mit Kirsche, Karamell-Tropfen und Dampfschwaden am Hang
 --   * Rastplatz mit Picknicktisch und Infotafel am Fuß des Vulkans
+--   * Gleitschirm-Start: Holzrampe von der Aussichtsplattform nach außen, mit Torbogen, Windsack und
+--     Schirm-Gestell (fliegen lässt Gleitschirm.luau, Tag "Gleitschirmstart")
 --
 -- Die Treppe wird beim Bauen aus dem Gelände (Weltkarte.hoehe) berechnet: Jede Stufe liegt so,
 -- dass der Hang darunter mindestens KLAR Studs tiefer ist. So schneidet nie Gelände durch die Treppe.
@@ -40,6 +42,13 @@ local MAX_DR = 0.9 -- so viel darf sich der Abstand zur Kratermitte pro Stufe ä
 local PLATTFORM_RADIUS = 11
 local PLATTFORM_MITTE_R = 93 -- Abstand der Plattform-Mitte zur Kratermitte (Kraterrand: 92)
 local PLATTFORM_UEBER_RAND = 1.45 -- Plattform-Oberkante über der höchsten Stelle des Rands
+
+-- Gleitschirm-Startrampe: zeigt von der Plattform nach außen, um RAMPE_WINKEL zur Seite der Gipfelhütte
+-- gedreht (dort ist zwischen Bank und Hütte Platz, und die Richtung zeigt grob zur Stadt)
+local RAMPE_WINKEL = 35 -- Grad zwischen "gerade nach außen" und der Rampe
+local RAMPE_LAENGE = 12 -- ab dem Plattform-Rand
+local RAMPE_BREITE = 6
+local RAMPE_ABFALL = 1.2 -- so viel tiefer liegt die Startkante als die Plattform
 
 -- Parkplatz im Rahmen des Straßenendes: a = vorwärts (Fahrtrichtung), b = nach außen (talwärts)
 local PARK_A0, PARK_A1 = -0.5, 26
@@ -280,6 +289,11 @@ local function flach(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- waagrecht quer zu einer Richtung (90 Grad gedreht)
+local function quer(richtung: Vector3): Vector3
+	return Vector3.new(-richtung.Z, 0, richtung.X)
+end
+
 -- Punkt auf dem Kreis um die Kratermitte (Winkel im Bogenmaß, wie atan2(z, x))
 local function umKrater(winkel: number, r: number, y: number?): Vector3
 	return Vector3.new(V.x + math.cos(winkel) * r, y or 0, V.z + math.sin(winkel) * r)
@@ -478,6 +492,22 @@ function Puddingvulkan.plan()
 	local stegMitte = letzter + stegRichtung * (stegLaenge / 2)
 	local stegHoch, stegTief = bodenSpanne(stegMitte, stegRichtung, stegLaenge, TREPPE_BREITE, 1.1)
 
+	-- Gleitschirm-Rampe: Seite der Gipfelhütte wie in bauPlattform (die Hütte steht weg vom Eingang)
+	local C = bestePlattform.mitte
+	local innen = flach(Vector3.new(V.x, 0, V.z) - C).Unit
+	local tangente = quer(innen)
+	local seite = if (-stegRichtung):Dot(tangente) > 0 then -1 else 1
+	local w = math.rad(RAMPE_WINKEL)
+	local rampeRichtung = (-innen * math.cos(w) + tangente * (seite * math.sin(w))).Unit
+	local rampeStart = C + rampeRichtung * (PLATTFORM_RADIUS - 1) -- greift 1 Stud in die Plattform
+	local rampeSpitze = C + rampeRichtung * (PLATTFORM_RADIUS + RAMPE_LAENGE)
+	-- 0,03 tiefer als die Plattform, damit sich die Flächen im überlappenden Stück nicht flackernd decken
+	rampeStart = Vector3.new(rampeStart.X, plattformOben - 0.03, rampeStart.Z)
+	rampeSpitze = Vector3.new(rampeSpitze.X, plattformOben - RAMPE_ABFALL, rampeSpitze.Z)
+	local rampeMitte = (rampeStart + rampeSpitze) / 2
+	local rampeHoch, rampeTief =
+		bodenSpanne(rampeMitte, rampeRichtung, flach(rampeSpitze - rampeStart).Magnitude, RAMPE_BREITE, 1)
+
 	planCache = {
 		ende = ende,
 		T = T,
@@ -508,6 +538,14 @@ function Puddingvulkan.plan()
 			winkel = bestePlattform.winkel,
 			oben = plattformOben,
 			radius = PLATTFORM_RADIUS,
+		},
+		rampe = {
+			richtung = rampeRichtung, -- waagrecht, von der Plattform weg (Startrichtung)
+			start = rampeStart, -- Mitte der Oberkante am Plattform-Ende
+			spitze = rampeSpitze, -- Mitte der Startkante
+			breite = RAMPE_BREITE,
+			bodenHoch = rampeHoch,
+			bodenTief = rampeTief,
 		},
 	}
 	return planCache
@@ -729,11 +767,6 @@ end
 ----------------------------------------------------------------------
 -- Gipfeltreppe
 ----------------------------------------------------------------------
-
--- senkrecht zur Laufrichtung (waagrecht, nach links)
-local function quer(richtung: Vector3): Vector3
-	return Vector3.new(-richtung.Z, 0, richtung.X)
-end
 
 -- Geländerpfosten mit Kopf; liefert den Punkt, an dem der Handlauf ansetzt
 local function pfosten(fuss: Vector3, hoehe: number, parent: Instance, mitKnauf: boolean): Vector3
@@ -1095,22 +1128,45 @@ local function bauPlattform(plan, parent: Instance)
 		end
 	end
 
-	-- Geländer rundherum, mit Öffnung zum Steg
+	-- Geländer rundherum, mit Öffnung zum Steg und (falls geplant) zur Gleitschirm-Rampe
 	do
 		local gelaender = modell("Gelaender", m)
+		-- ein Geländerbogen von Winkel w0 bis w1, mit Knauf an beiden Enden
+		local function bogenStueck(w0: number, w1: number)
+			local n = math.max(1, math.ceil(math.deg(w1 - w0) / 18))
+			local vorher = nil
+			for i = 0, n do
+				local w = w0 + (w1 - w0) * i / n
+				local fuss = Vector3.new(C.X + math.cos(w) * (R - 0.35), oben, C.Z + math.sin(w) * (R - 0.35))
+				local kopf = pfosten(fuss, GELAENDER_HOEHE, gelaender, i == 0 or i == n)
+				if vorher then
+					handlauf(vorher, kopf, GELAENDER_HOEHE, gelaender)
+				end
+				vorher = kopf
+			end
+		end
 		local wEingang = math.atan2(eingang.Z, eingang.X)
 		local luecke = math.asin(math.min((TREPPE_BREITE / 2 + 0.6) / (R - 0.35), 0.99))
-		local bogen = math.pi * 2 - 2 * luecke
-		local n = math.ceil(math.deg(bogen) / 18)
-		local vorher = nil
-		for i = 0, n do
-			local w = wEingang + luecke + bogen * i / n
-			local fuss = Vector3.new(C.X + math.cos(w) * (R - 0.35), oben, C.Z + math.sin(w) * (R - 0.35))
-			local kopf = pfosten(fuss, GELAENDER_HOEHE, gelaender, i == 0 or i == n)
-			if vorher then
-				handlauf(vorher, kopf, GELAENDER_HOEHE, gelaender)
+		local w0, w1 = wEingang + luecke, wEingang + math.pi * 2 - luecke
+		local rampe = plan.rampe
+		if rampe then
+			-- Lücke für die Rampe: Pfosten knapp außerhalb ihrer Seitenkanten
+			local wRampe = math.atan2(rampe.richtung.Z, rampe.richtung.X)
+			while wRampe < w0 do
+				wRampe += math.pi * 2
 			end
-			vorher = kopf
+			while wRampe > w0 + math.pi * 2 do
+				wRampe -= math.pi * 2
+			end
+			local lR = math.asin(math.min((rampe.breite / 2 + 0.3) / (R - 0.35), 0.99))
+			if wRampe - lR > w0 + 0.05 and wRampe + lR < w1 - 0.05 then
+				bogenStueck(w0, wRampe - lR)
+				bogenStueck(wRampe + lR, w1)
+			else
+				bogenStueck(w0, w1)
+			end
+		else
+			bogenStueck(w0, w1)
 		end
 	end
 
@@ -1162,6 +1218,187 @@ local function bauPlattform(plan, parent: Instance)
 	end
 
 	hindernis(C.X, C.Z, R + 2)
+end
+
+----------------------------------------------------------------------
+-- Gleitschirm-Start (Rampe an der Aussichtsplattform)
+----------------------------------------------------------------------
+
+local SCHIRM_FARBEN = {
+	Color3.fromRGB(255, 120, 170),
+	Color3.fromRGB(255, 200, 90),
+	Color3.fromRGB(120, 200, 255),
+	Color3.fromRGB(150, 225, 140),
+}
+
+-- Holzrampe von der Plattform nach außen. Das Fliegen macht Gleitschirm.luau: Es sucht das Modell über den
+-- Tag "Gleitschirmstart", hängt den Prompt an das Teil "Verleih" und startet an der Startkante
+-- (Attribute StartPunkt = Mitte der Startkante, Oberkante; Richtung = waagrechte Startrichtung).
+local function bauStartrampe(plan, parent: Instance)
+	local r = plan.rampe
+	local m = modell("Gleitschirmstart", parent)
+	local d = r.richtung
+	local q = quer(d)
+	local B = r.breite
+	local laenge = flach(r.spitze - r.start).Magnitude
+	local function oberkante(s: number): number
+		return r.start.Y + (r.spitze.Y - r.start.Y) * (s / laenge)
+	end
+	local function punkt(s: number, b: number): Vector3
+		local p = r.start + d * s + q * b
+		return Vector3.new(p.X, oberkante(s), p.Z)
+	end
+
+	-- Rampe (leicht abschüssig) mit bunter Startkante
+	local schraeg = (r.spitze - r.start).Unit
+	local mitteOben = (r.start + r.spitze) / 2
+	local cf = CFrame.lookAt(mitteOben, mitteOben + schraeg)
+	teil({
+		Name = "Rampe",
+		Size = Vector3.new(B, 0.6, (r.spitze - r.start).Magnitude),
+		CFrame = cf * CFrame.new(0, -0.3, 0),
+		Color = FARBE.HolzHell,
+		Material = Enum.Material.WoodPlanks,
+	}, m)
+	for i = 1, 4 do
+		local s = laenge - 0.4
+		local b = (i - 2.5) * (B / 4)
+		deko({
+			Name = "Startkante",
+			Size = Vector3.new(B / 4, 0.06, 0.7),
+			CFrame = CFrame.lookAt(punkt(s, b), punkt(s, b) + schraeg) * CFrame.new(0, 0.03, 0),
+			Color = SCHIRM_FARBEN[i],
+		}, m)
+	end
+
+	-- Stelzen bis in den Hang, mit Querbalken
+	for _, s in { 2.5, 7, laenge - 0.8 } do
+		local paar = {}
+		for _, seite in { -1, 1 } do
+			local p = punkt(s, seite * (B / 2 - 0.5))
+			local unten = boden(p.X, p.Z) - 1.5
+			local o = p.Y - 0.6
+			if o - unten > 0.4 then
+				zylinder(Vector3.new(p.X, (o + unten) / 2, p.Z), o - unten, 1.1, {
+					Name = "Stelze",
+					Color = FARBE.Holz,
+					Material = Enum.Material.Wood,
+				}, m)
+				table.insert(paar, Vector3.new(p.X, o - 1.2, p.Z))
+			end
+		end
+		if #paar == 2 then
+			stab(paar[1], paar[2], 0.5, { Name = "Querbalken", Color = FARBE.Holz, Material = Enum.Material.Wood }, m)
+		end
+	end
+
+	-- Geländer an beiden Seiten; vorne an der Startkante bleibt es offen
+	local gelaender = modell("Gelaender", m)
+	for _, seite in { -1, 1 } do
+		local vorher = nil
+		local n = 4
+		for i = 0, n do
+			local s = 1.3 + (laenge - 2.2) * i / n
+			local kopf = pfosten(punkt(s, seite * (B / 2 - 0.25)), GELAENDER_HOEHE, gelaender, i == 0 or i == n)
+			if vorher then
+				handlauf(vorher, kopf, GELAENDER_HOEHE, gelaender)
+			end
+			vorher = kopf
+		end
+	end
+
+	-- Torbogen mit Schild über dem Anfang der Rampe
+	do
+		local s = 2.2
+		local hoehe = 8
+		local fussL, fussR = punkt(s, -(B / 2 + 0.45)), punkt(s, B / 2 + 0.45)
+		for _, fuss in { fussL, fussR } do
+			zylinder(fuss + Vector3.new(0, hoehe / 2, 0), hoehe, 0.6, { Name = "Torpfosten", Color = FARBE.Holz }, m)
+			kugel(
+				fuss + Vector3.new(0, hoehe + 0.3, 0),
+				0.9,
+				{ Name = "Knauf", Color = FARBE.Gelaender, CanCollide = false },
+				m
+			)
+		end
+		local mitte = (fussL + fussR) / 2 + Vector3.new(0, hoehe - 1.3, 0)
+		local schildCf = CFrame.fromMatrix(mitte, q, OBEN) -- Vorderseite (-Z) zeigt zur Plattform
+		if schildCf.LookVector:Dot(d) > 0 then
+			schildCf = CFrame.fromMatrix(mitte, -q, OBEN)
+		end
+		local schild = teil({
+			Name = "Schild",
+			Size = Vector3.new(B + 0.6, 2.2, 0.3),
+			CFrame = schildCf,
+			Color = FARBE.Creme,
+			CanCollide = false,
+		}, m)
+		local preis = 100
+		pcall(function()
+			local Config = require(ReplicatedStorage.Shared.Config)
+			preis = Config.Gleitschirm.Preis
+		end)
+		schrift(
+			schild,
+			"🪂 Gleitschirm-Start\n" .. tostring(preis) .. " Perlen",
+			FARBE.SchildBlau,
+			Enum.NormalId.Front
+		)
+		schrift(schild, "Guten Flug! 🪂", FARBE.SchildBlau, Enum.NormalId.Back)
+		satteldach(schildCf * CFrame.new(0, 1.35, 0), B + 1.4, 1.2, 0.7, FARBE.Dach, m)
+	end
+
+	-- Unsichtbarer Halter für den Prompt "Gleitschirm leihen" (Gleitschirm.luau hängt ihn an)
+	local verleih = deko({
+		Name = "Verleih",
+		Size = Vector3.new(1, 1, 1),
+		CFrame = CFrame.new(punkt(3.5, 0) + Vector3.new(0, 2.5, 0)),
+		Transparency = 1,
+		CastShadow = false,
+	}, m)
+	verleih:SetAttribute("Gleitschirm", true)
+
+	-- Zusammengerollte Schirme außen am Geländer (nur Deko)
+	for i = 1, 3 do
+		local s = 4.2 + (i - 1) * 1.6
+		local fuss = punkt(s, -(B / 2 + 0.45))
+		local a = fuss + Vector3.new(0, 1.6, 0) + d * 0.55
+		local b = fuss + Vector3.new(0, 1.6, 0) - d * 0.55
+		local rolle = stab(a, b, 0.9, { Name = "Schirmrolle", Color = SCHIRM_FARBEN[i] }, m)
+		if rolle then
+			rolle.CanCollide = false
+			rolle.CanQuery = false
+		end
+	end
+
+	-- Windsack an der Startkante: zeigt zur Plattform (Gegenwind von vorne, wie es zum Starten sein soll)
+	do
+		local fuss = punkt(laenge - 0.5, B / 2 + 0.6)
+		local unten = boden(fuss.X, fuss.Z) - 1
+		local spitze = fuss.Y + 9
+		zylinder(Vector3.new(fuss.X, (spitze + unten) / 2, fuss.Z), spitze - unten, 0.35, {
+			Name = "Windsackmast",
+			Color = FARBE.Metall,
+		}, m)
+		local start = Vector3.new(fuss.X, spitze - 0.4, fuss.Z)
+		local stuecke =
+			{ { 1.5, Color3.fromRGB(255, 120, 60) }, { 1.2, FARBE.Weiss }, { 0.9, Color3.fromRGB(255, 120, 60) } }
+		for i, st in stuecke do
+			local a = start - d * ((i - 1) * 1.1) - Vector3.new(0, (i - 1) * 0.15, 0)
+			local b = a - d * 1.1 - Vector3.new(0, 0.15, 0)
+			local p = stab(a, b, st[1], { Name = "Windsack", Color = st[2] }, m)
+			if p then
+				p.CanCollide = false
+				p.CanQuery = false
+			end
+		end
+	end
+
+	m:SetAttribute("StartPunkt", r.spitze)
+	m:SetAttribute("Richtung", d)
+	markiere(m, "Gleitschirmstart")
+	local mitte = (r.start + r.spitze) / 2
+	hindernis(mitte.X, mitte.Z, laenge / 2 + 2)
 end
 
 ----------------------------------------------------------------------
@@ -1693,6 +1930,9 @@ function Puddingvulkan.bauen(ordner: Instance)
 		end)
 		sicher("Plattform", function()
 			bauPlattform(plan, zone)
+		end)
+		sicher("Gleitschirm-Start", function()
+			bauStartrampe(plan, zone)
 		end)
 	end
 	sicher("Gelee-See", function()

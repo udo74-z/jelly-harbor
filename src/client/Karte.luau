@@ -2751,6 +2751,12 @@ function Wahl.ausOrt(ort: any): any
 		a.zeile = "Treppe hoch zum Kraterrand"
 		return a
 	end
+	if ort.id == "Gleitschirm" and typeof(ort.navi) == "Vector3" then
+		-- Die Rampe liegt oben an der Aussichtsplattform: hingeführt wird bis zum Parkplatz, dann die Treppe hoch
+		a.naviX, a.naviZ = ort.navi.X, ort.navi.Z
+		a.zeile = "Treppe hoch, dann an der Plattform zur Rampe"
+		return a
+	end
 	-- Gebiet des Ortes (der Hafen liegt auf dem Steg vor der Stadtinsel: dann die Zone daneben).
 	-- Ob Wasser unter der Ortsmarke steht, zählt nicht: Hafen und Baumhausdorf (Teich) erreicht man
 	-- zu Fuß, Navi führt dorthin über Steg bzw. Scheibenweg.

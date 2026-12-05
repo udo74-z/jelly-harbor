@@ -1,7 +1,7 @@
 -- Startpunkt auf dem Client: Klänge, Startmusik, Anzeige, Shop, Navigation, Karte, Wackeln, Effekte, Kamera, Stimmung,
 -- Leben, drehende Teile (Riesenrad, Karussell, Windräder), Lobby-Anzeige (Fähren), Zeitungsrunde,
 -- Holzfäller-Effekte, Inselboot, Schatzsuche, Cocktailbar/Eisdiele, Mitfahren (Riesenrad, Karussell),
--- Autos (Fahren, Autohaus), Rennbahn und Umfallen.
+-- Gleitschirm, Autos (Fahren, Autohaus), Rennbahn und Umfallen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +16,7 @@ local Bergbau = require(script.Parent.Bergbau)
 local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
 local Fahren = require(script.Parent.Fahren)
+local Gleitschirm = require(script.Parent.Gleitschirm)
 local Holzfaeller = require(script.Parent.Holzfaeller)
 local Inselboot = require(script.Parent.Inselboot)
 local Mitfahren = require(script.Parent.Mitfahren)
@@ -73,6 +74,7 @@ local SYSTEME = {
 	{ "Tastenpfad", if inLobbyServer then nil else Tastenpfad },
 	{ "Inselboot", if inLobbyServer then nil else Inselboot },
 	{ "Mitfahren", if inLobbyServer then nil else Mitfahren },
+	{ "Gleitschirm", if inLobbyServer then nil else Gleitschirm },
 	{ "Schatzsuche", if inLobbyServer then nil else Schatzsuche },
 	{ "Leckereien", if inLobbyServer then nil else Leckereien },
 	-- Fahrbare Autos und das Autohaus (Infokarte, "Meine Autos")

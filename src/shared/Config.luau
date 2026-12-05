@@ -262,6 +262,19 @@ Config.Musik = {
 -- Ein kompletter Tag (Tag und Nacht) dauert so viele Sekunden
 Config.TagLaenge = 20 * 60
 
+-- Gleitschirm-Start auf dem Puddingvulkan (Gleitschirm.luau, Rampe in Zonen/Puddingvulkan.luau, Fliegen im
+-- Client Gleitschirm.luau): An der Rampe einen Schirm leihen, dann gleitet der Glibb von der Startkante ins Tal.
+-- Gelenkt wird wie beim Laufen (Stick am Handy, W A S D oder Pfeiltasten am PC): Der Schirm dreht sich langsam
+-- in die gedrückte Richtung. Ohne Eingabe fliegt er geradeaus. Landen kann man überall: Der Flug endet, sobald
+-- der Boden oder das Wasser nah ist oder man irgendwo anstößt.
+Config.Gleitschirm = {
+	Preis = 100, -- Perlen pro Flug (abgezogen erst, wenn der Flug wirklich startet)
+	Tempo = 36, -- Studs/s vorwärts (Laufen: 16)
+	Sinken = 7, -- Studs/s nach unten: vom Gipfel etwa 30 Sekunden und 1000 Studs weit (bis zur Stadt)
+	Drehen = 70, -- Grad pro Sekunde, so schnell dreht der Schirm höchstens
+	MaxFlug = 150, -- Sekunden: spätestens dann endet ein Flug (Sicherung)
+}
+
 -- Schatzsuche auf den Inseln (Schatzsuche.luau): Mit dem Inselboot vom Hafen zu den Inseln fahren, dort mit dem
 -- Metalldetektor suchen. Je näher man einem versteckten Schatz kommt, desto schneller piept er. Steht man direkt
 -- darüber, taucht eine Schatzkiste aus dem Sand auf. Jeder Glibb hat auf jeder Insel seine eigenen Schätze.

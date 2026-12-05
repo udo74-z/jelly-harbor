@@ -1534,6 +1534,10 @@ do
 		{ id = "Fischmarkt", name = "Fischmarkt", x = -86, z = 186, symbol = "🐟", job = "Fisch" },
 		{ id = "Wackelhausen", name = "Wackelhausen", x = 340, z = -570, symbol = "🏡" },
 		{ id = "Vulkangipfel", name = "Puddingvulkan", x = V.x, z = V.z, symbol = "🌋" },
+		-- Gleitschirm-Start: Rampe an der Aussichtsplattform auf dem Kraterrand (Zonen/Puddingvulkan.luau rechnet
+		-- die genaue Lage, das hier ist die Mitte der Rampe). Hingeführt wird wie zum Gipfel bis zum Parkplatz am
+		-- Ende der Vulkanstraße, von dort geht es die Treppe hoch.
+		{ id = "Gleitschirm", name = "Gleitschirm-Start", x = 76, z = -998, symbol = "🪂", navi = V.strassenEnde },
 		{ id = "Baumhausdorf", name = "Baumhausdorf", x = -575, z = -665, symbol = "🌲" },
 		{ id = "WabbelWerke", name = "Wabbel-Werke", x = 770, z = -95, symbol = "🏭" },
 		{ id = "Beerenhof", name = "Beerenhof", x = -725, z = -95, symbol = "🍓" },
