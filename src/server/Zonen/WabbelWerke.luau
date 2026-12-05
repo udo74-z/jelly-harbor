@@ -12,7 +12,9 @@
 -- API: WabbelWerke.bauen(ordner: Folder) -> ZonenErgebnis (siehe welt-spec.md)
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 
@@ -457,6 +459,63 @@ end
 -- Zaun, Tor, Schranke und Pförtnerhaus
 ----------------------------------------------------------------------
 
+-- Schranke öffnet sich, sobald ein Glibb (zu Fuß oder im Fahrzeug) im Bereich davor oder dahinter
+-- ist, und schließt sich 2 Sekunden nachdem der Letzte weg ist. Der Arm hat keine Kollision, er kann
+-- also niemanden einklemmen oder wegschieben; er dreht sich nur am Pfosten nach oben.
+local SCHRANKE_OFFEN = math.rad(-85) -- Arm zeigt fast senkrecht nach oben
+local SCHRANKE_TEMPO = math.rad(150) -- Grad pro Sekunde
+local SCHRANKE_NACHLAUF = 2
+
+local function schrankeBewegen(drehpunkt: CFrame, armTeile: { { teil: BasePart, versatz: CFrame } }, bereich)
+	local winkel = 0
+	local zuletztDa = -math.huge
+	local pruefZeit = 0
+	local function jemandDa(): boolean
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local wurzel = character and character:FindFirstChild("HumanoidRootPart")
+			if wurzel and wurzel:IsA("BasePart") then
+				local pos = wurzel.Position
+				if
+					pos.X >= bereich.x0
+					and pos.X <= bereich.x1
+					and pos.Z >= bereich.z0
+					and pos.Z <= bereich.z1
+					and math.abs(pos.Y - bereich.y) < 15
+				then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	RunService.Heartbeat:Connect(function(dt)
+		local jetzt = os.clock()
+		if jetzt - pruefZeit > 0.15 then
+			pruefZeit = jetzt
+			if jemandDa() then
+				zuletztDa = jetzt
+			end
+		end
+		local ziel = if jetzt - zuletztDa < SCHRANKE_NACHLAUF then SCHRANKE_OFFEN else 0
+		if winkel == ziel then
+			return
+		end
+		local schritt = SCHRANKE_TEMPO * dt
+		if math.abs(ziel - winkel) <= schritt then
+			winkel = ziel
+		elseif ziel < winkel then
+			winkel -= schritt
+		else
+			winkel += schritt
+		end
+		local dreh = drehpunkt * CFrame.Angles(winkel, 0, 0)
+		for _, a in armTeile do
+			a.teil.CFrame = dreh * a.versatz
+		end
+	end)
+end
+
 -- Zaun von a nach b (Boden-Punkte, nur X/Z zählen): Pfosten mit Kugel, zwei Holme, Gitterfeld
 local function zaunStueck(m: Instance, ax: number, az: number, bx: number, bz: number)
 	local laenge = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
@@ -547,7 +606,7 @@ local function baueTor(ordner: Instance)
 		kugel(m, "Pupille", 0.6, kopf + Vector3.new(-2.25, 0.6, dz), FARBE.Dunkel, nil, DEKO)
 	end
 
-	-- Schranke: Pfosten nördlich der Straße, Arm quer über die Fahrbahn (ohne Kollision)
+	-- Schranke: Pfosten nördlich der Straße, Arm quer über die Fahrbahn (ohne Kollision), öffnet sich von selbst
 	local S = PLAN.Strasse
 	local px, pz = x + 4, S.z0 - 2
 	local py = boden(px, pz) - 0.4
@@ -556,18 +615,30 @@ local function baueTor(ordner: Instance)
 	block(m, "Schrankenband", Vector3.new(1.5, 0.5, 1.5), CFrame.new(px, py + 3, pz), FARBE.Rot, nil, DEKO)
 	local armL = (S.z1 + 1) - pz
 	local stuecke = 6
+	local arm = modell("Schrankenarm", m)
+	local drehpunkt = CFrame.new(px, armY, pz)
+	local armTeile: { { teil: BasePart, versatz: CFrame } } = {}
 	for i = 0, stuecke - 1 do
 		local z = pz + (i + 0.5) * armL / stuecke
-		block(
-			m,
+		local cf = CFrame.new(px, armY, z)
+		local teil = block(
+			arm,
 			"Schrankenarm",
 			Vector3.new(0.35, 0.45, armL / stuecke),
-			CFrame.new(px, armY, z),
+			cf,
 			if i % 2 == 0 then FARBE.Rot else FARBE.Weiss,
 			nil,
 			DEKO
 		)
+		table.insert(armTeile, { teil = teil, versatz = drehpunkt:ToObjectSpace(cf) })
 	end
+	schrankeBewegen(drehpunkt, armTeile, {
+		x0 = px - 16,
+		x1 = px + 16,
+		z0 = pz - 3,
+		z1 = S.z1 + 4,
+		y = armY,
+	})
 	local sy = boden(px, S.z1 + 1) - 0.3
 	block(
 		m,
