@@ -470,6 +470,44 @@ REZEPTE.LeertasteKlick = {
 	dauer = 1,
 }
 
+------------------------------------------------ Angeln am Fischmarkt (FischJob.luau)
+-- Angel auswerfen: Schwung durch die Luft, dann plumpst der Schwimmer ins Wasser
+REZEPTE.AngelWurf = {
+	datei = "swoosh.wav",
+	laut = 0.22,
+	tempo = { 1.05, 1.12 },
+	abstand = 0.4,
+	ort = "Figur",
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.35, tempo = 1.4, laut = 0.8, datei = "kerplunk.wav" } },
+	dauer = 2,
+}
+-- Biss: der Schwimmer taucht zweimal schnell unter (gut hörbar, damit man rechtzeitig einholt)
+REZEPTE.AngelBiss = {
+	datei = "kerplunk.wav",
+	laut = 0.34,
+	tempo = { 1.5, 1.6 },
+	abstand = 0.5,
+	ort = "Oberflaeche",
+	folge = {
+		{ nach = 0, tempo = 1 },
+		{ nach = 0.16, tempo = 1.25 },
+		{ nach = 0.3, tempo = 1, laut = 0.7, datei = "electronicpingshort.wav" },
+	},
+	dauer = 2,
+}
+-- Fisch gefangen: Platsch aus dem Wasser und Schlupp in den Bauch (wird mit jedem Fisch etwas höher)
+REZEPTE.FischRein = {
+	datei = "splat.wav",
+	laut = 0.3,
+	tempo = { 1.2, 1.3 },
+	abstand = 0.3,
+	ort = "Figur",
+	proWert = 0.05,
+	wertMax = 5,
+	folge = { { nach = 0, tempo = 1 }, { nach = 0.4, tempo = 1.5, laut = 0.6, datei = "rubber band.mp3" } },
+	dauer = 2,
+}
+
 ------------------------------------------------ Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
 -- Bootsglocke am Anleger ("Boot rufen"): zweimal die Schiffsglocke
 REZEPTE.Klingel = {
@@ -547,6 +585,10 @@ local SERVER_KLAENGE = {
 	HackeAuf = true,
 	-- Ende einer Runde mit Countdown (Jobs.uhrStarten)
 	ZeitUm = true,
+	-- Angeln am Fischmarkt (FischJob.luau)
+	AngelWurf = true,
+	AngelBiss = true,
+	FischRein = true,
 	-- Inselboot und Schatzsuche (Inselboot.luau, Schatzsuche.luau)
 	Klingel = true,
 	SchatzAuf = true,

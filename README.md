@@ -64,6 +64,12 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   Spitzhacke mit Perlen. Ist die Zeit um, gibt es die Bilanz und für einen neuen Rekord einen Bonus; Erz,
   das noch im Bauch ist, zählt nicht. Ist die Lore voll, rollt sie zum Auskippen hinaus. Wer umplumpst,
   verliert einen Brocken. Leere Adern wachsen nach.
+- **Job Angeln** (Fischmarkt): An der Theke des Fischmarkts "Angel holen". Hinter dem Markt führt ein
+  Angelsteg aufs Meer mit 4 Angelplätzen. Dort "Angel auswerfen" und warten, bis der Schwimmer untertaucht
+  und ein "!" erscheint: Dann schnell "Einholen" (zu früh verscheucht den Fisch, zu spät ist er weg). Der
+  Fisch springt in den Bauch. Glibbsardine 10, Wackelbarsch 14, Puddingforelle 20 und der seltene Goldene
+  Gelee-Karpfen 50 Perlen; 5 Fische passen in den Bauch, voller Bauch = 20 Perlen Bonus. Verkauft wird an
+  der Theke (`Config.Fisch`). Wer umplumpst, verliert einen Fisch.
 - **Die Kristallhöhle**: Am Ende des Erzgangs liegt die **Vorhalle** mit ein paar Kristallen. In ihrer
   Nordwand ist ein **Durchbruch** mit Schild. Dahinter windet sich ein enger Felsgang, und dann öffnet sich
   der **Glitzerdom**: eine riesige Höhle voller leuchtender Kristalle in Rosa, Cyan, Violett und Minze, mit
@@ -77,10 +83,10 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
 - **Ein Job auf einmal**: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst eine
   Warnung. Innerhalb von 6 Sekunden nochmal drücken wechselt den Job. Alle Löhne stehen in
   `src/shared/Config.luau` (`Config.Kurier`, `Config.Kisten`, `Config.Beeren`, `Config.Zeitung`,
-  `Config.Holz`, `Config.Erz`).
+  `Config.Holz`, `Config.Erz`, `Config.Fisch`).
 - **Fähigkeiten**: Tempo, Sprungkraft und Gummi-Körper in je 5 Stufen, mit Perlen oder Robux.
   Dazu der Speed-Booster (10 Minuten schneller) und der Game Pass "Turbo-Glibb".
-- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die sechs Jobs
+- **Karte**: Minikarte und große Karte mit allen Orten und dem aktuellen Job-Ziel. Die sieben Jobs
   haben eigene orange-goldene Abzeichen (siehe *Karte und Navigation*).
 - **Navigation**: Auf der großen Karte einen Job, einen Ort oder irgendeine Stelle anklicken und
   "Hinführen" drücken. Leuchtende Pfeile auf dem Boden zeigen dann den Weg über die Straßen.
@@ -162,7 +168,7 @@ Studio. Eigene Bauten in Studio außerhalb des Ordners `Welt` bleiben erhalten.
 | Taste | Aktion |
 | --- | --- |
 | WASD / Leertaste | Laufen / Springen |
-| E | Job annehmen, Paket abliefern oder aufheben, Kiste nehmen, abladen oder aufheben, Beeren pflücken und abgeben, Zeitungen holen und aufheben, Axt nehmen oder zurückhängen, Baum hacken, Stamm tragen, abladen oder aufheben, Spitzhacke nehmen oder zurückhängen, Erz hauen und abladen, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
+| E | Job annehmen, Paket abliefern oder aufheben, Kiste nehmen, abladen oder aufheben, Beeren pflücken und abgeben, Zeitungen holen und aufheben, Axt nehmen oder zurückhängen, Baum hacken, Stamm tragen, abladen oder aufheben, Spitzhacke nehmen oder zurückhängen, Erz hauen und abladen, Angel holen, auswerfen und einholen, Fische verkaufen, Shop an der Werkstatt-Theke öffnen, am Anleger im Stadthafen zurück zum Wackelkai fahren |
 | Auf ein Fähren-Deck laufen | In der Lobby einsteigen (wieder herunterlaufen = aussteigen) |
 | Knopf "Jetzt ablegen" | Nur für den Kapitän (wer zuerst an Bord war): sofort losfahren |
 | F (Controller: R2, Touch: Knopf "Werfen") | Zeitung werfen (nur in der Zeitungsrunde) |
@@ -179,7 +185,8 @@ verdecken würde.
 
 - **Jobs auf der Karte:** Bauch-Kurier (📦 an der Post), Kisten-Schicht (🚚 in den Wabbel-Werken),
   Beeren-Ernte (🧺 am Hofladen des Beerenhofs), Zeitungsrunde (📰 am Kiosk in Wackelhausen),
-  Holzfäller (🪓 im Holzfäller-Lager im Wackelwald) und Bergwerk (⛏️ am Südfuß des Puddingvulkans) haben
+  Holzfäller (🪓 im Holzfäller-Lager im Wackelwald), Bergwerk (⛏️ am Südfuß des Puddingvulkans) und
+  Angeln (🐟 am Fischmarkt) haben
   große orange-goldene Abzeichen, die sanft leuchten. Auf der großen Karte stehen "JOB" und der Name
   daneben. Läuft ein Job gerade, hat sein Abzeichen einen grünen Haken ✓. In der Liste rechts (Legende)
   stehen die Jobs ganz oben unter "💼 Jobs", darunter die Orte. Auf schmalen Bildschirmen gibt es dafür

@@ -1,4 +1,5 @@
--- Gemeinsame Helfer für alle Jobs (Bauch-Kurier, Kisten-Schicht, Beeren-Ernte, Zeitungsrunde, Holzfäller)
+-- Gemeinsame Helfer für alle Jobs (Bauch-Kurier, Kisten-Schicht, Beeren-Ernte, Zeitungsrunde, Holzfäller,
+-- Bergwerk, Angeln)
 --
 -- 1. Ein Job pro Spieler: Wer schon einen Job hat und einen anderen anfängt, bekommt zuerst nur eine
 --    Warnung. Drückt er innerhalb von 6 Sekunden nochmal, wird der alte Job beendet und der neue
@@ -88,7 +89,7 @@ end
 -- Klang-Signal an den Client (Remote "Klang"), der spielt dazu einen passenden Ton.
 -- Namen: JobStart, Schlupp, Pflueck, KisteAuf, KisteAb, Plopp, Abgeliefert, Bonus, Nein,
 -- ZeitungWurf, ZeitungLand, ZeitungRein, ZeitungVoll, ZeitungAuf, StammAuf, StammPlumps, StammAb, AxtAuf,
--- ErzPlopp, ErzKling, ErzRein, HackeAuf, ZeitUm.
+-- ErzPlopp, ErzKling, ErzRein, HackeAuf, ZeitUm, AngelWurf, AngelBiss, FischRein.
 -- wert (Zahl, darf fehlen): z. B. Beeren im Bauch, abgeladene Kisten oder bezahlte Perlen.
 function Jobs.klang(player: Player, name: string, wert: number?)
 	local r = remotes and remotes.Klang

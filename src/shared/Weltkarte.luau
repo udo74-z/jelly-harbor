@@ -32,6 +32,46 @@ Weltkarte.GRENZE = 2600 -- so weit reicht das Meer in X und Z um die Mitte (für
 -- 285 (3). Fahrbahn der Stadtstraßen hat die Oberkante 8,7.
 Weltkarte.STADT = { x = 0, z = 0, radius = 285, schutz = 296, boden = 8, strasse = 8.7, ring = 150 }
 
+-- Angelsteg hinter dem Fischmarkt (baut WorldBuilder.baueAngelsteg, benutzt FischJob.luau): ein Holzsteg
+-- im Winkel grad (wie polar) vom Sand (r von) hinaus aufs Wasser, am Ende ein breiter Kopf (T-Form).
+--   von, bis   Anfang und Ende des schmalen Stegs (Radius), breite = seine Breite
+--   kopfVon/kopfBis/kopfBreite  der Kopf am Ende
+--   oben       Oberkante der Bretter (wie die Stege im Stadthafen)
+-- Die Badestelle (Weg zur Palmeninsel) liegt bei 113,5 Grad, der Steg weit genug daneben.
+Weltkarte.Angelsteg = {
+	grad = 119,
+	von = 256,
+	bis = 292,
+	breite = 6,
+	kopfVon = 292,
+	kopfBis = 302,
+	kopfBreite = 18,
+	oben = 8.1,
+}
+
+-- Punkt am Angelsteg: r = Abstand zur Stadtmitte, quer = seitlich (positiv = gegen den Uhrzeigersinn,
+-- also vom Hafen weg), y = Höhe
+function Weltkarte.angelstegPunkt(r: number, quer: number, y: number): Vector3
+	local w = math.rad(Weltkarte.Angelsteg.grad)
+	local dx, dz = math.cos(w), math.sin(w)
+	return Vector3.new(dx * r - dz * quer, y, dz * r + dx * quer)
+end
+
+-- Die 4 Angelplätze: stand = wo der Glibb steht (Oberkante Steg), wurf = wo der Schwimmer landet
+-- (Wasserspiegel). Vorn zwei mit Blick aufs Meer, an den Kopf-Enden je einer mit Blick zur Seite.
+function Weltkarte.angelplaetze(): { { stand: Vector3, wurf: Vector3 } }
+	local A = Weltkarte.Angelsteg
+	local P = Weltkarte.angelstegPunkt
+	local rand = A.kopfBreite / 2 - 1
+	local mitteKopf = (A.kopfVon + A.kopfBis) / 2
+	return {
+		{ stand = P(A.kopfBis - 1.2, -4.5, A.oben), wurf = P(A.kopfBis + 11, -6, Weltkarte.MEER) },
+		{ stand = P(A.kopfBis - 1.2, 4.5, A.oben), wurf = P(A.kopfBis + 11, 6, Weltkarte.MEER) },
+		{ stand = P(mitteKopf, -rand, A.oben), wurf = P(mitteKopf + 2, -rand - 11, Weltkarte.MEER) },
+		{ stand = P(mitteKopf, rand, A.oben), wurf = P(mitteKopf + 2, rand + 11, Weltkarte.MEER) },
+	}
+end
+
 -- Straßenquerschnitt (für alle Straßen außerhalb der Stadt gleich)
 Weltkarte.STRASSE = {
 	schulter = 12, -- so breit wird das Gelände neben der Fahrbahn an die Straße angeglichen
@@ -1467,7 +1507,8 @@ do
 		{ id = "Hafen", name = "Hafen", x = 0, z = 300, symbol = "⚓" },
 		-- Inselboot am Westende des Querstegs bei z 300 (Inselboot.luau), fährt zu den drei Inseln
 		{ id = "Inselboot", name = "Inselboot", x = -27, z = 300, symbol = "⛵" },
-		{ id = "Fischmarkt", name = "Fischmarkt", x = -86, z = 186, symbol = "🐟" },
+		-- Fischmarkt: an der Theke beginnt das Angeln (FischJob.luau), geangelt wird am Angelsteg dahinter
+		{ id = "Fischmarkt", name = "Fischmarkt", x = -86, z = 186, symbol = "🐟", job = "Fisch" },
 		{ id = "Wackelhausen", name = "Wackelhausen", x = 340, z = -570, symbol = "🏡" },
 		{ id = "Vulkangipfel", name = "Puddingvulkan", x = V.x, z = V.z, symbol = "🌋" },
 		{ id = "Baumhausdorf", name = "Baumhausdorf", x = -575, z = -665, symbol = "🌲" },
@@ -1800,6 +1841,20 @@ do
 			name = "Badestelle hinter dem Fischmarkt",
 			breite = 4,
 			punkte = { stadtPunkt(113.5, 274.2, 3), stadtPunkt(113, 283, 3) },
+		},
+		-- Vom Strandweg hinter dem Fischmarkt (bei 114 Grad, r 261,8) über den Sand zum Angelsteg und hinaus
+		-- bis an den Kopf. Der Steg liegt hoch über dem Wasser: kein Anschluss von außen.
+		{
+			id = "Angelsteg",
+			name = "Angelsteg hinter dem Fischmarkt",
+			breite = 4,
+			anschluss = false,
+			punkte = {
+				stadtPunkt(114, 261.8, Weltkarte.STADT.boden),
+				stadtPunkt(Weltkarte.Angelsteg.grad, 259, Weltkarte.STADT.boden),
+				Weltkarte.angelstegPunkt(262, 0, Weltkarte.Angelsteg.oben),
+				Weltkarte.angelstegPunkt(Weltkarte.Angelsteg.kopfBis - 2, 0, Weltkarte.Angelsteg.oben),
+			},
 		},
 		{
 			id = "Leuchtturmweg",
