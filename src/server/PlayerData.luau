@@ -21,6 +21,15 @@ local BOOSTER_TOLERANZ = 5 -- so viele Sekunden Booster-Unterschied allein sind 
 local WARTEN_AUF_SPEICHERN = 30 -- so lange wartet ein Speichern höchstens auf ein laufendes Speichern
 local NACHLADEN_ABSTAND = 15 -- Sekunden zwischen zwei neuen Ladeversuchen, wenn das Laden beim Beitritt scheitert
 local NACHLADEN_VERSUCHE = 20 -- also etwa 5 Minuten lang
+-- Wechselt ein Spieler schnell den Server (verlassen und gleich wieder beitreten), kann der alte Server
+-- noch beim letzten Speichern sein, während der neue schon lädt. Dafür trägt jeder Server beim Speichern
+-- eine Sitzungs-Marke ein (und löscht sie beim Verlassen) und zählt einen Speicherstand hoch:
+-- - Findet der neue Server beim Laden eine fremde Marke, wartet er kurz und lädt noch einmal.
+-- - Ein Server schreibt nie über einen neueren Speicherstand eines anderen Servers.
+local SITZUNG_WARTEN = 3 -- Sekunden zwischen zwei Ladeversuchen, solange eine fremde Sitzungs-Marke da ist
+local SITZUNG_VERSUCHE = 2 -- so oft wird höchstens gewartet (danach gilt der alte Server als abgestürzt)
+local SITZUNG_ALTER = 30 * 60 -- ältere Marken stammen sicher von einem abgestürzten Server
+local INTERNE_FELDER = { Speicherstand = true, Sitzung = true } -- nur im DataStore, nicht im Spielstand
 
 export type Daten = {
 	Perlen: number,
@@ -40,6 +49,10 @@ local darfSpeichern: { [Player]: boolean } = {}
 -- Ist der Spielstand noch genauso, wird nicht noch einmal geschrieben. Roblox erlaubt pro Spieler nur
 -- alle 6 Sekunden einen Schreibzugriff (z. B. Speichern vor der Fährfahrt und gleich danach beim Verlassen).
 local imSpeicher: { [Player]: { abdruck: string, booster: number } } = {}
+-- Speicherstand (Zähler), der zuletzt geladen oder von diesem Server geschrieben wurde
+local speicherstand: { [Player]: number } = {}
+-- Hat dieser Server für den Spieler schon einmal geschrieben (und damit eine Sitzungs-Marke gesetzt)?
+local markeGesetzt: { [Player]: boolean } = {}
 local speichertGerade: { [Player]: boolean } = {}
 local beimLadenListe: { (Player) -> () } = {}
 local offeneSpeicherungen = 0
@@ -88,7 +101,7 @@ local function uebernehmen(geladen: { [any]: any }): Daten
 	local daten = standardDaten()
 
 	for k, v in geladen do
-		if type(k) == "string" and (daten :: any)[k] == nil then
+		if type(k) == "string" and (daten :: any)[k] == nil and not INTERNE_FELDER[k] then
 			(daten :: any)[k] = v
 		end
 	end
@@ -149,6 +162,23 @@ end
 
 local function schluessel(player: Player): string
 	return "Spieler_" .. player.UserId
+end
+
+-- Speicherstand eines geladenen Datensatzes (alte Spielstände ohne Zähler: 0)
+local function standVon(geladen: any): number
+	if type(geladen) == "table" and istZahl(geladen.Speicherstand) then
+		return math.max(0, math.floor(geladen.Speicherstand))
+	end
+	return 0
+end
+
+-- Liegt im geladenen Datensatz die Marke eines anderen, wohl noch speichernden Servers?
+local function fremdeSitzung(geladen: any): boolean
+	local s = type(geladen) == "table" and geladen.Sitzung
+	if type(s) ~= "table" or type(s.Server) ~= "string" or not istZahl(s.Zeit) then
+		return false
+	end
+	return s.Server ~= game.JobId and os.time() - s.Zeit < SITZUNG_ALTER
 end
 
 -- Fingerabdruck eines Spielstands ohne die Booster-Restzeit (die ändert sich jede Sekunde), auf Wunsch auch
@@ -259,6 +289,7 @@ local function nachladen(player: Player, ersatz: Daten)
 
 			cache[player] = daten
 			darfSpeichern[player] = true
+			speicherstand[player] = standVon(ergebnis)
 			if imStore then
 				imSpeicher[player] = { abdruck = imStore, booster = imStoreBooster }
 			end
@@ -310,8 +341,23 @@ local function laden(player: Player)
 			task.wait(versuch)
 		end
 
+		-- Speichert gerade noch ein anderer Server diesen Spieler (schneller Serverwechsel)? Kurz warten.
+		local gewartet = 0
+		while ok and fremdeSitzung(ergebnis) and gewartet < SITZUNG_VERSUCHE and player.Parent do
+			gewartet += 1
+			task.wait(SITZUNG_WARTEN)
+			local ok3, ergebnis3 = pcall(function()
+				return (store :: DataStore):GetAsync(schluessel(player))
+			end)
+			if not ok3 then
+				break -- beim ersten Ergebnis bleiben
+			end
+			ergebnis = ergebnis3
+		end
+
 		if ok then
 			geladen = true
+			speicherstand[player] = standVon(ergebnis)
 			if type(ergebnis) == "table" then
 				local ok2, uebernommen = pcall(uebernehmen, ergebnis)
 				if ok2 then
@@ -383,7 +429,7 @@ end
 
 -- Gibt true zurück, wenn der aktuelle Spielstand sicher im DataStore liegt (gerade geschrieben, oder
 -- seit dem letzten Laden bzw. Speichern unverändert).
-local function speichern(player: Player, versuche: number?): boolean
+local function speichern(player: Player, versuche: number?, abschied: boolean?): boolean
 	-- Zählt schon beim Warten mit, damit BindToClose auch auf wartende Speicherungen wartet
 	offeneSpeicherungen += 1
 
@@ -400,19 +446,31 @@ local function speichern(player: Player, versuche: number?): boolean
 		return false
 	end
 	boosterRestAktualisieren(player, d)
-	if schonGespeichert(player, d) then
+	-- Beim Abschied muss die eigene Sitzungs-Marke weg, auch wenn sich sonst nichts geändert hat
+	if schonGespeichert(player, d) and not (abschied and markeGesetzt[player]) then
 		offeneSpeicherungen -= 1
 		return true -- nichts Neues seit dem letzten Laden oder Speichern
 	end
 	local stand = abdruck(d)
 	local booster = d.BoosterRest
+	local meinStand = speicherstand[player] or 0
+	local ueberholt = false
 
 	speichertGerade[player] = true
 	local ok, fehler = false, nil
 	for versuch = 1, versuche or 1 do
 		ok, fehler = pcall(function()
-			(store :: DataStore):UpdateAsync(schluessel(player), function()
-				return d
+			(store :: DataStore):UpdateAsync(schluessel(player), function(alt)
+				-- Ein anderer Server hat inzwischen neuer gespeichert: nicht überschreiben
+				if standVon(alt) > meinStand then
+					ueberholt = true
+					return nil
+				end
+				ueberholt = false
+				local neu = table.clone(d) :: any
+				neu.Speicherstand = meinStand + 1
+				neu.Sitzung = if abschied then nil else { Server = game.JobId, Zeit = os.time() }
+				return neu
 			end)
 		end)
 		if ok then
@@ -425,7 +483,19 @@ local function speichern(player: Player, versuche: number?): boolean
 	speichertGerade[player] = nil
 	offeneSpeicherungen -= 1
 
+	if ok and ueberholt then
+		-- Ab jetzt nicht mehr speichern, sonst ginge der neuere Stand verloren
+		darfSpeichern[player] = false
+		warn("[PlayerData] Spielstand von " .. player.Name .. " wurde inzwischen auf einem anderen Server gespeichert")
+		melde(
+			player,
+			"Dein Spielstand wurde inzwischen auf einem anderen Server gespeichert. Dieser Besuch wird nicht mehr gespeichert."
+		)
+		return false
+	end
 	if ok then
+		speicherstand[player] = meinStand + 1
+		markeGesetzt[player] = not abschied
 		-- Merken, was jetzt im DataStore liegt (nur, solange der Spieler noch da ist)
 		if stand and cache[player] == d then
 			imSpeicher[player] = { abdruck = stand, booster = booster }
@@ -591,10 +661,13 @@ function PlayerData.init(optionen: { nurLesen: boolean? }?)
 	end
 
 	Players.PlayerRemoving:Connect(function(player)
-		speichern(player, 2) -- schreibt nur, wenn sich seit dem letzten Speichern etwas geändert hat
+		-- schreibt nur, wenn sich seit dem letzten Speichern etwas geändert hat oder die Sitzungs-Marke weg muss
+		speichern(player, 2, true)
 		cache[player] = nil
 		darfSpeichern[player] = nil
 		imSpeicher[player] = nil
+		speicherstand[player] = nil
+		markeGesetzt[player] = nil
 	end)
 
 	-- Regelmäßig zwischenspeichern
@@ -610,7 +683,7 @@ function PlayerData.init(optionen: { nurLesen: boolean? }?)
 	-- Beim Herunterfahren des Servers alle speichern
 	game:BindToClose(function()
 		for _, player in Players:GetPlayers() do
-			task.spawn(speichern, player, 2)
+			task.spawn(speichern, player, 2, true)
 		end
 		task.wait(0.1)
 		local start = os.clock()
