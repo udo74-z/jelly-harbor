@@ -9,7 +9,7 @@
 -- zur Straße, +Z ins Grundstück hinein, +X nach rechts (von der Straße aus gesehen).
 --   Haus:       Mitte bei (HAUS_X, 0, HAUS_Z), höchstens 15 breit und 18 tief
 --   Stellplatz: x 4..11, z 1..14 (Auto steht bei STELLPLATZ, Nase zur Straße)
---   Gartenweg:  x -5..-2, z 0..17, Briefkasten und Schild vorne links
+--   Gartenweg:  x -5..-2, z 0..17, Schild vorne links davon, Briefkasten vorne rechts daneben (x -0,5)
 
 local Workspace = game:GetService("Workspace")
 
@@ -187,16 +187,18 @@ local function grundstueckBauen(gs: Grundstueck, parent: Instance): Model
 		CanCollide = false,
 	}, m)
 
-	-- Briefkasten (für das Tagesgeschenk) vorne links
-	local pfahl = quader(gs, -8, 0, 1.2, Vector3.new(0.4, 3, 0.4), { Name = "BriefkastenPfahl", Color = FARBE.Holz }, m)
+	-- Briefkasten (für das Tagesgeschenk) vorne rechts neben dem Gartenweg, nicht hinter dem Namensschild:
+	-- dort ragte er durch das Schild und verdeckte "Frei" bzw. den Namen
+	local BX = -0.5
+	local pfahl = quader(gs, BX, 0, 1.2, Vector3.new(0.4, 3, 0.4), { Name = "BriefkastenPfahl", Color = FARBE.Holz }, m)
 	pfahl.Material = Enum.Material.Wood
 	local kasten =
-		quader(gs, -8, 3, 1.2, Vector3.new(1.4, 1.1, 2), { Name = "Briefkasten", Color = FARBE.Briefkasten }, m)
+		quader(gs, BX, 3, 1.2, Vector3.new(1.4, 1.1, 2), { Name = "Briefkasten", Color = FARBE.Briefkasten }, m)
 	kasten.Shape = Enum.PartType.Block
-	quader(gs, -8, 4.1, 1.2, Vector3.new(1.4, 0.15, 2.1), { Name = "Deckel", Color = Color3.new(1, 1, 1) }, m)
+	quader(gs, BX, 4.1, 1.2, Vector3.new(1.4, 0.15, 2.1), { Name = "Deckel", Color = Color3.new(1, 1, 1) }, m)
 
 	-- Rote Fahne am Briefkasten: oben = Tagesgeschenk wartet (Zuhause.luau macht sie sichtbar)
-	local fahne = quader(gs, -7.2, 3.6, 1.8, Vector3.new(0.12, 0.9, 0.7), {
+	local fahne = quader(gs, BX + 0.8, 3.6, 1.8, Vector3.new(0.12, 0.9, 0.7), {
 		Name = "Fahne",
 		Color = Color3.fromRGB(240, 80, 90),
 		Transparency = 1,
