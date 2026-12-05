@@ -1592,7 +1592,7 @@ local function baueGitter(): Model
 end
 
 local function gitterPruefen()
-	local ab = math.max(0, math.floor(erzWert("KristallAb", 25)))
+	local ab = math.max(0, math.floor(erzWert("KristallAb", 20)))
 	local wert = spieler:GetAttribute("ErzGesamt")
 	local hat = if type(wert) == "number" then wert else -1
 	if hat >= ab then

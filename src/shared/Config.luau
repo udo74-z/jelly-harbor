@@ -166,7 +166,7 @@ Config.Erz = {
 		Tiefe = { Kupfer = 25, Eisen = 45, Gold = 30 }, -- Tiefe Kammer (weiter weg, mehr wert)
 		Halle = { Gold = 30, Kristall = 70 }, -- Kristallhöhle (Glitzerdom): fast nur Gelee-Kristalle
 	},
-	KristallAb = 25, -- so viele Erze muss man insgesamt abgeladen haben, dann öffnet sich die Kristallhöhle
+	KristallAb = 20, -- so viele Erze muss man insgesamt abgeladen haben, dann öffnet sich die Kristallhöhle
 	RekordBonus = 25, -- Extra-Perlen am Schichtende für einen neuen eigenen Rekord
 	Bauch = 3, -- so viele Erzbrocken passen in den Bauch
 	HauAbstand = 9, -- Studs: so nah muss man beim Hauen an der Ader stehen
