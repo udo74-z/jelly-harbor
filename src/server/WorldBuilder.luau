@@ -576,6 +576,97 @@ local function entferneGrasUnterPflaster()
 	terrain:WriteVoxels(region, 4, materialien, belegung)
 end
 
+-- Stadtinsel-Gelände auf die geplante Höhe bringen.
+-- FillBlock, FillCylinder und FillBall schreiben die Füllung als Anteil der Zelle (Oberkante 8 = Zelle
+-- 4..8 ganz voll). Roblox zeichnet die Oberfläche aber bei Unterkante + 2 + 4 * Füllung (gemessen am
+-- Festland, siehe Gelaende.luau): Die ganze Stadtinsel lag dadurch 2 Studs zu hoch, Vorplätze,
+-- Hafenplatz und Sockel steckten im Sand. Hier wird jede Landspalte so umgeschrieben, dass die
+-- Oberfläche wieder dort liegt, wo die Füllung sie meint. Nur Zellen, die Gelaende.luau nie anfasst
+-- (näher als STADT.schutz an der Mitte); Wasser und Meeresgrund bleiben, wie sie sind.
+local ANGLEICH_R = 296 -- = Weltkarte.STADT.schutz
+local ANGLEICH_UNTEN, ANGLEICH_OBEN = -8, 24 -- Höhenbereich (Vielfache von 4)
+
+local function stadtGelaendeAngleichen(): number
+	local terrain = Workspace.Terrain
+	local R = math.ceil(ANGLEICH_R / 4) * 4
+	local region = Region3.new(Vector3.new(-R, ANGLEICH_UNTEN, -R), Vector3.new(R, ANGLEICH_OBEN, R))
+	local materialien, belegung = terrain:ReadVoxels(region, 4)
+	local groesse = materialien.Size
+	local LUFT, WASSER = Enum.Material.Air, Enum.Material.Water
+	local geaendert = 0
+	for i = 1, groesse.X do
+		local x0 = -R + (i - 1) * 4
+		local nx = math.max(x0, math.min(0, x0 + 4)) -- nächster Punkt der Zelle zur Mitte
+		local mx, mb = materialien[i], belegung[i]
+		for k = 1, groesse.Z do
+			local z0 = -R + (k - 1) * 4
+			local nz = math.max(z0, math.min(0, z0 + 4))
+			if nx * nx + nz * nz >= ANGLEICH_R * ANGLEICH_R then
+				continue
+			end
+			-- oberste feste Zelle der Spalte (Wasser zählt nicht als fest)
+			local oben = nil
+			for j = groesse.Y, 1, -1 do
+				local mat = mx[j][k]
+				if mat ~= LUFT and mat ~= WASSER and mb[j][k] > 0 then
+					oben = j
+					break
+				end
+			end
+			if not oben or oben < 2 then
+				continue
+			end
+			-- Unter Wasser nichts ändern (Meeresgrund, Hafenbecken)
+			if oben < groesse.Y and mx[oben + 1][k] == WASSER then
+				continue
+			end
+			local yb = ANGLEICH_UNTEN + (oben - 1) * 4
+			local hoehe = yb + 4 * mb[oben][k] -- so hoch soll die Oberfläche liegen
+			if hoehe <= 0.5 then
+				continue
+			end
+			local material = mx[oben][k]
+			local fOben = math.clamp((hoehe - 2 - yb) / 4, 0, 1)
+			local fDarunter = math.clamp((hoehe - 2 - (yb - 4)) / 4, 0, 1)
+			if fOben < 0.02 then
+				mx[oben][k] = LUFT
+				mb[oben][k] = 0
+				mx[oben - 1][k] = material -- das Oberflächen-Material wandert eine Zelle nach unten
+			else
+				mb[oben][k] = fOben
+			end
+			mb[oben - 1][k] = fDarunter
+			geaendert += 1
+		end
+	end
+	terrain:WriteVoxels(region, 4, materialien, belegung)
+	return geaendert
+end
+
+-- Misst nach dem Bau, wo das Gelände der Stadtinsel wirklich liegt (Ausgabe im Output-Fenster).
+local function stadtBodenMessen()
+	task.delay(2, function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { Workspace.Terrain }
+		local punkte = {
+			{ "Wiese bei der Wabbel-Werkstatt", Vector3.new(-27, 40, 118) },
+			{ "Wiese innen", Vector3.new(60, 40, 60) },
+			{ "Strand", Vector3.new(-245, 40, -20) },
+			{ "Meer vor dem Hafen (Soll 0)", Vector3.new(60, 40, 300) },
+		}
+		local teile = {}
+		for _, p in punkte do
+			local treffer = Workspace:Raycast(p[2], Vector3.new(0, -80, 0), params)
+			table.insert(
+				teile,
+				string.format("%s %s", p[1], if treffer then string.format("%.1f", treffer.Position.Y) else "?")
+			)
+		end
+		print(string.format("[Gelaende] Stadtinsel-Boden (Soll %d): %s", BODEN, table.concat(teile, ", ")))
+	end)
+end
+
 ----------------------------------------------------------------------
 -- Straßen, Gehwege, Laternen, Wegweiser
 ----------------------------------------------------------------------
@@ -4024,6 +4115,11 @@ function WorldBuilder.bauen(): Welt
 	sicher("Angelsteg", function()
 		baueAngelsteg(welt)
 	end)
+	-- Erst nach Natur und Angelsteg: auch ihre Sandwege, Hügel und Küstenfelsen sind mit FillBlock/FillBall gebaut
+	sicher("Gelände angleichen", function()
+		stadtGelaendeAngleichen()
+	end)
+	stadtBodenMessen()
 
 	return {
 		Ordner = welt,
