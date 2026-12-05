@@ -26,9 +26,12 @@ local Jobs = require(script.Parent.Jobs)
 local PlayerData = require(script.Parent.PlayerData)
 
 local Autohaus = {}
+-- Setzt Zuhause.luau: Stellplatz vor dem eigenen Haus (CFrame am Boden, Nase zur Straße) oder nil
+Autohaus.stellplatzVon = nil :: ((Player) -> CFrame?)?
 
 local RATE_LIMIT = 0.5 -- Sekunden zwischen zwei Wünschen
 local HOLEN_PAUSE = 2 -- so oft darf man ein Auto holen
+local STELLPLATZ_ABSTAND = 40 -- so nah am eigenen Stellplatz kommt das Auto dorthin statt neben den Spieler
 local KAUF_ABSTAND = 80 -- so nah muss man beim Kaufen an der Mitte des Autohauses sein
 local ABHOL_ABSTAND = 70 -- so nah am Autohaus kommt ein geholtes Auto auf den Abholplatz
 local LOBBY_AB_Z = 3000 -- der Wackelkai (Lobby) liegt in Studio weit im Süden (LobbyBau.MITTE z 4200)
@@ -212,6 +215,22 @@ local function holen(player: Player, id: string, lack: number?, leise: boolean?)
 	if amHaus then
 		cf = platzAmAutohaus(typ.modell)
 	end
+	-- Am eigenen Zuhause (Zuhause.luau) kommt das Auto auf den Stellplatz vor dem Haus
+	local amZuhause = false
+	if not cf and Autohaus.stellplatzVon then
+		local ok, sp = pcall(Autohaus.stellplatzVon, player)
+		local w = wurzelVon(player)
+		if
+			ok
+			and typeof(sp) == "CFrame"
+			and w
+			and (w.Position - sp.Position).Magnitude < STELLPLATZ_ABSTAND
+			and Fahrzeuge.platzFrei(sp, Automodelle.groesse(typ.modell))
+		then
+			cf = sp
+			amZuhause = true
+		end
+	end
 	if not cf then
 		cf, grund = platzBeimSpieler(player, typ.modell)
 	end
@@ -246,6 +265,7 @@ local function holen(player: Player, id: string, lack: number?, leise: boolean?)
 		player,
 		if amHaus
 			then vorne .. " steht für dich bereit! Drück E zum Einsteigen."
+			elseif amZuhause then vorne .. " steht auf deinem Stellplatz. Drück E zum Einsteigen!"
 			else vorne .. " steht neben dir. Drück E zum Einsteigen!"
 	)
 	return true
@@ -335,6 +355,11 @@ local function lackAendern(player: Player, id: string, lack: number)
 		end
 	end
 	Jobs.klang(player, "Plopp")
+end
+
+-- Ein gekauftes Auto holen (wie "Holen" unter Meine Autos), z. B. vom Stellplatz am Zuhause aus
+function Autohaus.holen(player: Player, id: string): boolean
+	return holen(player, id)
 end
 
 function Autohaus.init(welt: { [string]: any }, remotes: { [string]: RemoteEvent })

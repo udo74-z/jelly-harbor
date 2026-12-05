@@ -33,6 +33,7 @@ local STANDARD_GESCHENKE = { 50, 75, 100, 125, 150, 200, 300 }
 type Stufe = { name: string, preis: number }
 
 local Glibbwiese: any = nil
+local Autohaus: any = nil -- Autohaus.luau, falls vorhanden (Stellplatz)
 local besitzer: { [number]: Player } = {} -- Grundstück -> Spieler
 local grundstueckVon: { [Player]: number } = {}
 local gestartet = false
@@ -444,6 +445,73 @@ local function briefkastenLeeren(nr: number)
 	end
 end
 
+-- Stellplatz vor dem Haus: Platz fürs eigene Auto (Autohaus.luau holt es dorthin)
+local function stellplatzCFrame(player: Player): CFrame?
+	local nr = grundstueckVon[player]
+	local gs = nr and Glibbwiese and Glibbwiese.grundstuecke()[nr]
+	if not gs then
+		return nil
+	end
+	return gs.cf * CFrame.new(Glibbwiese.STELLPLATZ.X, 0, Glibbwiese.STELLPLATZ.Z)
+end
+
+-- Welches Auto kommt auf den Stellplatz? Das zuletzt geholte, sonst das erste gekaufte.
+local function lieblingsAuto(player: Player): string?
+	local aktiv = player:GetAttribute("AutoAktiv")
+	if type(aktiv) == "string" then
+		return aktiv
+	end
+	local holen = (PlayerData :: any).getFahrzeuge
+	local ok, liste = pcall(function()
+		return if type(holen) == "function" then holen(player) else {}
+	end)
+	return if ok and type(liste) == "table" and type(liste[1]) == "string" then liste[1] else nil
+end
+
+local function stellplatzVorbereiten(player: Player)
+	local nr = grundstueckVon[player]
+	local m = nr and Glibbwiese and Glibbwiese.modell(nr)
+	local platz = m and m:FindFirstChild("Stellplatz")
+	if not platz or not platz:IsA("BasePart") or not Autohaus then
+		return
+	end
+	local alt = platz:FindFirstChild("AutoHolen")
+	if alt then
+		alt:Destroy()
+	end
+	local p = Instance.new("ProximityPrompt")
+	p.Name = "AutoHolen"
+	p.ActionText = "🚗 Auto holen"
+	p.ObjectText = "Mein Stellplatz"
+	p.KeyboardKeyCode = Enum.KeyCode.G -- E steigt in ein Auto ein, R ist Umplumpsen
+	p.HoldDuration = 0
+	p.MaxActivationDistance = 10
+	p.RequiresLineOfSight = false
+	p.Parent = platz
+	Jobs.besitzerPrompt(p, player)
+	p.Triggered:Connect(function(wer)
+		if wer ~= player then
+			return
+		end
+		local id = lieblingsAuto(player)
+		if not id then
+			Jobs.meldung(player, "Du hast noch kein Auto. Im Autohaus in der Stadt gibt es welche!")
+			Jobs.klang(player, "Nein")
+			return
+		end
+		Autohaus.holen(player, id)
+	end)
+end
+
+local function stellplatzLeeren(nr: number)
+	local m = Glibbwiese and Glibbwiese.modell(nr)
+	local platz = m and m:FindFirstChild("Stellplatz")
+	local p = platz and platz:FindFirstChild("AutoHolen")
+	if p then
+		p:Destroy()
+	end
+end
+
 local hausSetzen -- unten
 
 local function ausbauen(player: Player)
@@ -562,6 +630,7 @@ local function vergeben(player: Player)
 			player:SetAttribute("ZuhausePos", (gs.cf * CFrame.new(-3.5, 0, -2)).Position)
 			hausSetzen(player, false)
 			briefkastenVorbereiten(player)
+			stellplatzVorbereiten(player)
 			return
 		end
 	end
@@ -577,6 +646,7 @@ local function freigeben(player: Player)
 	besitzer[nr] = nil
 	hausWeg(nr)
 	briefkastenLeeren(nr)
+	stellplatzLeeren(nr)
 	schildSetzen(nr, "Frei")
 	-- Wartet jemand ohne Grundstück? Der bekommt dieses.
 	for _, p in Players:GetPlayers() do
@@ -606,6 +676,15 @@ function Zuhause.init()
 		return
 	end
 	Glibbwiese = require(modul :: any)
+	-- Autohaus da? Dann kommt ein geholtes Auto am Zuhause auf den Stellplatz.
+	local ah = script.Parent:FindFirstChild("Autohaus")
+	if ah then
+		local ok, m = pcall(require, ah :: any)
+		if ok and type(m) == "table" and type(m.holen) == "function" then
+			Autohaus = m
+			m.stellplatzVon = stellplatzCFrame
+		end
+	end
 
 	Players.PlayerRemoving:Connect(freigeben)
 	task.spawn(function()
