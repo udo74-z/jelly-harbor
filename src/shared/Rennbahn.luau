@@ -62,7 +62,7 @@ end
 
 -- Toleranzen
 Rennbahn.STILL = 4 -- Studs/s: langsamer gilt als "steht" (in der Startbox)
-Rennbahn.SPUR = 8 -- so weit darf die Auto-Mitte seitlich von der Bahnmitte weg (sonst: Bahn verlassen)
+Rennbahn.SPUR = 13 -- Auto-Mitte so weit neben der Bahnmitte (fast eine ganze Bahn): Bahn verlassen
 
 -- Belohnung (Perlen)
 Rennbahn.PERLEN_ZIEL = 10 -- jedes Auto, das ehrlich ins Ziel kommt

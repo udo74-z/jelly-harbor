@@ -24,6 +24,7 @@ local spieler = Players.LocalPlayer
 local SICHTWEITE = 450 -- so nah muss die Kamera an der Ampel sein, damit wir Lampen schalten
 local HOERWEITE = 140 -- Zuschauer so nah an der Ampel hören die Töne
 local ERGEBNIS_DAUER = 8
+local UNTEN_ABSTAND = 132 -- Abstand vom unteren Rand: Fahranzeige (18 + 104) und etwas Luft
 local AMPEL_POS = Vector3.new(R.AMPEL_X, R.OBEN + 10, (R.STREIFEN.z0 + R.STREIFEN.z1) / 2)
 
 local SCHRIFT = Enum.Font.FredokaOne
@@ -182,93 +183,121 @@ local function baueAnzeige()
 		DisplayOrder = 5,
 	}, spieler:WaitForChild("PlayerGui"))
 	gui = g
-	-- Tafel oben in der Mitte: Titel, kleine Ampel, Unterzeile
+	-- Beide Anzeigen sitzen klein unten in der Mitte, direkt über der Fahranzeige (Client/Fahren.luau), damit
+	-- Auto und Bahn frei bleiben. Breite wie die Fahranzeige; ihre UIScale übernimmt anzeigeSchritt.
 	local t = neu("Frame", {
 		Name = "Rennanzeige",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 96),
-		Size = UDim2.fromOffset(340, 118),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -UNTEN_ABSTAND),
+		Size = UDim2.fromOffset(420, 58),
 		BackgroundColor3 = FARBE.Creme,
-		BackgroundTransparency = 0.06,
+		BackgroundTransparency = 0.12,
 		Visible = false,
 	}, g)
-	ecken(t, 22)
-	neu("UIStroke", { Color = FARBE.Weiss, Thickness = 3 }, t)
+	ecken(t, 18)
+	neu("UIStroke", { Color = FARBE.Weiss, Thickness = 2 }, t)
+	neu("UIScale", { Name = "Groesse", Scale = 1 }, t)
 	tafel = t
-	titel = neu("TextLabel", {
-		Name = "Titel",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, 6),
-		Size = UDim2.new(1, -24, 0, 40),
-		Font = SCHRIFT,
-		TextScaled = true,
-		TextColor3 = FARBE.Tinte,
-		Text = "",
-	}, t)
+	-- links die kleine Ampel (3 Gelb, Grün), rechts Titel und Unterzeile
 	local reihe = neu("Frame", {
 		Name = "Ampel",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 50),
-		Size = UDim2.fromOffset(4 * 34 + 3 * 10, 34),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(4 * 22 + 3 * 6, 22),
 	}, t)
 	for k = 1, 4 do
 		local kreis = neu("Frame", {
 			Name = if k == 4 then "Gruen" else "Gelb" .. k,
-			Position = UDim2.fromOffset((k - 1) * 44, 0),
-			Size = UDim2.fromOffset(34, 34),
+			Position = UDim2.fromOffset((k - 1) * 28, 0),
+			Size = UDim2.fromOffset(22, 22),
 			BackgroundColor3 = FARBE.Aus,
 		}, reihe)
 		ecken(kreis)
-		neu("UIStroke", { Color = FARBE.Tinte, Thickness = 2 }, kreis)
+		neu("UIStroke", { Color = FARBE.Tinte, Thickness = 1.5 }, kreis)
 		kreise[k] = kreis
 	end
+	titel = neu("TextLabel", {
+		Name = "Titel",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(130, 4),
+		Size = UDim2.new(1, -142, 0, 28),
+		Font = SCHRIFT,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = FARBE.Tinte,
+		Text = "",
+	}, t)
 	unter = neu("TextLabel", {
 		Name = "Unterzeile",
 		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 12, 1, -32),
-		Size = UDim2.new(1, -24, 0, 26),
+		Position = UDim2.fromOffset(130, 33),
+		Size = UDim2.new(1, -142, 0, 19),
 		Font = SCHRIFT,
 		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = FARBE.Tinte,
 		Text = "",
 	}, t)
 
-	-- Ergebnis-Karte (etwas tiefer, bleibt ein paar Sekunden)
+	-- Ergebnis-Karte: gleicher Platz, etwas höher, bleibt ein paar Sekunden
 	local k = neu("Frame", {
 		Name = "Ergebnis",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 96),
-		Size = UDim2.fromOffset(360, 176),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -UNTEN_ABSTAND),
+		Size = UDim2.fromOffset(420, 84),
 		BackgroundColor3 = FARBE.Creme,
-		BackgroundTransparency = 0.04,
+		BackgroundTransparency = 0.08,
 		Visible = false,
 	}, g)
-	ecken(k, 22)
-	neu("UIStroke", { Color = FARBE.Rosa, Thickness = 4 }, k)
+	ecken(k, 18)
+	neu("UIStroke", { Color = FARBE.Rosa, Thickness = 3 }, k)
+	neu("UIScale", { Name = "Groesse", Scale = 1 }, k)
 	karte = k
 	karteTitel = neu("TextLabel", {
 		Name = "Titel",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(12, 8),
-		Size = UDim2.new(1, -24, 0, 42),
+		Position = UDim2.fromOffset(12, 6),
+		Size = UDim2.new(0, 130, 1, -12),
 		Font = SCHRIFT,
 		TextScaled = true,
+		TextWrapped = true,
 		TextColor3 = FARBE.Tinte,
 		Text = "",
 	}, k)
 	karteText = neu("TextLabel", {
 		Name = "Text",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(16, 54),
-		Size = UDim2.new(1, -32, 1, -62),
+		Position = UDim2.fromOffset(150, 6),
+		Size = UDim2.new(1, -160, 1, -12),
 		Font = SCHRIFT,
-		TextSize = 20,
+		TextScaled = true,
 		TextWrapped = true,
-		TextYAlignment = Enum.TextYAlignment.Top,
+		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = FARBE.Tinte,
 		Text = "",
 	}, k)
+	for _, kind in { "Titel", "Text" } do
+		neu("UITextSizeConstraint", { MaxTextSize = if kind == "Titel" then 30 else 17 }, k:FindFirstChild(kind))
+	end
+end
+
+-- Größe und Lage wie die Fahranzeige (die schrumpft auf kleinen Bildschirmen über ihre UIScale)
+local function anFahranzeigeAnpassen()
+	local pg = spieler:FindFirstChild("PlayerGui")
+	local fahren = pg and pg:FindFirstChild("JellyFahren")
+	local rahmen = fahren and fahren:FindFirstChild("Fahranzeige")
+	local skala = rahmen and rahmen:FindFirstChildOfClass("UIScale")
+	local s = if skala then skala.Scale else 1
+	for _, f in { tafel, karte } do
+		if f then
+			local g = f:FindFirstChild("Groesse")
+			if g and g:IsA("UIScale") and g.Scale ~= s then
+				g.Scale = s
+			end
+			f.Position = UDim2.new(0.5, 0, 1, -(18 + (104 + 10) * s))
+		end
+	end
 end
 
 local function kreiseSetzen(jetzt: number, gruen: number, fruehstart: boolean)
@@ -294,6 +323,7 @@ local function anzeigeSchritt(jetzt: number)
 	if not t or not ti or not u then
 		return
 	end
+	anFahranzeigeAnpassen()
 	local k = karte
 	if k then
 		k.Visible = os.clock() < karteBis
@@ -311,7 +341,7 @@ local function anzeigeSchritt(jetzt: number)
 	if phase == "Sammeln" or phase == "Frei" then
 		local rest = math.max(0, math.ceil((attr("SammelnBis") or jetzt) - jetzt))
 		ti.Text = "Bahn " .. bahn .. ": bereit!"
-		u.Text = string.format("Gleich geht's los (%d) – Gegner können noch kommen", rest)
+		u.Text = string.format("Start in %d s – Gegner können noch kommen", rest)
 		kreiseSetzen(jetzt, math.huge, false)
 	elseif status == "fruehstart" then
 		ti.Text = "Frühstart!"
@@ -357,13 +387,12 @@ local function ergebnisZeigen(d: { [string]: any })
 		end
 	elseif d.status == "fruehstart" then
 		kt.Text = "🔴 Frühstart!"
-		table.insert(zeilen, "Du bist vor Grün losgefahren.")
-		table.insert(zeilen, "Warte auf das grüne Licht und versuch's nochmal!")
+		table.insert(zeilen, "Vor Grün losgefahren. Warte auf Grün und versuch's nochmal!")
 	else
 		kt.Text = "Raus!"
 		local grund = if type(d.grund) == "string" then d.grund else "nicht ins Ziel gekommen"
 		table.insert(zeilen, "Grund: " .. grund)
-		table.insert(zeilen, "Fahr zurück in eine Startbox für die nächste Runde.")
+		table.insert(zeilen, "Zurück in eine Startbox für die nächste Runde")
 	end
 	kx.Text = table.concat(zeilen, "\n")
 	karteBis = os.clock() + ERGEBNIS_DAUER

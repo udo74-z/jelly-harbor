@@ -258,7 +258,10 @@ local function messen(t: Teilnehmer, bahn: number, zeit: number)
 	local pos = w.Position
 	local x0, t0 = t.letzteX, t.letzteT
 	t.letzteX, t.letzteT = pos.X, zeit
-	if math.abs(pos.Z - R.BAHNEN[bahn]) > R.SPUR and pos.X > R.START_X and pos.X < R.ZIEL_X then
+	-- Nur wer ganz in einer fremden Bahn fährt oder die Rennbahn verlässt, ist raus (Schlenker sind erlaubt)
+	local S = R.STREIFEN
+	local daneben = math.abs(pos.Z - R.BAHNEN[bahn]) > R.SPUR or pos.Z < S.z0 or pos.Z > S.z1
+	if daneben and pos.X > R.START_X and pos.X < R.ZIEL_X then
 		raus(t, "Bahn verlassen")
 		return
 	end
