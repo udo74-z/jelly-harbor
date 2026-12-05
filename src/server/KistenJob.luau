@@ -366,13 +366,17 @@ local PLAETZE = {
 	Vector3.new(-0.95, 1, 0),
 	Vector3.new(0.95, 1, 0),
 }
-local function aufDenStapel(k: BasePart)
+-- Die getragene Kiste selbst wird NICHT umgesetzt, sondern gelöscht und durch eine frische ersetzt:
+-- Sie hing bis eben an der Figur, deren Physik der Client rechnet. In Studio blieb sie deshalb dort
+-- in der Luft stehen, wo der Glibb sie beim Abladen hielt (vor der Rampenkante, Foto 2026-12-05),
+-- obwohl der Server sie auf die Palette gesetzt hatte. Eine neue, verankerte Kiste hat keine solche
+-- Vorgeschichte und steht für alle Spieler sofort auf der Palette.
+local function aufDenStapel(getragen: BasePart)
+	getragen:Destroy()
 	local palette = annahme
-	if not palette then
-		k:Destroy()
+	if not palette or not palette.Parent then
 		return
 	end
-	loesen(k)
 	stapelZahl += 1
 	local platz = PLAETZE[(stapelZahl - 1) % MAX_STAPEL + 1]
 	if #stapel >= MAX_STAPEL then
@@ -381,12 +385,22 @@ local function aufDenStapel(k: BasePart)
 			alt:Destroy()
 		end
 	end
+	-- Fertig hinsetzen, bevor sie in die Welt kommt; Körper und Kleinteile verankert (nichts rutscht)
+	local k = neueKiste()
+	k.Name = "AbgeladeneKiste"
 	k.Anchored = true
-	nurDeko(k)
-	k.CFrame = palette.CFrame
-		* CFrame.new(platz.X, palette.Size.Y / 2 + KISTE.Y / 2 + platz.Y * KISTE.Y, platz.Z)
-		* CFrame.Angles(0, math.rad(math.random(-6, 6)), 0)
-	k.Parent = palette.Parent or workspace
+	for _, kind in k:GetChildren() do
+		if kind:IsA("BasePart") then
+			kind.Anchored = true
+		end
+	end
+	kisteHinsetzen(
+		k,
+		palette.CFrame
+			* CFrame.new(platz.X, palette.Size.Y / 2 + KISTE.Y / 2 + platz.Y * KISTE.Y, platz.Z)
+			* CFrame.Angles(0, math.rad(math.random(-6, 6)), 0)
+	)
+	k.Parent = palette.Parent
 	table.insert(stapel, k)
 end
 
