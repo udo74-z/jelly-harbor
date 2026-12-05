@@ -42,11 +42,11 @@ local LAEDEN: { Laden } = {
 	{
 		id = "Cocktailbar",
 		config = "Cocktails",
-		aktion = "Cocktail bestellen",
+		aktion = "Saft-Cocktail bestellen",
 		person = "Barkeeper Lulu",
 		theke = CFrame.new(0, 3.7, -3.7),
 		ding = "Cocktailglas",
-		fertig = "🍹 Prost! %s: %s für %d Sekunden.",
+		fertig = "🍹 Fruchtig! %s: %s für %d Sekunden.",
 		weg = "Ausgetrunken! Der Effekt hält noch eine Weile.",
 	},
 	{

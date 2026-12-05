@@ -583,7 +583,7 @@ local function strandbar(K, eltern, cf: CFrame)
 		M.Slate,
 		true
 	)
-	local zeilen = { "🍹 Cocktailkarte" }
+	local zeilen = { "🍹 Saftbar (alkoholfrei)" }
 	for _, k in (Config.Cocktails and Config.Cocktails.Karte) or {} do
 		table.insert(zeilen, string.format("%s  %d 💎", k.name, k.preis))
 	end

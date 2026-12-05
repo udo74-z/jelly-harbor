@@ -17,7 +17,7 @@ local Leckereien = {}
 
 -- Stand -> Config-Abschnitt, Titel und Randfarbe
 local STAENDE = {
-	Cocktailbar = { config = "Cocktails", titel = "🍹 Cocktailkarte", rand = Color3.fromRGB(255, 150, 90) },
+	Cocktailbar = { config = "Cocktails", titel = "🍹 Saftbar (alkoholfrei)", rand = Color3.fromRGB(255, 150, 90) },
 	Eisdiele = { config = "Eis", titel = "🍦 Eiskarte", rand = Color3.fromRGB(255, 140, 170) },
 }
 
