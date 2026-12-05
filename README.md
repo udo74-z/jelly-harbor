@@ -66,7 +66,7 @@ Hafenstadt und auf dem Festland drumherum Jobs erledigen, Perlen verdienen und d
   Gelee-Kristall) und von der Hacke ab. Der Brocken springt in den Bauch; mit vollem Bauch (3 Brocken)
   zur Lore am Eingang und abladen. Die Mine ist stockdunkel: Nur die eigene Helmlampe leuchtet einen
   kleinen Kreis um den Glibb aus (jeder sieht nur seine eigene). Sie hat den Erzgang, den Nordstollen
-  (lang und abschüssig) und die Tiefe Kammer (viel Gold). Die Kristallhöhle ist mit einem Gitter verschlossen, bis man insgesamt 25 Erz abgebaut
+  (lang und abschüssig) und die Tiefe Kammer (viel Gold). Die Kristallhöhle ist mit einem Gitter verschlossen, bis man insgesamt 20 Erz abgebaut
   hat; dort gibt es die wertvollen Gelee-Kristalle. In der Schmiede vor dem Bergwerk verbessert man die
   Spitzhacke mit Perlen. Ist die Zeit um, gibt es die Bilanz und für einen neuen Rekord einen Bonus; Erz,
   das noch im Bauch ist, zählt nicht. Ist die Lore voll, rollt sie zum Auskippen hinaus. Wer umplumpst,
