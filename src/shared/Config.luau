@@ -67,6 +67,33 @@ Config.Beeren = {
 	MaxAbstand = 12, -- Studs: so nah muss man beim Pflücken und Abgeben an der Stelle stehen
 }
 
+-- Job: Angeln am Fischmarkt (FischJob.luau, Angelsteg hinter dem Fischmarkt in WorldBuilder.luau)
+-- An der Theke des Fischmarkts "Angel holen", auf dem Angelsteg an einem der 4 Angelplätze die Angel
+-- auswerfen und warten, bis der Schwimmer untertaucht: Dann schnell "Einholen". Zu früh verscheucht den
+-- Fisch, zu spät ist er weg. Gefangene Fische landen im Bauch und werden an der Theke verkauft.
+-- Eine Runde (5 Fische und zurück) dauert etwa eine Minute.
+Config.Fisch = {
+	Bauch = 5, -- so viele Fische passen in den Bauch
+	VollBonus = 20, -- Extra-Perlen für einen vollen Bauch
+	BissWarten = { 4, 8 }, -- Sekunden vom Auswerfen bis zum Biss (zufällig dazwischen)
+	BissFenster = 1.5, -- Sekunden: so lange hat man nach dem Biss Zeit zum Einholen
+	Verlust = 1, -- so viele Fische flutschen beim Umplumpsen heraus
+	MaxAbstand = 12, -- Studs: so nah muss man an der Theke bzw. am Angelplatz stehen
+	-- Die Fische: Preis in Perlen, Gewicht = wie oft er anbeißt (Summe egal)
+	Arten = {
+		{ id = "Sardine", name = "Glibbsardine", preis = 10, gewicht = 50, farbe = Color3.fromRGB(150, 200, 255) },
+		{ id = "Barsch", name = "Wackelbarsch", preis = 14, gewicht = 30, farbe = Color3.fromRGB(255, 156, 96) },
+		{ id = "Forelle", name = "Puddingforelle", preis = 20, gewicht = 15, farbe = Color3.fromRGB(246, 150, 190) },
+		{
+			id = "Goldkarpfen",
+			name = "Goldener Gelee-Karpfen",
+			preis = 50,
+			gewicht = 5,
+			farbe = Color3.fromRGB(255, 214, 96),
+		},
+	},
+}
+
 -- Job: Zeitungsrunde in Wackelhausen (ZeitungJob.luau)
 -- Am Zeitungsständer des Kiosks anfangen, Zeitungen im Bogen in die Briefkästen von 6 Häusern werfen.
 -- Eine Runde dauert etwa 30 bis 45 Sekunden (mit dem Rückweg zum Kiosk).

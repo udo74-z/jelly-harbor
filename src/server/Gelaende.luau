@@ -705,9 +705,15 @@ local function fuelleSpalte(d, idx: number, i: number, j: number, ny: number, fe
 				end
 			end
 		end
+		-- Wasser zeichnet Roblox ohne den halben Zellen-Versatz des Bodens (Oberfläche bei Unterkante +
+		-- 4 * Füllung). Mit fuellungBis lag jedes Wasser 2 Studs unter dem Spiegel: Boot und Seerosen im
+		-- Teich schwebten, im Bach blieb kaum Wasser übrig (in Studio gesehen, 2026-12-05).
 		local fluessig = 0
 		if w > yb then
-			fluessig = fuellungBis(w, yb)
+			fluessig = begrenze((w - yb) / AUFLOESUNG, 0, 1)
+			if fluessig < MIN_FUELLUNG then
+				fluessig = 0
+			end
 		end
 		local mat = MAT_LUFT
 		if fest > 0 then
@@ -728,7 +734,7 @@ local function fuelleSpalte(d, idx: number, i: number, j: number, ny: number, fe
 			-- Hier hat eine Zelle nur ein Material. Wasser bekommt sie, wenn sie die oberste
 			-- Wasserzelle ist (sonst fehlte hier das Wasser ganz) oder mehr Wasser als Boden enthält;
 			-- tiefer liegende Bodenzellen bleiben sonst Boden (das Wasser darüber deckt sie ab).
-			local wasserDarueber = fuellungBis(w, yt) > 0
+			local wasserDarueber = w - yt >= MIN_FUELLUNG * AUFLOESUNG
 			if fluessig > fest and (fluessig - fest > fest or not wasserDarueber) then
 				-- Uferzelle: lieber Wasser als ein dünner Bodenrest
 				feldA[i][yi][j] = MAT_WASSER

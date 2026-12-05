@@ -181,6 +181,12 @@ local JOB_INFO = {
 		text = "3 Minuten lang Bäume fällen und die Stämme zum Holzplatz tragen",
 		lohn = nil :: string?,
 	},
+	Fisch = {
+		titel = "Angeln",
+		kurz = "Angeln",
+		text = "Am Angelsteg Fische angeln und am Fischmarkt verkaufen",
+		lohn = nil :: string?,
+	},
 	Erz = {
 		titel = "Bergwerk",
 		kurz = "Erz",
@@ -229,6 +235,21 @@ local function ladeJobLohn()
 		local pyr = zahl(C.Holz, "PyramideBonus")
 		local bonus = if pyr then string.format(" + %d Bonus für 15 Stämme", pyr) else ""
 		JOB_INFO.Holz.lohn = string.format("%d Perlen pro Stamm%s", stamm, bonus)
+	end
+	-- Angeln: Preise je Fischart (Liste Config.Fisch.Arten), darum "10 bis 50 Perlen pro Fisch"
+	local fische = if type(C.Fisch) == "table" and type(C.Fisch.Arten) == "table" then C.Fisch.Arten else nil
+	if fische then
+		local klein, gross = math.huge, -math.huge
+		for _, a in fische do
+			if type(a) == "table" and type(a.preis) == "number" then
+				klein, gross = math.min(klein, a.preis), math.max(gross, a.preis)
+			end
+		end
+		if klein <= gross then
+			local bonus = if zahl(C.Fisch, "VollBonus") then " + Bonus" else ""
+			local spanne = if klein == gross then tostring(klein) else string.format("%d bis %d", klein, gross)
+			JOB_INFO.Fisch.lohn = string.format("%s Perlen pro Fisch%s", spanne, bonus)
+		end
 	end
 	-- Bergwerk: Preise je Erzsorte (Tabelle), darum "12 bis 45 Perlen pro Erz"
 	local preise = if type(C.Erz) == "table" and type(C.Erz.Preise) == "table" then C.Erz.Preise else nil

@@ -1,6 +1,8 @@
 -- Shop-Fenster "Wabbel-Werkstatt": Fähigkeiten mit Perlen oder Robux verbessern, Speed-Booster
 -- und Game Pass "Turbo-Glibb". Öffnet über das Remote ShopOeffnen (Ladentheke) oder den Shop-Knopf
 -- der Anzeige. Schließt mit X, Escape oder der B-Taste am Controller.
+-- Außerhalb der Lobby hat das Fenster Reiter: "Fähigkeiten" und "Kleider" (KleiderschrankUi.luau
+-- meldet sich mit ShopUi.bereichAnmelden an, Taste K öffnet den Shop direkt bei den Kleidern).
 --
 -- Es wird nie etwas gekauft, ohne dass ein Knopf gedrückt wurde: Der Client schickt nur
 -- `ShopAktion`, der Server prüft alles und öffnet ggf. den Roblox-Kaufdialog.
@@ -550,6 +552,21 @@ local perlenText: TextLabel
 local schliessKnopf: TextButton
 
 local offen = false
+
+-- Weitere Bereiche im Shop (z. B. "Kleider" aus KleiderschrankUi.luau): Reiter unter der Kopfzeile.
+-- baue(rahmen) füllt den Bereich einmal, gezeigt(an) meldet, wann er sichtbar wird.
+type Bereich = { id: string, titel: string, baue: (Frame) -> (), gezeigt: (boolean) -> () }
+local bereiche: { Bereich } = {}
+local FAEHIGKEITEN = "Faehigkeiten"
+local aktiverBereich = FAEHIGKEITEN
+local bereichRahmen: { [string]: Frame } = {}
+local shopKartenTeile: { GuiObject } = {} -- die Fähigkeiten-Karten (im Bereich "Fähigkeiten")
+local reiterKnoepfe: { [string]: TextButton } = {}
+local REITER_H = 44
+local gebautMitBereichen = 0
+local function reiterHoehe(): number
+	return if #bereiche > 0 then REITER_H else 0
+end
 local passend = 1 -- Skalierung, damit das Fenster auf den Bildschirm passt
 local animWert = 0.85 -- 0.85 (zu) .. 1 (offen), wird getweent
 local animObjekt: NumberValue? = nil
@@ -582,6 +599,10 @@ local function berechnePassend()
 end
 
 local function baueFenster(parent: Instance)
+	if #bereiche > 0 then
+		-- Platz für die Reiter und die breiteren Bereiche (Kleider: Liste, Vorschau, Karten)
+		FENSTER_B, FENSTER_H = 920, 524 + REITER_H
+	end
 	local g = neu("ScreenGui", {
 		Name = "JellyShop",
 		ResetOnSpawn = false,
@@ -1002,7 +1023,7 @@ end
 local function baueKarten()
 	local liste = faehigkeiten()
 	local anzahl = #liste
-	local y = KOPF_H + 16
+	local y = KOPF_H + 16 + reiterHoehe()
 	local breite = math.floor((FENSTER_B - 2 * INNEN - (anzahl - 1) * LUECKE) / anzahl)
 	for i, f in liste do
 		baueFaehigkeitKarte(f, i, INNEN + (i - 1) * (breite + LUECKE), y, breite)
@@ -1151,10 +1172,91 @@ end
 
 local zuNummer = 0 -- verhindert, dass ein altes Schließen ein neues Öffnen abschaltet
 
+-- Zwischen den Bereichen umschalten (Fähigkeiten-Karten oder ein angemeldeter Bereich)
+local function zeigeBereich(id: string)
+	if id ~= FAEHIGKEITEN and not bereichRahmen[id] then
+		id = FAEHIGKEITEN
+	end
+	local vorher = aktiverBereich
+	aktiverBereich = id
+	for _, teil in shopKartenTeile do
+		teil.Visible = id == FAEHIGKEITEN
+	end
+	for bid, rahmen in bereichRahmen do
+		rahmen.Visible = bid == id
+	end
+	for rid, k in reiterKnoepfe do
+		local an = rid == id
+		k.BackgroundColor3 = if an then FARBE.Lavendel else FARBE.Weiss
+		k.TextColor3 = if an then FARBE.Weiss else FARBE.Tinte
+	end
+	for _, b in bereiche do
+		if b.id == vorher and vorher ~= id then
+			task.spawn(b.gezeigt, false)
+		end
+		if b.id == id and offen then
+			task.spawn(b.gezeigt, true)
+		end
+	end
+end
+
+-- Reiter-Leiste und Bereichs-Rahmen bauen (nur wenn Bereiche angemeldet sind)
+local function baueBereiche()
+	table.clear(bereichRahmen)
+	table.clear(reiterKnoepfe)
+	if #bereiche == 0 then
+		return
+	end
+	local liste = { { id = FAEHIGKEITEN, titel = "⚡ Fähigkeiten" } }
+	for _, b in bereiche do
+		table.insert(liste, { id = b.id, titel = b.titel })
+	end
+	for i, r in liste do
+		local k = neu("TextButton", {
+			Name = "Reiter_" .. r.id,
+			Position = UDim2.fromOffset(INNEN + (i - 1) * 196, KOPF_H + 8),
+			Size = UDim2.fromOffset(184, REITER_H - 8),
+			AutoButtonColor = true,
+			BackgroundColor3 = FARBE.Weiss,
+			BorderSizePixel = 0,
+			Font = SCHRIFT,
+			Text = r.titel,
+			TextColor3 = FARBE.Tinte,
+			TextSize = 20,
+			ZIndex = 5,
+		}, flaeche)
+		ecken(k)
+		kontur(k, FARBE.Lavendel, 2)
+		reiterKnoepfe[r.id] = k
+		k.Activated:Connect(function()
+			klang("Klick")
+			zeigeBereich(r.id)
+		end)
+	end
+	local oben = KOPF_H + REITER_H + 14
+	for _, b in bereiche do
+		local rahmen = neu("Frame", {
+			Name = "Bereich_" .. b.id,
+			Position = UDim2.fromOffset(INNEN, oben),
+			Size = UDim2.fromOffset(FENSTER_B - 2 * INNEN, FENSTER_H - oben - INNEN + 6),
+			BackgroundTransparency = 1,
+			Visible = false,
+			ZIndex = 4,
+		}, flaeche)
+		bereichRahmen[b.id] = rahmen
+		local ok, fehler = pcall(b.baue, rahmen)
+		if not ok then
+			warn("[Jelly Harbor] ShopUi: Bereich " .. b.id .. ": " .. tostring(fehler))
+		end
+	end
+	zeigeBereich(aktiverBereich)
+end
+
 -- Fenster bei Bedarf bauen (oeffnen kann vor start aufgerufen werden)
 local function sicherGebaut(): boolean
 	local g = gui
-	if g and g.Parent ~= nil then
+	-- neu bauen, wenn inzwischen ein Bereich dazukam (aber nie, während das Fenster offen ist)
+	if g and g.Parent ~= nil and (gebautMitBereichen == #bereiche or offen) then
 		return true
 	end
 	if g then
@@ -1168,7 +1270,19 @@ local function sicherGebaut(): boolean
 		return false
 	end
 	baueFenster(playerGui)
+	gebautMitBereichen = #bereiche
+	local vorher = {}
+	for _, k in flaeche:GetChildren() do
+		vorher[k] = true
+	end
 	baueKarten()
+	table.clear(shopKartenTeile)
+	for _, k in flaeche:GetChildren() do
+		if not vorher[k] and k:IsA("GuiObject") then
+			table.insert(shopKartenTeile, k)
+		end
+	end
+	baueBereiche()
 	local wert = neu("NumberValue", { Name = "Animation", Value = animWert })
 	wert.Parent = gui
 	wert:GetPropertyChangedSignal("Value"):Connect(function()
@@ -1195,15 +1309,39 @@ function ShopUi.istOffen(): boolean
 	return offen
 end
 
-function ShopUi.oeffnen()
+-- Welcher Reiter gerade gezeigt wird ("Faehigkeiten" oder die id eines angemeldeten Bereichs)
+function ShopUi.aktiverBereich(): string
+	return aktiverBereich
+end
+
+-- Einen Bereich als Reiter anmelden (KleiderschrankUi). Ist das Fenster schon gebaut, wird es neu
+-- gebaut (nur solange es zu ist; sonst beim nächsten Öffnen, siehe sicherGebaut).
+function ShopUi.bereichAnmelden(id: string, titel: string, baue: (Frame) -> (), gezeigt: (boolean) -> ())
+	for _, b in bereiche do
+		if b.id == id then
+			return
+		end
+	end
+	table.insert(bereiche, { id = id, titel = titel, baue = baue, gezeigt = gezeigt })
+	if gui and not offen then
+		sicherGebaut() -- baut alles mit Reitern neu
+	end
+end
+
+-- bereich (optional): mit diesem Reiter öffnen, z. B. "Kleider". Ohne: die Fähigkeiten.
+function ShopUi.oeffnen(bereich: string?)
 	if not sicherGebaut() then
 		return
 	end
 	local g = gui :: ScreenGui
 	if offen then
+		if bereich then
+			zeigeBereich(bereich)
+		end
 		return
 	end
 	offen = true
+	zeigeBereich(bereich or FAEHIGKEITEN)
 	zuNummer += 1
 	klang("FensterAuf")
 	berechnePassend()
@@ -1230,6 +1368,11 @@ function ShopUi.schliessen()
 	offen = false
 	zuNummer += 1
 	klang("FensterZu")
+	for _, b in bereiche do
+		if b.id == aktiverBereich then
+			task.spawn(b.gezeigt, false)
+		end
+	end
 	local nummer = zuNummer
 	local wert = animObjekt
 	if wert then

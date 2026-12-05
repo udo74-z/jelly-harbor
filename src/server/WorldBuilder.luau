@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local GeleeLaterne = require(ReplicatedStorage.Shared.GeleeLaterne)
+local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 
 local WorldBuilder = {}
 
@@ -573,6 +574,97 @@ local function entferneGrasUnterPflaster()
 		end
 	end
 	terrain:WriteVoxels(region, 4, materialien, belegung)
+end
+
+-- Stadtinsel-Gelände auf die geplante Höhe bringen.
+-- FillBlock, FillCylinder und FillBall schreiben die Füllung als Anteil der Zelle (Oberkante 8 = Zelle
+-- 4..8 ganz voll). Roblox zeichnet die Oberfläche aber bei Unterkante + 2 + 4 * Füllung (gemessen am
+-- Festland, siehe Gelaende.luau): Die ganze Stadtinsel lag dadurch 2 Studs zu hoch, Vorplätze,
+-- Hafenplatz und Sockel steckten im Sand. Hier wird jede Landspalte so umgeschrieben, dass die
+-- Oberfläche wieder dort liegt, wo die Füllung sie meint. Nur Zellen, die Gelaende.luau nie anfasst
+-- (näher als STADT.schutz an der Mitte); Wasser und Meeresgrund bleiben, wie sie sind.
+local ANGLEICH_R = 296 -- = Weltkarte.STADT.schutz
+local ANGLEICH_UNTEN, ANGLEICH_OBEN = -8, 24 -- Höhenbereich (Vielfache von 4)
+
+local function stadtGelaendeAngleichen(): number
+	local terrain = Workspace.Terrain
+	local R = math.ceil(ANGLEICH_R / 4) * 4
+	local region = Region3.new(Vector3.new(-R, ANGLEICH_UNTEN, -R), Vector3.new(R, ANGLEICH_OBEN, R))
+	local materialien, belegung = terrain:ReadVoxels(region, 4)
+	local groesse = materialien.Size
+	local LUFT, WASSER = Enum.Material.Air, Enum.Material.Water
+	local geaendert = 0
+	for i = 1, groesse.X do
+		local x0 = -R + (i - 1) * 4
+		local nx = math.max(x0, math.min(0, x0 + 4)) -- nächster Punkt der Zelle zur Mitte
+		local mx, mb = materialien[i], belegung[i]
+		for k = 1, groesse.Z do
+			local z0 = -R + (k - 1) * 4
+			local nz = math.max(z0, math.min(0, z0 + 4))
+			if nx * nx + nz * nz >= ANGLEICH_R * ANGLEICH_R then
+				continue
+			end
+			-- oberste feste Zelle der Spalte (Wasser zählt nicht als fest)
+			local oben = nil
+			for j = groesse.Y, 1, -1 do
+				local mat = mx[j][k]
+				if mat ~= LUFT and mat ~= WASSER and mb[j][k] > 0 then
+					oben = j
+					break
+				end
+			end
+			if not oben or oben < 2 then
+				continue
+			end
+			-- Unter Wasser nichts ändern (Meeresgrund, Hafenbecken)
+			if oben < groesse.Y and mx[oben + 1][k] == WASSER then
+				continue
+			end
+			local yb = ANGLEICH_UNTEN + (oben - 1) * 4
+			local hoehe = yb + 4 * mb[oben][k] -- so hoch soll die Oberfläche liegen
+			if hoehe <= 0.5 then
+				continue
+			end
+			local material = mx[oben][k]
+			local fOben = math.clamp((hoehe - 2 - yb) / 4, 0, 1)
+			local fDarunter = math.clamp((hoehe - 2 - (yb - 4)) / 4, 0, 1)
+			if fOben < 0.02 then
+				mx[oben][k] = LUFT
+				mb[oben][k] = 0
+				mx[oben - 1][k] = material -- das Oberflächen-Material wandert eine Zelle nach unten
+			else
+				mb[oben][k] = fOben
+			end
+			mb[oben - 1][k] = fDarunter
+			geaendert += 1
+		end
+	end
+	terrain:WriteVoxels(region, 4, materialien, belegung)
+	return geaendert
+end
+
+-- Misst nach dem Bau, wo das Gelände der Stadtinsel wirklich liegt (Ausgabe im Output-Fenster).
+local function stadtBodenMessen()
+	task.delay(2, function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { Workspace.Terrain }
+		local punkte = {
+			{ "Wiese bei der Wabbel-Werkstatt", Vector3.new(-27, 40, 118) },
+			{ "Wiese innen", Vector3.new(60, 40, 60) },
+			{ "Strand", Vector3.new(-245, 40, -20) },
+			{ "Meer vor dem Hafen (Soll 0)", Vector3.new(60, 40, 300) },
+		}
+		local teile = {}
+		for _, p in punkte do
+			local treffer = Workspace:Raycast(p[2], Vector3.new(0, -80, 0), params)
+			table.insert(
+				teile,
+				string.format("%s %s", p[1], if treffer then string.format("%.1f", treffer.Position.Y) else "?")
+			)
+		end
+		print(string.format("[Gelaende] Stadtinsel-Boden (Soll %d): %s", BODEN, table.concat(teile, ", ")))
+	end)
 end
 
 ----------------------------------------------------------------------
@@ -2522,7 +2614,9 @@ local function baueFischmarkt(welt: Folder)
 		markt
 	)
 
-	schwebeSchild(theke, "Fischmarkt\n(Job bald verfügbar)", 9, 150, 240, 64)
+	-- Hier beginnt das Angeln (FischJob.luau: "Angel holen" und "Fische verkaufen")
+	markiere(theke, "FischTheke")
+	schwebeSchild(theke, "Fischmarkt\nAngeln & Fische verkaufen", 9, 150, 240, 64)
 	hindernis(pos)
 	hindernis((cf * CFrame.new(0, 0, wegBis / 2)).Position)
 end
@@ -3210,6 +3304,155 @@ local function baueHafen(welt: Folder)
 end
 
 ----------------------------------------------------------------------
+-- Angelsteg hinter dem Fischmarkt (Maße in Weltkarte.Angelsteg, Job in FischJob.luau)
+----------------------------------------------------------------------
+-- Wird erst nach der Natur gebaut: Was die Natur zufällig auf die Steg-Fläche gestellt hat (Palme,
+-- Liegestuhl, Küstenfels), wird dort weggeräumt. So bleibt der Zufall der übrigen Natur unverändert.
+
+local function baueAngelsteg(welt: Folder)
+	local A = Weltkarte.Angelsteg
+	local P = Weltkarte.angelstegPunkt
+	local steg = modell("Angelsteg", welt)
+	local holz = Color3.fromRGB(184, 140, 98)
+	-- Lage auf dem Steg: lokal -Z (LookVector) zeigt hinaus aufs Meer, lokal X quer zum Steg
+	local function lage(r: number, quer: number, y: number): CFrame
+		return CFrame.lookAt(P(r, quer, y), P(r + 1, quer, y))
+	end
+
+	-- Rechteck der Steg-Fläche (für Natur und Gelände): r von .. bis, quer -halb .. halb
+	local flaechen = {
+		{ von = A.von, bis = A.bis, halb = A.breite / 2 },
+		{ von = A.kopfVon, bis = A.kopfBis, halb = A.kopfBreite / 2 },
+	}
+	local function aufSteg(pos: Vector3, rand: number): boolean
+		local w = math.rad(A.grad)
+		local dx, dz = math.cos(w), math.sin(w)
+		local r = pos.X * dx + pos.Z * dz
+		local quer = -pos.X * dz + pos.Z * dx
+		for _, f in flaechen do
+			if r > f.von - rand and r < f.bis + rand and math.abs(quer) < f.halb + rand then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- 1. Natur (Palmen, Strandmöbel) von der Fläche räumen
+	local natur = welt:FindFirstChild("Natur")
+	if natur then
+		for _, ding in natur:GetDescendants() do
+			if
+				ding:IsA("BasePart")
+				and ding.Parent
+				and ding.Position.Y > A.oben - 3
+				and aufSteg(ding.Position, 1.5)
+			then
+				-- ganzes Modell (Palme, Schirm) weg, nicht nur das eine Teil
+				local ganz: Instance = ding
+				while ganz.Parent and ganz.Parent ~= natur and ganz.Parent:IsA("Model") do
+					ganz = ganz.Parent
+				end
+				ganz:Destroy()
+			end
+		end
+	end
+	-- Küstenfelsen (Gelände) über den Brettern wegräumen. Über dem Sand (bis r 262, Oberkante 8) erst ab 8,
+	-- weiter draußen (Stufen 5,5 und 3, dann Wasser) schon ab 4. Zellen sind 4 Studs groß.
+	local terrain = Workspace.Terrain
+	local raeumen = {
+		{ von = A.von - 2, bis = 264, halb = A.breite / 2 + 2, unten = 8 },
+		{ von = 264, bis = A.bis, halb = A.breite / 2 + 2, unten = 4 },
+		{ von = A.kopfVon, bis = A.kopfBis + 2, halb = A.kopfBreite / 2 + 2, unten = 4 },
+	}
+	for _, f in raeumen do
+		terrain:FillBlock(
+			lage((f.von + f.bis) / 2, 0, (f.unten + 20) / 2),
+			Vector3.new(f.halb * 2, 20 - f.unten, f.bis - f.von),
+			Enum.Material.Air
+		)
+	end
+
+	-- 2. Bretter und Pfähle
+	for _, f in flaechen do
+		local laenge = f.bis - f.von
+		teil({
+			Name = "Steg",
+			Size = Vector3.new(f.halb * 2, 1, laenge),
+			CFrame = lage((f.von + f.bis) / 2, 0, A.oben - 0.5),
+			Color = holz,
+			Material = Enum.Material.WoodPlanks,
+		}, steg)
+	end
+	local function pfahl(r: number, quer: number)
+		local oben = A.oben - 0.4
+		zylinder(P(r, quer, (MEERESGRUND + oben) / 2), oben - MEERESGRUND, 1.2, {
+			Name = "Pfahl",
+			Color = FARBE.HolzDunkel,
+			Material = Enum.Material.Wood,
+		}, steg)
+	end
+	for r = 266, A.bis - 2, 8 do
+		pfahl(r, -A.breite / 2 + 0.6)
+		pfahl(r, A.breite / 2 - 0.6)
+	end
+	for _, quer in { -A.kopfBreite / 2 + 0.6, A.kopfBreite / 2 - 0.6 } do
+		pfahl(A.kopfVon + 0.6, quer)
+		pfahl(A.kopfBis - 0.6, quer)
+	end
+	-- Pfosten mit Rettungsring an der Ecke und ein paar Poller
+	zylinder(P(A.kopfBis - 0.6, 0, A.oben + 1.6), 3.2, 0.4, { Name = "Ringpfosten", Color = FARBE.Weiss }, steg)
+	rettungsring(lage(A.kopfBis - 0.85, 0, A.oben + 2.2), 2.2, steg)
+	poller(P(A.kopfVon + 0.8, -A.kopfBreite / 2 + 2.2, A.oben), steg)
+	poller(P(A.kopfVon + 0.8, A.kopfBreite / 2 - 2.2, A.oben), steg)
+
+	-- Schild am Anfang (steht neben dem Steg im Sand, damit es niemandem im Weg ist)
+	zylinder(P(A.von + 1, -A.breite / 2 - 1.2, BODEN + 2), 4, 0.35, {
+		Name = "Schildpfosten",
+		Color = FARBE.HolzDunkel,
+		Material = Enum.Material.Wood,
+	}, steg)
+	local schild = teil({
+		Name = "Schild",
+		Size = Vector3.new(4.6, 1.4, 0.25),
+		CFrame = lage(A.von + 1, -A.breite / 2 - 1.2, BODEN + 4.2),
+		Color = FARBE.Creme,
+		CanCollide = false,
+	}, steg)
+	schrift(schild, "Angelsteg", FARBE.SchildBlau, Enum.NormalId.Back)
+	schrift(schild, "Angelsteg", FARBE.SchildBlau, Enum.NormalId.Front)
+
+	-- 3. Angelplätze: Eimer und eine Markierung auf den Brettern. Den Prompt hängt FischJob.luau an.
+	for nr, platz in Weltkarte.angelplaetze() do
+		local fleck = teil({
+			Name = "Angelplatz",
+			Size = Vector3.new(2.4, 0.1, 2.4),
+			CFrame = CFrame.new(platz.stand + Vector3.new(0, 0.03, 0)),
+			Color = Color3.fromRGB(96, 170, 226),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CanQuery = false,
+		}, steg)
+		fleck:SetAttribute("Nr", nr)
+		fleck:SetAttribute("Wurf", platz.wurf)
+		markiere(fleck, "Angelplatz")
+		-- Eimer daneben (Richtung Stegmitte)
+		local zurMitte = (P((A.kopfVon + A.kopfBis) / 2, 0, A.oben) - platz.stand) * Vector3.new(1, 0, 1)
+		local eimer = platz.stand + (if zurMitte.Magnitude > 0.1 then zurMitte.Unit * 1.9 else Vector3.zero)
+		zylinder(eimer + Vector3.new(0, 0.6, 0), 1.2, 1.1, {
+			Name = "Eimer",
+			Color = Color3.fromRGB(240, 128, 128),
+			CanCollide = false,
+		}, steg)
+		zylinder(eimer + Vector3.new(0, 1.15, 0), 0.12, 1.15, {
+			Name = "Eimerrand",
+			Color = FARBE.Weiss,
+			CanCollide = false,
+		}, steg)
+	end
+	return steg
+end
+
+----------------------------------------------------------------------
 -- Wabbel-Werkstatt (Fähigkeiten-Laden) an der Hafenstraße
 ----------------------------------------------------------------------
 
@@ -3868,6 +4111,15 @@ function WorldBuilder.bauen(): Welt
 	else
 		warn("[WorldBuilder] Modul Natur fehlt, die Insel bleibt ohne Bäume")
 	end
+	-- Erst nach der Natur: der Steg räumt seine Fläche selbst frei (siehe baueAngelsteg)
+	sicher("Angelsteg", function()
+		baueAngelsteg(welt)
+	end)
+	-- Erst nach Natur und Angelsteg: auch ihre Sandwege, Hügel und Küstenfelsen sind mit FillBlock/FillBall gebaut
+	sicher("Gelände angleichen", function()
+		stadtGelaendeAngleichen()
+	end)
+	stadtBodenMessen()
 
 	return {
 		Ordner = welt,
