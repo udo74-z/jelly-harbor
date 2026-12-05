@@ -76,13 +76,15 @@ local GELAENDE_FARBEN = {
 	{ material = "Slate", farbe = Color3.fromRGB(66, 58, 88) },
 	{ material = "Sandstone", farbe = Color3.fromRGB(222, 160, 98) }, -- Karamell (Hänge des Puddingvulkans)
 	{ material = "Limestone", farbe = Color3.fromRGB(232, 224, 206) },
-	{ material = "Cobblestone", farbe = Color3.fromRGB(188, 180, 172) }, -- Kies im Bachbett
+	-- Kies im Bachbett: dunkel und moosig. Hell sah er unter dem klaren Wasser wie ein gepflasterter Weg aus,
+	-- das Wasser darüber war (besonders nachts) kaum zu sehen.
+	{ material = "Cobblestone", farbe = Color3.fromRGB(78, 96, 90) },
 	{ material = "Snow", farbe = Color3.fromRGB(240, 246, 255) }, -- bläulich weiß (hohe Berghänge)
 }
 
 local WASSER = {
 	WaterColor = Color3.fromRGB(40, 188, 198), -- Türkis
-	WaterTransparency = 0.72,
+	WaterTransparency = 0.5, -- vorher 0.72: im flachen Bach war das Wasser dann fast unsichtbar
 	WaterReflectance = 0.4,
 	WaterWaveSize = 0.12,
 	WaterWaveSpeed = 7,
