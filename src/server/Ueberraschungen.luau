@@ -472,6 +472,9 @@ local function bohnenBauen()
 		park = plan.park
 	end
 	for nr, s in BOHNEN do
+		-- Die Platzsuche fragt viele Teile ab: zwischen den Bohnen kurz Luft holen,
+		-- damit der Serverstart nicht stockt
+		task.wait()
 		local x, z = s.x, s.z
 		local startY: number? = nil
 		if s.name == "Puddingvulkan am Parkplatz" then
