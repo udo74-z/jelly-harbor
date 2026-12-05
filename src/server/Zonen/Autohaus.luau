@@ -35,8 +35,8 @@ local ABHOL_Z = { 8, 24 }
 local F = {
 	Hof = Color3.fromRGB(230, 228, 240),
 	HofStreifen = Color3.fromRGB(214, 210, 230),
-	Boden = Color3.fromRGB(250, 248, 255),
-	Wand = Color3.fromRGB(255, 250, 240),
+	Boden = Color3.fromRGB(224, 220, 236), -- nicht reinweiß: nachts mit Lampen sonst überstrahlt
+	Wand = Color3.fromRGB(242, 236, 228),
 	Sockel = Color3.fromRGB(196, 178, 246),
 	Saeule = Color3.fromRGB(255, 255, 255),
 	Glas = Color3.fromRGB(190, 226, 248),
@@ -46,7 +46,7 @@ local F = {
 	Schild = Color3.fromRGB(110, 170, 236),
 	SchildText = Color3.fromRGB(255, 255, 255),
 	Tinte = Color3.fromRGB(62, 70, 118),
-	Teller = Color3.fromRGB(255, 255, 255),
+	Teller = Color3.fromRGB(232, 232, 242),
 	Metall = Color3.fromRGB(150, 156, 178),
 	Linie = Color3.fromRGB(252, 250, 240),
 	Lampe = Color3.fromRGB(255, 232, 170),
@@ -197,7 +197,7 @@ local function baueShowroom(m: Model)
 	raum.Parent = m
 	-- Boden: glänzend, minimal höher als der Hof
 	local boden = teil(raum, "ShowroomBoden", Vector3.new(54, 0.3, 40), L(0, BODEN_INNEN - 0.15, 18), F.Boden)
-	boden.Reflectance = 0.12
+	boden.Reflectance = 0.04
 	-- Rückwand und Seitenwände (mit Sockelband)
 	teil(raum, "Rueckwand", Vector3.new(56, WAND_H, 1), L(0, BODEN_INNEN + WAND_H / 2, 38.5), F.Wand)
 	teil(raum, "Sockel", Vector3.new(56.2, 1.6, 1.2), L(0, BODEN_INNEN + 0.8, 38.4), F.Sockel, nil, nil, false)
@@ -344,7 +344,8 @@ local function baueShowroom(m: Model)
 	label.Parent = gui
 	gui.Parent = schild
 
-	-- Deckenlampen: runde Leuchtscheiben, drei Lampen immer an (drinnen ist es sonst düster)
+	-- Deckenlampen: runde Scheiben, vier Lampen immer an (drinnen ist es sonst düster). Kein Neon und
+	-- schwache Lichter: zusammen mit dem hellen Raum überstrahlte es nachts alles (Carstens Foto 2026-12-05).
 	for i, x in { -17, 0, 17 } do
 		for _, z in { 10, 27 } do
 			local lampe = teil(
@@ -353,14 +354,14 @@ local function baueShowroom(m: Model)
 				Vector3.new(0.4, 4.5, 4.5),
 				L(x, BODEN_INNEN + WAND_H - 0.3, z) * AUFRECHT,
 				F.Lampe,
-				Enum.Material.Neon,
+				nil,
 				"Zylinder",
 				false
 			)
 			if z == 10 or i == 2 then
 				local licht = Instance.new("PointLight")
-				licht.Range = 26
-				licht.Brightness = 0.7
+				licht.Range = 22
+				licht.Brightness = 0.4
 				licht.Color = Color3.fromRGB(255, 236, 210)
 				licht.Shadows = false
 				licht.Parent = lampe
@@ -423,11 +424,11 @@ local function baueTeller(m: Model, nummer: number, id: string, x: number, z: nu
 		Vector3.new(0.12, TELLER_D + 0.9, TELLER_D + 0.9),
 		L(x, BODEN_INNEN + 0.06, z) * AUFRECHT,
 		farbe,
-		Enum.Material.Neon,
+		nil,
 		"Zylinder",
 		false
 	)
-	leuchtring.CastShadow = false
+	leuchtring.CastShadow = false -- (kein Neon: sechs leuchtende Ringe am Boden überstrahlten nachts)
 
 	-- das Auto (ohne Kollision, es dreht sich ja), Blick zum Eingang
 	local lack = Fahrzeugtypen.lack(typ.standardLack) or BUNT[1]
@@ -440,6 +441,10 @@ local function baueTeller(m: Model, nummer: number, id: string, x: number, z: nu
 				d.CanQuery = false
 				d.CanTouch = false
 			end
+			-- Ausstellungsautos ohne Nachtlicht: sonst leuchten nachts 12 Scheinwerfer im Raum
+			pcall(function()
+				CollectionService:RemoveTag(d, "Nachtlicht")
+			end)
 		end
 		local mitte = L(x, BODEN_INNEN + 0.6, z).Position
 		auto:SetAttribute("Mitte", mitte)
