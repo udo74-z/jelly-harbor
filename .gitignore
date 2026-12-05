@@ -1,0 +1,13 @@
+# Von Rojo gebaute Spieldateien
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Rojo-Programm (wird lokal heruntergeladen, nicht ins Repository)
+rojo
+rojo.exe
