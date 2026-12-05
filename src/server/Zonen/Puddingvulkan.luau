@@ -50,9 +50,13 @@ local RAMPE_LAENGE = 12 -- ab dem Plattform-Rand
 local RAMPE_BREITE = 6
 local RAMPE_ABFALL = 1.2 -- so viel tiefer liegt die Startkante als die Plattform
 
--- Parkplatz im Rahmen des Straßenendes: a = vorwärts (Fahrtrichtung), b = nach außen (talwärts)
-local PARK_A0, PARK_A1 = -0.5, 26
-local PARK_B0, PARK_B1 = 0.5, 13.5
+-- Parkplatz im Rahmen des Straßenendes: a = vorwärts (Fahrtrichtung), b = nach außen (talwärts).
+-- Groß genug für mehrere Autos und zum Wenden: innen eine breite Fahrfläche neben der Straße, außen an der
+-- Brüstung eine Reihe Parkbuchten (auch für Kombis), dazwischen Platz zum Rangieren.
+local PARK_A0, PARK_A1 = -14, 26
+local PARK_B0, PARK_B1 = 0.5, 27
+local PARK_BUCHT_TIEFE = 13 -- Parkbuchten an der Brüstung, so tief (Kombi 12 Studs)
+local PARK_BUCHT_BREITE = 7
 local PARK_UEBER_STRASSE = 0.05 -- Oberkante knapp über der Fahrbahn (kein Flackern)
 
 ----------------------------------------------------------------------
@@ -689,36 +693,53 @@ local function bauParkplatz(plan, parent: Instance)
 		}, m)
 	end
 
-	-- Brüstung außen, hinten neben der Straße und vorne (dort Öffnung für die Treppe)
+	-- Brüstung außen, hinten neben der Straße (Öffnung für die Einfahrt) und vorne (Öffnung für die Treppe)
 	local trB0 = PARK_B0 + 0.5
 	local trB1 = trB0 + TREPPE_BREITE
 	mauer(lokal(PARK_A0, PARK_B1 - 0.5, 0), lokal(PARK_A1, PARK_B1 - 0.5, 0), oben - 1, oben + 1.2, 1, m)
-	mauer(lokal(PARK_A0 + 0.5, 8.6, 0), lokal(PARK_A0 + 0.5, PARK_B1 - 1, 0), oben - 1, oben + 1.2, 1, m)
+	mauer(lokal(PARK_A0 + 0.5, 9.5, 0), lokal(PARK_A0 + 0.5, PARK_B1 - 1, 0), oben - 1, oben + 1.2, 1, m)
 	mauer(lokal(PARK_A1 - 0.5, trB1 + 0.2, 0), lokal(PARK_A1 - 0.5, PARK_B1 - 1, 0), oben - 1, oben + 1.2, 1, m)
 
 	-- Stützmauer innen (hangseitig): fängt den Hang ab
 	mauer(lokal(2, PARK_B0 - 0.6, 0), lokal(PARK_A1, PARK_B0 - 0.6, 0), oben - 1, oben + 4, 1.2, m)
 
-	-- Parkbuchten: weiße Linien, Autos schauen ins Tal. Zwischen Stützmauer (b 0,5) und Brüstung
-	-- (b 12,35) ist Platz für 9,5 Studs lange Kleinwagen (ein Kombi mit 12 Studs passt nicht).
-	for _, a in { 7, 14, 21 } do
-		local pos = lokal(a, 7, oben)
-		table.insert(bau.parkplaetze, { cf = CFrame.lookAt(pos, pos + R), art = "Kleinwagen" })
-	end
-	for _, a in { 3.5, 10.5, 17.5, 24.5 } do
-		local p = lokal(a, 7.4, oben + 0.03)
+	-- Parkbuchten an der Brüstung: weiße Linien, Autos schauen ins Tal. Davor bleibt eine breite Fahrfläche
+	-- (b 0,5 bis 13,5, dazu die halbe Straße) zum Wenden. Drei Buchten haben ein Deko-Auto, der Rest ist frei.
+	local buchtInnen = PARK_B1 - 1 - PARK_BUCHT_TIEFE
+	local buchtMitte = buchtInnen + PARK_BUCHT_TIEFE / 2
+	local buchten = math.floor((PARK_A1 - PARK_A0 - 5) / PARK_BUCHT_BREITE)
+	local a0 = PARK_A0 + 2.5 + ((PARK_A1 - PARK_A0 - 5) - buchten * PARK_BUCHT_BREITE) / 2
+	for i = 0, buchten do
+		local p = lokal(a0 + i * PARK_BUCHT_BREITE, buchtMitte, oben + 0.03)
 		deko({
 			Name = "Linie",
-			Size = Vector3.new(0.4, 0.06, 8.6),
+			Size = Vector3.new(0.4, 0.06, PARK_BUCHT_TIEFE - 0.6),
 			CFrame = CFrame.fromMatrix(p, T, OBEN),
 			Color = FARBE.Linie,
 			CastShadow = false,
 		}, m)
 	end
-
-	-- Parkschild "P"
+	-- Haltelinie vor den Buchten
 	do
-		local fuss = lokal(1, PARK_B1 - 1.6, oben)
+		local p = lokal((a0 + a0 + buchten * PARK_BUCHT_BREITE) / 2, buchtInnen, oben + 0.03)
+		deko({
+			Name = "Linie",
+			Size = Vector3.new(buchten * PARK_BUCHT_BREITE, 0.06, 0.4),
+			CFrame = CFrame.fromMatrix(p, T, OBEN),
+			Color = FARBE.Linie,
+			CastShadow = false,
+		}, m)
+	end
+	for i = 1, buchten do
+		if i % 2 == 1 and i ~= buchten then -- jede zweite Bucht ein Deko-Auto, die letzte (an der Treppe) frei
+			local pos = lokal(a0 + (i - 0.5) * PARK_BUCHT_BREITE, buchtMitte + 0.8, oben)
+			table.insert(bau.parkplaetze, { cf = CFrame.lookAt(pos, pos + R), art = "Kleinwagen" })
+		end
+	end
+
+	-- Parkschild "P" an der Einfahrt
+	do
+		local fuss = lokal(PARK_A0 + 1.2, PARK_B1 - 1.6, oben)
 		zylinder(fuss + Vector3.new(0, 3.5, 0), 7, 0.35, { Name = "Pfosten", Color = FARBE.Metall }, m)
 		local schild = teil({
 			Name = "ParkSchild",
@@ -731,11 +752,12 @@ local function bauParkplatz(plan, parent: Instance)
 		schrift(schild, "P", FARBE.Weiss, Enum.NormalId.Back)
 	end
 
-	-- Laternen auf der Brüstung (eine mit echtem Licht), ein Blumenkübel in der freien Ecke an der
-	-- Rückwand. Die Parkbuchten (a 4..24, b 2,25..11,75) bleiben frei.
-	laterne(lokal(3.5, PARK_B1 - 0.5, oben + 1.5), m, true)
+	-- Laternen auf der Brüstung (eine mit echtem Licht), ein Blumenkübel in der Ecke neben der Treppe.
+	-- Parkbuchten und Fahrfläche bleiben frei.
+	laterne(lokal(PARK_A0 + 4, PARK_B1 - 0.5, oben + 1.5), m, true)
+	laterne(lokal((PARK_A0 + PARK_A1) / 2, PARK_B1 - 0.5, oben + 1.5), m, false)
 	laterne(lokal(PARK_A1 - 2, PARK_B1 - 0.5, oben + 1.5), m, false)
-	blumenKuebel(lokal(2.4, 10.3, oben), 2, m)
+	blumenKuebel(lokal(PARK_A1 - 2.2, trB1 + 2.4, oben), 2, m)
 
 	-- Torbogen "Gipfeltreppe" über dem Treppenanfang
 	do
@@ -758,7 +780,7 @@ local function bauParkplatz(plan, parent: Instance)
 	end
 
 	-- Wegpunkte (auf dem Belag) und Hindernis für die Natur
-	for _, ab in { { 5, 1.5 }, { 14, 1.5 }, { 23, 1.5 } } do
+	for _, ab in { { -8, 1.5 }, { 5, 1.5 }, { 14, 1.5 }, { 23, 1.5 }, { 0, 9 }, { 14, 9 } } do
 		table.insert(bau.wegpunkte, lokal(ab[1], ab[2], oben + 0.5))
 	end
 	hindernis(mitte.X, mitte.Z, math.sqrt((P.laenge / 2) ^ 2 + (P.breite / 2) ^ 2) + 2)
