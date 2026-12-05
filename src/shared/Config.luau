@@ -225,7 +225,7 @@ Config.Robux = {
 -- Startmusik (Startmusik.luau): läuft einmal, wenn man ins Spiel kommt (nicht nach jeder Fährfahrt).
 -- StartmusikId = die Audio-ID aus dem Creator Hub (create.roblox.com > Creations > Audio). 0 = keine Musik.
 Config.Musik = {
-	StartmusikId = 0,
+	StartmusikId = 124895855731568, -- "jelly-harbor-startmusik" (hochgeladen 2026-12-05)
 	Lautstaerke = 0.5, -- 0 = stumm, 1 = voll
 	Einblenden = 1.5, -- Sekunden bis zur vollen Lautstärke
 	Ausblenden = 2.5, -- Sekunden zum leisen Ausklingen (beim Stummschalten oder am Ende)
