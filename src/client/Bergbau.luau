@@ -22,6 +22,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
@@ -1631,6 +1632,44 @@ function Bergbau.start()
 	-- Eigener Druck auf "Hauen": der Arm schwingt sofort, nicht erst, wenn der Server zurückmeldet
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, wer: Player)
 		if wer == spieler and prompt.Name == PROMPT_HAUEN then
+			eigenerHieb()
+		end
+	end)
+
+	-- Klick oder Tippen mit der Spitzhacke in der Hand: zuschlagen. Steht man an einer Ader (ihr
+	-- "Hauen" wird gerade angezeigt), zählt der Klick wie ein Druck auf "Hauen"; sonst schlägt der
+	-- Glibb nur in die Luft (reine Optik, der Server zählt nichts).
+	local gezeigtesHauen: ProximityPrompt? = nil
+	ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
+		if prompt.Name == PROMPT_HAUEN then
+			gezeigtesHauen = prompt
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
+		if prompt == gezeigtesHauen then
+			gezeigtesHauen = nil
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(eingabe: InputObject, verbraucht: boolean)
+		if verbraucht then
+			return -- Knopf, Joystick oder Chat hat die Eingabe schon
+		end
+		local typ = eingabe.UserInputType
+		if typ ~= Enum.UserInputType.MouseButton1 and typ ~= Enum.UserInputType.Touch then
+			return
+		end
+		local figur = spieler.Character
+		if not figur or figur:GetAttribute("ErzHacke") ~= true then
+			return
+		end
+		local prompt = gezeigtesHauen
+		if prompt and prompt.Parent and prompt.Enabled then
+			if os.clock() - letzterEigenerSchwung < hiebSperre() then
+				return -- zu schnell: wie beim Druck auf E
+			end
+			prompt:InputHoldBegin()
+			prompt:InputHoldEnd()
+		else
 			eigenerHieb()
 		end
 	end)
