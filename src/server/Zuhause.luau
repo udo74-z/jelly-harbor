@@ -856,6 +856,26 @@ hausSetzen = function(player: Player, mitEffekt: boolean)
 	end
 end
 
+-- Auf bewohnten Grundstücken kurzer Rasen statt hohem Gras (Glibbwiese.rasen)
+local function rasenMaehen(nr: number, an: boolean)
+	local ok, fehler = pcall(function()
+		if Glibbwiese and Glibbwiese.rasen then
+			local zellen = Glibbwiese.rasen(nr, an)
+			print(
+				string.format(
+					"[Zuhause] Grundstück %d: %d Zellen %s",
+					nr,
+					zellen,
+					if an then "gemäht" else "Gras zurück"
+				)
+			)
+		end
+	end)
+	if not ok then
+		warn("[Zuhause] Rasen " .. nr .. ": " .. tostring(fehler))
+	end
+end
+
 local function vergeben(player: Player)
 	if grundstueckVon[player] or player.Parent ~= Players or not Glibbwiese then
 		return
@@ -869,6 +889,7 @@ local function vergeben(player: Player)
 			player:SetAttribute("ZuhauseNr", gs.nr)
 			player:SetAttribute("ZuhausePos", (gs.cf * CFrame.new(-3.5, 0, -2)).Position)
 			hausSetzen(player, false)
+			rasenMaehen(gs.nr, true)
 			briefkastenVorbereiten(player)
 			stellplatzVorbereiten(player)
 			return
@@ -885,6 +906,7 @@ local function freigeben(player: Player)
 	end
 	besitzer[nr] = nil
 	hausWeg(nr)
+	rasenMaehen(nr, false)
 	briefkastenLeeren(nr)
 	stellplatzLeeren(nr)
 	schildSetzen(nr, "Frei")
