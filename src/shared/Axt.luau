@@ -99,9 +99,18 @@ Axt.GRIFF_RUHE = Axt.lage(
 	Vector3.new(math.cos(grad(25)), 0, -math.sin(grad(25))),
 	Vector3.new(math.sin(grad(12)), math.cos(grad(12)), -0.12)
 )
--- GRIFF_HIEB: Stiel waagrecht nach vorn und 40° nach innen, Schneide nach unten. So führt die Schneide den
--- Schlag (der Arm dreht um die Schulter-X-Achse) und trifft den Stamm vor dem Glibb.
-Axt.GRIFF_HIEB = Axt.lage(Vector3.zero, Vector3.new(0, -1, 0), Vector3.new(-math.sin(grad(40)), 0, -math.cos(grad(40))))
+-- ARM_NEIGUNG: so weit ist der Arm beim Treffer nach vorn gehoben (Drehung um die Schulter-X-Achse, 0 = hängt).
+-- Der Schlag läuft waagrecht (Holzfaeller.luau dreht den Arm dabei um die senkrechte Schulter-Achse).
+Axt.ARM_NEIGUNG = grad(50)
+-- GRIFF_HIEB: Lage in der Faust beim Treffer. In der Welt (Arm um ARM_NEIGUNG gehoben, gerade nach vorn) zeigt
+-- der Stiel fast waagrecht nach vorn und etwas nach innen, die Schneide nach links in Schlagrichtung.
+-- So schlägt die Schneide waagrecht in den Stamm vor dem Glibb, etwa 2 Studs über dem Boden.
+do
+	local stielWelt = Vector3.new(-0.15, -0.25, -0.96)
+	local schneideWelt = Vector3.new(-1, 0, 0)
+	local arm = CFrame.Angles(Axt.ARM_NEIGUNG, 0, 0) -- Drehung der Hand gegenüber der Ruhe
+	Axt.GRIFF_HIEB = Axt.lage(Vector3.zero, arm:VectorToObjectSpace(schneideWelt), arm:VectorToObjectSpace(stielWelt))
+end
 -- RUECKEN: schräg über den Rücken, 1,75 hinter dem Torso (außen auf der Hülle), Kopf unten rechts
 Axt.RUECKEN = Axt.lage(Vector3.new(-0.45, 0.75, 1.75), Vector3.new(0.86, 0.5, 0), Vector3.new(0.5, -0.86, 0))
 

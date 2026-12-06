@@ -38,10 +38,18 @@ local TAG_STAMM = "HolzStamm"
 local TAG_ABLAGE = "HolzAblage"
 local TAG_STAPEL = "HolzStapel"
 
--- Arm-Schwung: ausholen bis ARM_HOCH (über den Kopf), zuschlagen bis ARM_SCHLAG (vorne unten).
--- Schlägt der Arm in Studio nach hinten, die Vorzeichen der beiden Winkel tauschen.
-local ARM_HOCH = math.rad(155)
-local ARM_SCHLAG = math.rad(55)
+-- Arm-Schwung waagrecht wie beim echten Fällen: der Arm hebt sich nach vorn (Axt.ARM_NEIGUNG) und holt dabei
+-- nach rechts hinten aus (ARM_AUSHOLEN), schlägt dann quer nach links in den Stamm (Treffer bei 0 Grad, gerade
+-- vor dem Glibb) und schwingt etwas nach (ARM_NACH). Drehung um die senkrechte Schulter-Achse, + = nach links.
+local ARM_AUSHOLEN = math.rad(-105)
+local ARM_NACH = math.rad(12)
+-- Vor dem Schwung stellt sich der eigene Glibb so vor den Baum, dass die Schneide beim Treffer genau an der
+-- Rinde sitzt (gerechnet aus den Gelenken der eigenen Figur: passt für jede Avatar-Größe).
+local STAMM_RADIUS = 0.8 -- halbe Breite des stehenden Stamms (Maßstab 1, wie STAMM_STEHEND)
+local EINSCHNITT = 0.2 -- so tief sitzt die Schneide beim Treffer in der Rinde
+local SCHRITT_TEMPO = 24 -- Studs pro Sekunde beim Hinstellen
+local SCHRITT_MAX = 0.2 -- Sekunden: länger dauert das Hinstellen nie
+local SCHRITT_WEIT = 9 -- weiter weg (Studs, waagrecht) stellt sich der Glibb nicht hin
 local SCHWUNG_DAUER = 0.32 -- Sekunden für einen Schwung
 local HIEB_SPERRE = 0.3 -- der eigene Glibb schwingt höchstens so oft (mit besserem Werkzeug; sonst seltener)
 
@@ -290,15 +298,27 @@ local function gleich(a: CFrame, b: CFrame): boolean
 		and (a.UpVector - b.UpVector).Magnitude < 1e-4
 end
 
--- Armwinkel zum Fortschritt u (0..1): ausholen bis 0,45, zuschlagen bis 0,7, zurück bis 1.
--- CFrame.Angles(w, 0, 0) dreht den hängenden Arm nach vorne und oben (-Z ist vorne).
-local function armWinkel(u: number): number
+local function weich(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- Arm-Lage zum Fortschritt u (0..1): ausholen bis 0,45, zuschlagen bis 0,75 (Treffer bei Drehung 0, etwa
+-- bei 0,73), nachschwingen und zurück bis 1. CFrame.Angles(w, 0, 0) hebt den hängenden Arm nach vorn
+-- (-Z ist vorne), CFrame.Angles(0, d, 0) davor dreht ihn um die senkrechte Achse (+ = nach links).
+local function armLage(u: number): CFrame
+	local neigung, drehung
 	if u < 0.45 then
-		return ARM_HOCH * (u / 0.45)
-	elseif u < 0.7 then
-		return ARM_HOCH + (ARM_SCHLAG - ARM_HOCH) * ((u - 0.45) / 0.25)
+		local x = weich(u / 0.45)
+		neigung, drehung = Axt.ARM_NEIGUNG * x, ARM_AUSHOLEN * x
+	elseif u < 0.75 then
+		local x = (u - 0.45) / 0.3
+		neigung, drehung = Axt.ARM_NEIGUNG, ARM_AUSHOLEN + (ARM_NACH - ARM_AUSHOLEN) * x * x -- schneller werdend
+	else
+		local x = weich((u - 0.75) / 0.25)
+		neigung, drehung = Axt.ARM_NEIGUNG * (1 - x), ARM_NACH * (1 - x)
 	end
-	return ARM_SCHLAG * (1 - (u - 0.7) / 0.3)
+	return CFrame.Angles(0, drehung, 0) * CFrame.Angles(neigung, 0, 0)
 end
 
 local function schwungEnde(figur: Model, s: Schwung)
@@ -321,7 +341,7 @@ local function schwungSchritt()
 		local g = s.geschrieben
 		local basis = if g and gleich(ist, g) then s.basis else ist
 		s.basis = basis
-		local neu = CFrame.Angles(armWinkel(u), 0, 0) * basis
+		local neu = armLage(u) * basis
 		s.motor.Transform = neu
 		s.geschrieben = neu
 	end
@@ -476,16 +496,18 @@ local function schwinge(figur: Model?)
 end
 
 -- Eigener Druck auf "Hacken": sofort schwingen (höchstens alle HIEB_SPERRE Sekunden)
-local function eigenerHieb()
+local function eigenerHieb(): boolean
 	local jetzt = os.clock()
 	if jetzt - letzterEigenerSchwung < hiebSperre() then
-		return
+		return false
 	end
 	local figur = spieler.Character
 	if figur and figur:GetAttribute("HolzAxt") == true and figur:GetAttribute("Ragdoll") ~= true then
 		letzterEigenerSchwung = jetzt
 		schwinge(figur)
+		return true
 	end
+	return false
 end
 
 ---------------------------------------------------------------- Bäume: eine Animations-Lage pro Baum
@@ -1088,6 +1110,132 @@ local function ablageWeg(teil: Instance)
 	end
 end
 
+---------------------------------------------------------------- Vor den Baum stellen (nur der eigene Glibb)
+-- Beim eigenen Hieb dreht sich der Glibb zum Baum und rückt (in höchstens SCHRITT_MAX Sekunden) so weit heran
+-- oder zurück, dass die Schneide beim Treffer in der Rinde sitzt. Wo die Schneide dann ist, rechnen wir aus den
+-- Gelenken der eigenen Figur (Ruhe-Lagen der Motor6D, Schulter in der Treffer-Lage): das passt für jede
+-- Avatar-Größe. Der eigene Client bewegt die eigene Figur ohnehin selbst, die anderen sehen es mit.
+
+-- Lage eines Körperteils relativ zum HumanoidRootPart in Ruhe (Part1 = Part0 · C0 · Transform · C1⁻¹),
+-- nur die rechte Schulter bekommt die Transform schulter. nil, wenn die Kette nicht bis zur Wurzel reicht.
+local function ruheLage(teil: BasePart, wurzel: BasePart, schulter: CFrame, tiefe: number?): CFrame?
+	if teil == wurzel then
+		return CFrame.identity
+	end
+	if (tiefe or 0) > 8 then
+		return nil
+	end
+	for _, m in teil:GetChildren() do
+		if m:IsA("Motor6D") and m.Part1 == teil and m.Part0 then
+			local davor = ruheLage(m.Part0, wurzel, schulter, (tiefe or 0) + 1)
+			if not davor then
+				return nil
+			end
+			local t = if m.Name == "RightShoulder" then schulter else CFrame.identity
+			return davor * m.C0 * t * m.C1:Inverse()
+		end
+	end
+	return nil
+end
+
+-- Mitte der Schneide im Raum des HumanoidRootPart im Moment des Treffers (Arm nach vorn, Axt in Hieb-Lage)
+local function schneideBeimTreffer(figur: Model, wurzel: BasePart): Vector3?
+	local w, hand = axtWeldVon(figur)
+	local stiel = w and w.Part1
+	local axt = figur:FindFirstChild("HolzAxt")
+	local schneide = axt and axt:FindFirstChild("Schneide")
+	if not w or not hand or not stiel or not schneide or not schneide:IsA("BasePart") then
+		return nil
+	end
+	local handLage = ruheLage(hand, wurzel, CFrame.Angles(Axt.ARM_NEIGUNG, 0, 0))
+	if not handLage then
+		return nil
+	end
+	-- Die Ruhe-Lage vom Server: läuft schon eine Drehung, steht in C0 gerade unser eigener Wert
+	local d = axtDrehungen[figur]
+	local basisC0 = if d and d.weld == w then d.basis else w.C0
+	local stielLage = handLage * Axt.zwischenC0(basisC0, 1) * w.C1:Inverse()
+	return stielLage * stiel.CFrame:PointToObjectSpace(schneide.Position)
+end
+
+type Schritt = { wurzel: BasePart, start: number, dauer: number, von: CFrame, nach: CFrame }
+local schritt: Schritt? = nil
+local schrittVerbindung: RBXScriptConnection? = nil
+
+local function schrittEnde()
+	schritt = nil
+	if schrittVerbindung then
+		schrittVerbindung:Disconnect()
+		schrittVerbindung = nil
+	end
+end
+
+local function schrittBild()
+	local s = schritt
+	local figur = spieler.Character
+	if not s or not s.wurzel.Parent or not figur or figur:GetAttribute("Ragdoll") == true then
+		schrittEnde()
+		return
+	end
+	local x = weich((os.clock() - s.start) / s.dauer)
+	local lage = s.von:Lerp(s.nach, x) -- waagrechte Lage (y = 0) und Blickrichtung
+	local w = s.wurzel
+	w.CFrame = CFrame.new(lage.Position.X, w.Position.Y, lage.Position.Z) * lage.Rotation
+	w.AssemblyLinearVelocity = Vector3.new(0, w.AssemblyLinearVelocity.Y, 0)
+	if x >= 1 then
+		schrittEnde()
+	end
+end
+
+local function vorDenBaum(baum: Model)
+	local figur = spieler.Character
+	local wurzel = wurzelVon(figur)
+	local humanoid = figur and figur:FindFirstChildOfClass("Humanoid")
+	if not figur or not wurzel or not humanoid or humanoid.Sit or humanoid.FloorMaterial == Enum.Material.Air then
+		return
+	end
+	local klinge = schneideBeimTreffer(figur, wurzel)
+	if not klinge then
+		return
+	end
+	local basis = basisVon(baum)
+	local zum = flach(basis - wurzel.Position)
+	if zum.Magnitude > SCHRITT_WEIT or zum.Magnitude < 0.05 then
+		return
+	end
+	local blick = CFrame.lookAt(Vector3.zero, zum.Unit)
+	local radius = STAMM_RADIUS * zahl(baum:GetAttribute("Massstab"), 1) - EINSCHNITT
+	local mitte = flach(basis)
+	-- Schneide (waagrecht) = Wurzel + blick · klinge  und  Schneide = Stamm-Mitte - Blickrichtung · radius
+	local ziel = mitte - zum.Unit * radius - blick:VectorToWorldSpace(flach(klinge))
+	if (ziel - mitte).Magnitude < radius + 1 then
+		return -- die Schneide reicht kaum vor den Körper: lieber stehen bleiben als in den Stamm rutschen
+	end
+	local von = CFrame.new(flach(wurzel.Position))
+		* CFrame.lookAt(Vector3.zero, flach(wurzel.CFrame.LookVector)).Rotation
+	local nach = CFrame.new(ziel) * blick
+	local weg = (ziel - von.Position).Magnitude
+	if weg < 0.05 and von.LookVector:Dot(nach.LookVector) > 0.999 then
+		return
+	end
+	schritt = {
+		wurzel = wurzel,
+		start = os.clock(),
+		dauer = math.clamp(weg / SCHRITT_TEMPO, 0.08, SCHRITT_MAX),
+		von = von,
+		nach = nach,
+	}
+	if not schrittVerbindung then
+		schrittVerbindung = RunService.PreSimulation:Connect(function()
+			local ok, fehler = pcall(schrittBild)
+			if not ok then
+				warn("[Holzfaeller] Hinstellen: " .. tostring(fehler))
+				schrittEnde()
+			end
+		end)
+	end
+end
+
 ---------------------------------------------------------------- Start
 
 local gestartet = false
@@ -1124,8 +1272,15 @@ function Holzfaeller.start()
 
 	-- Eigener Druck auf "Hacken": der Arm schwingt sofort, nicht erst, wenn der Server zurückmeldet
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, wer: Player)
-		if wer == spieler and prompt.Name == "HackenPrompt" then
-			eigenerHieb()
+		if wer == spieler and prompt.Name == "HackenPrompt" and eigenerHieb() then
+			-- Prompt sitzt am Ring "Markierung" im Baum-Modell
+			local baum = prompt.Parent and prompt.Parent.Parent
+			if baum and baum:IsA("Model") and CollectionService:HasTag(baum, TAG_BAUM) then
+				local ok, fehler = pcall(vorDenBaum, baum)
+				if not ok then
+					warn("[Holzfaeller] Hinstellen: " .. tostring(fehler))
+				end
+			end
 		end
 	end)
 end
