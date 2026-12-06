@@ -1065,6 +1065,24 @@ end
 local TAG_PAKET_PROMPT = "PaketPrompt"
 local TAG_BESITZER_PROMPT = "BesitzerPrompt"
 local paketPromptVerbindungen: { [Instance]: { RBXScriptConnection } } = {}
+-- Prompts, die wir hier ausgeschaltet haben (nur die schalten wir für Gruppenmitglieder wieder ein)
+local vonUnsAus: { [Instance]: boolean } = {}
+
+-- Gruppen (Server/Gruppe.luau): Prompts mit dem Attribut GruppeDarf (Mithacken am Baum, Mithauen an der
+-- Ader, Kisten aus dem Gelee-Express) darf auch nutzen, wer mit dem Besitzer in einer Gruppe ist. GruppeJob:
+-- nur, solange dieser Job bei uns selbst läuft (mithacken nur mit Axt).
+local function gruppeDarf(prompt: ProximityPrompt, besitzer: number): boolean
+	if prompt:GetAttribute("GruppeDarf") ~= true then
+		return false
+	end
+	local meine = spieler:GetAttribute("GruppeId")
+	local andere = Players:GetPlayerByUserId(besitzer)
+	if typeof(meine) ~= "number" or not andere or andere:GetAttribute("GruppeId") ~= meine then
+		return false
+	end
+	local job = prompt:GetAttribute("GruppeJob")
+	return typeof(job) ~= "string" or job == "" or spieler:GetAttribute("JobArt") == job
+end
 
 local function pruefePaketPrompt(prompt: Instance)
 	if not prompt:IsA("ProximityPrompt") then
@@ -1072,7 +1090,20 @@ local function pruefePaketPrompt(prompt: Instance)
 	end
 	local besitzer = prompt:GetAttribute("Besitzer")
 	-- Ohne Besitzer-Attribut (kommt evtl. noch) erst einmal nichts ändern
-	if typeof(besitzer) == "number" and besitzer ~= spieler.UserId then
+	if typeof(besitzer) == "number" and besitzer ~= spieler.UserId and gruppeDarf(prompt, besitzer) then
+		-- Gruppenmitglied: Prompt und Teil zeigen (falls wir sie vorher ausgeblendet hatten)
+		if vonUnsAus[prompt] then
+			vonUnsAus[prompt] = nil
+			if not prompt.Enabled then
+				prompt.Enabled = true
+			end
+			local teil = prompt.Parent
+			if teil and teil:IsA("BasePart") and teil:GetAttribute("NurFuerBesitzer") == true then
+				sicher(teil, "LocalTransparencyModifier", 0)
+			end
+		end
+	elseif typeof(besitzer) == "number" and besitzer ~= spieler.UserId then
+		vonUnsAus[prompt] = true
 		if prompt.Enabled then
 			prompt.Enabled = false
 		end
@@ -1119,9 +1150,29 @@ local function paketPromptWeg(prompt: Instance)
 		end
 		paketPromptVerbindungen[prompt] = nil
 	end
+	vonUnsAus[prompt] = nil
+end
+
+local function pruefeAllePaketPrompts()
+	for prompt in paketPromptVerbindungen do
+		pruefePaketPrompt(prompt)
+	end
+end
+
+-- Gruppe oder eigener Job ändern sich: Prompts der Gruppenmitglieder neu prüfen
+local function beobachteGruppe()
+	local function spielerDa(p: Player)
+		p:GetAttributeChangedSignal("GruppeId"):Connect(pruefeAllePaketPrompts)
+	end
+	Players.PlayerAdded:Connect(spielerDa)
+	for _, p in Players:GetPlayers() do
+		spielerDa(p)
+	end
+	spieler:GetAttributeChangedSignal("JobArt"):Connect(pruefeAllePaketPrompts)
 end
 
 local function beobachtePaketPrompts()
+	beobachteGruppe()
 	-- GetInstanceAddedSignal greift auch, wenn ein Paket erst später hereingestreamt wird
 	for _, tag in { TAG_PAKET_PROMPT, TAG_BESITZER_PROMPT } do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(neuerPaketPrompt)

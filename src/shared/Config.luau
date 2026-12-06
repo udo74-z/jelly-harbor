@@ -73,6 +73,19 @@ Config.Liefer = {
 	Rueckgabe = 24, -- Studs: so nah am Stand oder an einem Abholplatz gilt der Wagen als zurück
 }
 
+-- Gruppen: Freunde auf dem Server einladen und Jobs zusammen machen (Server/Gruppe.luau, Client/GruppeUi.luau).
+-- Wer in derselben Gruppe denselben Job macht, teilt sich den Lohn (Teamkasse): jede Auszahlung geht mit
+-- TeamBonus obendrauf zu gleichen Teilen an alle, die gerade mitmachen. Pro Kopf verdient eine Gruppe damit so
+-- viel wie allein plus den kleinen Bonus. "Gerade mitmachen" heißt: derselbe Job läuft und man hat in den
+-- letzten AktivFenster Sekunden etwas darin getan (gepflückt, gehackt, geworfen ...).
+Config.Gruppe = {
+	MaxGroesse = 4, -- so viele Glibbs passen in eine Gruppe
+	TeamBonus = 0.1, -- 10 % Extra auf jede geteilte Auszahlung
+	AktivFenster = 90, -- Sekunden: so lange zählt man nach der letzten Job-Aktion als "macht mit"
+	EinladungGueltig = 40, -- Sekunden: so lange kann man eine Einladung annehmen
+	EinladenPause = 3, -- Sekunden zwischen zwei Einladungen desselben Spielers
+}
+
 -- Job: Beeren-Ernte am Beerenhof
 -- Am Hofladen anfangen, im Beerenfeld die leuchtenden reifen Beeren in den Bauch pflücken und am
 -- Hofladen abgeben. Wer umplumpst, verliert ein paar Beeren (im Feld werden dafür neue reif).

@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Fahrzeugtypen = require(ReplicatedStorage.Shared.Fahrzeugtypen)
 local Fahrzeuge = require(script.Parent.Fahrzeuge)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
 local KistenJob = require(script.Parent.KistenJob)
 local PlayerData = require(script.Parent.PlayerData)
@@ -54,6 +55,8 @@ type Tour = {
 	ziele: { BasePart }, -- Briefkästen in der Reihenfolge der Tour
 	nr: number, -- aktuelle Adresse (1..#ziele); #ziele + 1 = zurück zu den Wabbel-Werken
 	kiste: BasePart?, -- Kiste in den Ärmchen
+	traeger: Player?, -- wer die Kiste trägt: der Fahrer oder ein Beifahrer aus seiner Gruppe
+	helfer: { [Player]: boolean }, -- Gruppenmitglieder, die in dieser Tour Kisten abgegeben haben
 	abgabe: ProximityPrompt?, -- "Gelee-Kiste abgeben" am aktuellen Briefkasten
 	legVon: Vector3, -- hier begann der aktuelle Weg (Wabbel-Werke oder letzter Briefkasten)
 	legStart: number, -- os.clock() beim Start des Wegs
@@ -264,9 +267,15 @@ end
 
 local function kisteWeg(t: Tour)
 	local k = t.kiste
+	local traeger = t.traeger
 	t.kiste = nil
+	t.traeger = nil
 	if k then
 		k:Destroy()
+	end
+	if traeger and touren[traeger] ~= t then
+		-- Ein Beifahrer hatte die Kiste: seine Anzeige wieder weg
+		Jobs.anzeigeLoeschen(traeger)
 	end
 	local p = t.abgabe
 	t.abgabe = nil
@@ -299,7 +308,13 @@ local function zielAnzeigen(player: Player, t: Tour)
 		return
 	end
 	local kasten = t.ziele[t.nr]
-	if t.kiste then
+	local helfer = t.traeger
+	if t.kiste and helfer and helfer ~= player then
+		Jobs.hinweis(
+			player,
+			string.format("🤝 %s bringt die Kiste zu %s (%d/%d)", helfer.DisplayName, adresse(kasten), t.nr, n)
+		)
+	elseif t.kiste then
 		Jobs.hinweis(
 			player,
 			string.format("Bring die Gelee-Kiste zum Briefkasten von %s (%d/%d)", adresse(kasten), t.nr, n)
@@ -347,7 +362,7 @@ local function freierPlatz(): CFrame?
 	return nil
 end
 
-local ausladen: (Player, Tour) -> ()
+local ausladen: (Player, Tour, Player?) -> ()
 
 -- Prompt "Kiste ausladen" an der Hecktür (nur für den Fahrer-Besitzer sichtbar)
 local function heckPrompt(player: Player, t: Tour, wagen: Model)
@@ -369,10 +384,12 @@ local function heckPrompt(player: Player, t: Tour, wagen: Model)
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = false
 	Jobs.besitzerPrompt(prompt, player)
+	-- Beifahrer aus der Gruppe dürfen auch ausladen (Hud.luau zeigt ihnen den Prompt)
+	prompt:SetAttribute("GruppeDarf", true)
 	prompt.Parent = punkt
 	prompt.Triggered:Connect(function(wer)
-		if wer == player and touren[player] == t and t.wagen == wagen then
-			ausladen(player, t)
+		if touren[player] == t and t.wagen == wagen and (wer == player or Gruppe.zusammen(wer, player)) then
+			ausladen(player, t, wer)
 		end
 	end)
 end
@@ -449,6 +466,8 @@ local function annehmen(player: Player)
 		ziele = ziele,
 		nr = 1,
 		kiste = nil,
+		traeger = nil,
+		helfer = {},
 		abgabe = nil,
 		legVon = s.Position,
 		legStart = os.clock(),
@@ -478,20 +497,32 @@ local function zuSchnell(player: Player)
 	Jobs.klang(player, "Nein")
 end
 
-local abgeben: (Player, Tour, BasePart) -> ()
+local abgeben: (Player, Tour, BasePart, Player?) -> ()
 
-ausladen = function(player: Player, t: Tour)
+-- player = Fahrer (seine Tour), wer = wer am Heck steht (der Fahrer oder ein Beifahrer aus seiner Gruppe)
+ausladen = function(player: Player, t: Tour, wer: Player?)
+	local traeger = wer or player
 	if t.nr > #t.ziele then
-		Jobs.meldung(player, "Der Wagen ist leer. Bring ihn zurück zu den Wabbel-Werken!")
-		Jobs.klang(player, "Nein")
+		Jobs.meldung(traeger, "Der Wagen ist leer. Bring ihn zurück zu den Wabbel-Werken!")
+		Jobs.klang(traeger, "Nein")
 		return
 	end
 	if t.kiste then
-		Jobs.meldung(player, "Du trägst schon eine Kiste!")
-		Jobs.klang(player, "Nein")
+		Jobs.meldung(
+			traeger,
+			if t.traeger == traeger
+				then "Du trägst schon eine Kiste!"
+				else "Die Kiste für dieses Haus ist schon unterwegs!"
+		)
+		Jobs.klang(traeger, "Nein")
 		return
 	end
-	local character = player.Character
+	if traeger ~= player and Jobs.aktiv(traeger) ~= nil then
+		Jobs.meldung(traeger, "Zum Mithelfen beende erst Deinen eigenen Job.")
+		Jobs.klang(traeger, "Nein")
+		return
+	end
+	local character = traeger.Character
 	local h = character and character:FindFirstChildOfClass("Humanoid")
 	local brust = character and character:FindFirstChild("UpperTorso")
 	local w = t.wagen
@@ -499,7 +530,7 @@ ausladen = function(player: Player, t: Tour)
 	if not (h and brust and brust:IsA("BasePart") and wurzel) or h.Health <= 0 or h.SeatPart then
 		return
 	end
-	if not Jobs.nahGenug(player, wurzel.CFrame * HECK, 12) then
+	if not Jobs.nahGenug(traeger, wurzel.CFrame * HECK, 12) then
 		return
 	end
 	local kasten = t.ziele[t.nr]
@@ -508,20 +539,21 @@ ausladen = function(player: Player, t: Tour)
 	end
 	local abstand = (flach(wurzel.Position) - flach(kasten.Position)).Magnitude
 	if abstand > zahl(cfg().WagenAbstand, 40) then
-		Jobs.meldung(player, "Fahr erst zu " .. adresse(kasten) .. ". Dort lädst du die Kiste aus!")
-		Jobs.klang(player, "Nein")
+		Jobs.meldung(traeger, "Fahr erst zu " .. adresse(kasten) .. ". Dort lädst du die Kiste aus!")
+		Jobs.klang(traeger, "Nein")
 		return
 	end
 	-- Teleport-Schutz: der Weg vom letzten Halt hierher braucht Zeit
 	local weg = (flach(kasten.Position) - flach(t.legVon)).Magnitude
 	local tempo = (Fahrzeugtypen.TYPEN[TYP].tempo or 44) * 1.2
 	if os.clock() - t.legStart < math.max(1, (weg - 60) / tempo) then
-		zuSchnell(player)
+		zuSchnell(traeger)
 		return
 	end
 
 	t.kiste = kisteAnBrust(brust :: BasePart, character :: Model)
-	Jobs.klang(player, "KisteAuf")
+	t.traeger = traeger
+	Jobs.klang(traeger, "KisteAuf")
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "LieferPrompt"
 	prompt.ActionText = "Gelee-Kiste abgeben"
@@ -529,28 +561,55 @@ ausladen = function(player: Player, t: Tour)
 	prompt.HoldDuration = 0.2
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	Jobs.besitzerPrompt(prompt, player)
+	Jobs.besitzerPrompt(prompt, traeger)
 	prompt.Parent = kasten
 	prompt.Triggered:Connect(function(wer)
-		if wer == player and touren[player] == t then
-			abgeben(player, t, kasten)
+		if wer == traeger and touren[player] == t and t.traeger == traeger then
+			abgeben(player, t, kasten, traeger)
 		end
 	end)
 	t.abgabe = prompt
 	zielAnzeigen(player, t)
+	if traeger ~= player then
+		Jobs.aktion(traeger)
+		Jobs.hinweis(traeger, "Bring die Gelee-Kiste zum Briefkasten von " .. adresse(kasten))
+		Jobs.zielSetzen(
+			traeger,
+			{ pos = kasten.Position, nr = nummer(kasten), name = "Haus " .. nummer(kasten), symbol = SYMBOL }
+		)
+		Jobs.meldung(player, "🤝 " .. traeger.DisplayName .. " bringt die Kiste hin!")
+	end
 end
 
-abgeben = function(player: Player, t: Tour, kasten: BasePart)
-	if not t.kiste or t.ziele[t.nr] ~= kasten then
+-- Hilfe der Gruppe in dieser Tour (noch da und noch in der Gruppe des Fahrers)
+local function helferListe(player: Player, t: Tour): { Player }
+	local liste = {}
+	for p in t.helfer do
+		if p.Parent and Gruppe.zusammen(player, p) then
+			table.insert(liste, p)
+		end
+	end
+	return liste
+end
+
+abgeben = function(player: Player, t: Tour, kasten: BasePart, wer: Player?)
+	local traeger = wer or player
+	if not t.kiste or t.ziele[t.nr] ~= kasten or t.traeger ~= traeger then
 		return
 	end
-	if not Jobs.lebt(player) or not Jobs.nahGenug(player, kasten.Position, zahl(cfg().MaxAbstand, 12)) then
+	if not Jobs.lebt(traeger) or not Jobs.nahGenug(traeger, kasten.Position, zahl(cfg().MaxAbstand, 12)) then
 		return
 	end
 	local weg = (flach(kasten.Position) - flach(t.legVon)).Magnitude
 	local lohn = math.floor(zahl(cfg().LohnProKiste, 12) + zahl(cfg().ProStud, 0.08) * weg + 0.5)
 	kisteWeg(t)
-	PlayerData.addPerlen(player, lohn)
+	if traeger ~= player then
+		t.helfer[traeger] = true
+		Jobs.klang(traeger, "KisteAb", t.nr)
+		Jobs.meldung(traeger, string.format("Geliefert! Kiste %d/%d für %s", t.nr, #t.ziele, player.DisplayName))
+	end
+	-- Fahrer und alle, die in dieser Tour mitgeholfen haben, teilen sich den Lohn (Teamkasse)
+	Gruppe.lohn(player, ART, lohn, helferListe(player, t))
 	t.verdient += lohn
 	Jobs.klang(player, "KisteAb", t.nr)
 	Jobs.klang(player, "Abgeliefert", lohn)
@@ -577,7 +636,7 @@ local function zurueck(player: Player, t: Tour)
 		return -- später nochmal prüfen
 	end
 	local lohn = math.floor(zahl(cfg().RueckgabeBonus, 25) + zahl(cfg().ProStud, 0.08) * weg + 0.5)
-	PlayerData.addPerlen(player, lohn)
+	Gruppe.lohn(player, ART, lohn, helferListe(player, t))
 	t.verdient += lohn
 	Jobs.klang(player, "Abgeliefert", lohn)
 	Jobs.klang(player, "Bonus", lohn)
@@ -599,6 +658,25 @@ local function aufpassen()
 	local s = stand
 	local radius = zahl(cfg().Rueckgabe, 24)
 	for player, t in touren do
+		-- Trägt ein Beifahrer die Kiste: Ist er weg, umgeplumpst, nicht mehr in der Gruppe oder hat einen
+		-- eigenen Job angefangen, zerplatscht sie (im Wagen sind noch genug)
+		local helfer = t.traeger
+		if t.kiste and helfer and helfer ~= player then
+			local figur = helfer.Character
+			local weg = not helfer.Parent
+				or not Jobs.lebt(helfer)
+				or not Gruppe.zusammen(player, helfer)
+				or Jobs.aktiv(helfer) ~= nil
+				or not (figur and t.kiste:IsDescendantOf(figur))
+				or (figur ~= nil and figur:GetAttribute("Ragdoll") == true)
+			if weg then
+				kisteWeg(t)
+				if helfer.Parent then
+					Jobs.meldung(helfer, "Platsch! Die Kiste ist hin. Hol eine neue hinten aus dem Lieferwagen.")
+				end
+				zielAnzeigen(player, t)
+			end
+		end
 		local w = t.wagen
 		if w and (not gueltig(w) or (wagenPos(t) or Vector3.zero).Y < -30) then
 			-- Wagen ist weg (ins Meer gefahren und versunken, aus der Welt gefallen)

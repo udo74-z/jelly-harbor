@@ -35,6 +35,7 @@ local Axt = require(ReplicatedStorage.Shared.Axt)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
@@ -141,6 +142,7 @@ type Baum = {
 	hiebPause: number, -- Pause der Axt des Besitzers (Sekunden)
 	reserviertSeit: number,
 	reserviertAb: Vector3, -- wo der Spieler beim Reservieren stand (für die Zeitprüfung)
+	helfer: { [Player]: number }, -- Gruppenmitglieder, die mithacken: Zeit ihres letzten Hiebs (os.clock)
 	fallWinkel: number?,
 	liegeCFrame: CFrame?, -- vom Server berechnet, nie aus den Teilen gelesen
 	bereitAb: number, -- os.clock(), ab wann der Baum wieder wählbar ist
@@ -522,6 +524,9 @@ local function baueMarkierung(b: Baum, player: Player, beimHacken: (Player, Baum
 	ring:SetAttribute("NurFuerBesitzer", true)
 	local prompt = neuerPrompt("HackenPrompt", "Hacken", "Markierter Baum", 0, 8)
 	Jobs.besitzerPrompt(prompt, player)
+	-- Gruppenmitglieder mit Axt dürfen mithacken (Hud.luau zeigt ihnen Ring und Prompt)
+	prompt:SetAttribute("GruppeDarf", true)
+	prompt:SetAttribute("GruppeJob", ART)
 	prompt.Parent = ring
 	prompt.Triggered:Connect(function(wer)
 		beimHacken(wer, b)
@@ -792,6 +797,7 @@ local function reserviere(player: Player, a: Auftrag, nurBaum: Baum?): boolean
 		b.besitzer = player
 		b.hiebe = 0
 		b.letzterHieb = 0
+		b.helfer = {}
 		b.hiebeNoetig = Werkzeuge.hiebe(player, "Axt", math.max(1, wert("Haerte", 12)))
 		b.hiebPause = Werkzeuge.pause(player, "Axt")
 		b.reserviertSeit = os.clock()
@@ -938,9 +944,10 @@ local aufheben: (Player, Model) -> () -- weiter unten (Prompts "Stamm tragen" un
 
 -- Der Baum kippt vom Spieler weg. Der Server rechnet die Liegelage nur aus Zahlen und meldet den Fall
 -- über Attribute; die Clients drehen die Teile (Holzfaeller.luau), danach tauscht landen() sie aus.
-local function faellen(b: Baum, player: Player)
+local function faellen(b: Baum, player: Player, hacker: Player?)
 	local a = auftraege[player]
-	local wurzel = wurzelVon(player)
+	-- Der Baum fällt von dem weg, der den letzten Hieb gemacht hat
+	local wurzel = wurzelVon(hacker or player)
 	local weg = if wurzel then flach(b.basis - wurzel.Position) else Vector3.zero
 	if weg.Magnitude < 0.5 then
 		local w = zufall() * math.pi * 2
@@ -985,7 +992,12 @@ local function faellen(b: Baum, player: Player)
 	if a then
 		a.stammStart = b.reserviertSeit
 		a.stammBasis = b.basis
-		a.stammHacken = math.max(0, b.hiebeNoetig - 1) * b.hiebPause * HIEB_LUFT
+		-- Mit Helfern geht das Hacken schneller (für die Zeitprüfung beim Abladen)
+		local mit = 1
+		for _ in b.helfer do
+			mit += 1
+		end
+		a.stammHacken = math.max(0, b.hiebeNoetig - 1) * b.hiebPause * HIEB_LUFT / mit
 	end
 	Jobs.meldung(player, "Achtung, Baum fällt!")
 	local nr = b.bauNr
@@ -1022,8 +1034,46 @@ local function faellen(b: Baum, player: Player)
 	end)
 end
 
+-- Ein Gruppenmitglied hackt am markierten Baum eines anderen mit. Jeder Hieb zählt wie einer des Besitzers;
+-- den Stamm trägt der Besitzer, den Lohn teilt die Teamkasse (Gruppe.lohn).
+local function mithacken(wer: Player, b: Baum)
+	local besitzer = b.besitzer
+	local eigener = auftraege[wer]
+	if not besitzer or b.zustand ~= "Reserviert" or not Gruppe.zusammen(wer, besitzer) then
+		return
+	end
+	if not eigener or eigener.traegt or not auftraege[besitzer] then
+		return -- nur mit Axt in der Hand (eigene Runde läuft, kein Stamm auf der Schulter)
+	end
+	if not Jobs.lebt(wer) or istUmgefallen(wer) then
+		return
+	end
+	if not Jobs.nahGenug(wer, b.basis, wert("HackAbstand", 9)) then
+		return
+	end
+	local jetzt = os.clock()
+	if jetzt - (b.helfer[wer] or -math.huge) < Werkzeuge.pause(wer, "Axt") * HIEB_LUFT then
+		return
+	end
+	b.helfer[wer] = jetzt
+	b.hiebe += 1
+	Jobs.aktion(wer)
+	local m = b.modell
+	if m then
+		m:SetAttribute("LetzterHauer", wer.UserId)
+		m:SetAttribute("Hiebe", b.hiebe)
+	end
+	if b.hiebe >= b.hiebeNoetig then
+		faellen(b, besitzer, wer)
+	end
+end
+
 -- Prompt "Hacken" am markierten Baum
 hacken = function(player: Player, b: Baum)
+	if b.besitzer ~= player then
+		mithacken(player, b)
+		return
+	end
 	local a = auftraege[player]
 	if not a or a.baum ~= b or b.zustand ~= "Reserviert" or b.besitzer ~= player then
 		return
@@ -1050,6 +1100,7 @@ hacken = function(player: Player, b: Baum)
 	b.letzterHieb = jetzt
 	local m = b.modell
 	if m then
+		m:SetAttribute("LetzterHauer", player.UserId)
 		m:SetAttribute("Hiebe", b.hiebe)
 	end
 	if b.hiebe >= b.hiebeNoetig then
@@ -1340,7 +1391,7 @@ local function abladen(player: Player)
 
 	local lohn = math.max(0, math.floor(wert("LohnProStamm", 20)))
 	local bonus = if fertig then math.max(0, math.floor(wert("PyramideBonus", 100))) else 0
-	PlayerData.addPerlen(player, lohn + bonus)
+	Gruppe.lohn(player, ART, lohn + bonus)
 	a.verdient += lohn + bonus
 	Jobs.klang(player, "StammAb", math.min(a.geschafft, MAX_STAPEL))
 	Jobs.klang(player, "Abgeliefert", lohn + bonus)
@@ -1736,6 +1787,7 @@ local function neuerBaumplatz(marker: Instance)
 		hiebPause = 0.3,
 		reserviertSeit = 0,
 		reserviertAb = basis,
+		helfer = {},
 		fallWinkel = nil,
 		liegeCFrame = nil,
 		bereitAb = 0,

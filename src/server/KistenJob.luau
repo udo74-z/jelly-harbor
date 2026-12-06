@@ -17,8 +17,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
-local PlayerData = require(script.Parent.PlayerData)
 
 local KistenJob = {}
 
@@ -444,7 +444,7 @@ local function abladen(player: Player, stelle: BasePart)
 	if s.geliefert >= schichtLaenge() then
 		-- Schicht geschafft
 		local bonus = math.floor(zahl(cfg().SchichtBonus, 25))
-		PlayerData.addPerlen(player, lohn + bonus)
+		Gruppe.lohn(player, ART, lohn + bonus)
 		Jobs.klang(player, "KisteAb", s.geliefert)
 		Jobs.klang(player, "Abgeliefert", lohn + bonus)
 		Jobs.klang(player, "Bonus", bonus)
@@ -459,7 +459,7 @@ local function abladen(player: Player, stelle: BasePart)
 		end
 		return
 	end
-	PlayerData.addPerlen(player, lohn)
+	Gruppe.lohn(player, ART, lohn)
 	Jobs.klang(player, "KisteAb", s.geliefert)
 	Jobs.klang(player, "Abgeliefert", lohn)
 	Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (%d/%d)", lohn, s.geliefert, schichtLaenge()))

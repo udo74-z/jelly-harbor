@@ -24,8 +24,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Zeitungswurf = require(ReplicatedStorage.Shared.Zeitungswurf)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
-local PlayerData = require(script.Parent.PlayerData)
 local ZeitungPlan = require(script.Parent.ZeitungPlan)
 
 local ZeitungJob = {}
@@ -656,7 +656,7 @@ end
 local function geschafft(player: Player, runde: Runde)
 	local bonus = cfg().RundenBonus
 	if bonus > 0 then
-		PlayerData.addPerlen(player, bonus)
+		Gruppe.lohn(player, ART, bonus)
 		runde.verdient += bonus
 		Jobs.klang(player, "Bonus", bonus)
 	end
@@ -685,7 +685,7 @@ local function landen(player: Player, runde: Runde, e: Ergebnis)
 			runde.geliefert += 1
 			local voll = e.art == "Volltreffer"
 			local lohn = c.LohnProZeitung + (if voll then c.VolltrefferBonus else 0)
-			PlayerData.addPerlen(player, lohn)
+			Gruppe.lohn(player, ART, lohn)
 			runde.verdient += lohn
 			if e.endOrt then
 				steckendeZeitung(e.endOrt, z.strasse)

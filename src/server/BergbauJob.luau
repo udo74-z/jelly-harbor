@@ -31,6 +31,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
 local PlayerData = require(script.Parent.PlayerData)
 local Ragdoll = require(script.Parent.Ragdoll)
@@ -143,6 +144,7 @@ type Ader = {
 	ersterSchlag: number, -- os.clock() des ersten Schlags seit dem Reservieren (für bauchStart)
 	reserviertSeit: number,
 	reserviertAb: Vector3, -- wo der Spieler beim Reservieren stand (für die Zeitprüfung)
+	helfer: { [Player]: number }, -- Gruppenmitglieder, die mithauen: Zeit ihres letzten Schlags (os.clock)
 	bereitAb: number, -- os.clock(), ab wann die Ader wieder bereit ist
 	bauNr: number, -- veraltete task.delay-Aufrufe erkennen sich daran
 	entfernt: boolean, -- Marker ist weg (Festland abgeräumt)
@@ -530,6 +532,9 @@ local function baueMarkierung(a: Ader, player: Player, beimHauen: (Player, Ader)
 	rand:SetAttribute("NurFuerBesitzer", true)
 	local prompt = neuerPrompt("ErzHauenPrompt", "Hauen", "Markierte Ader", 0, 8)
 	Jobs.besitzerPrompt(prompt, player)
+	-- Gruppenmitglieder mit Spitzhacke dürfen mithauen (Hud.luau zeigt ihnen Markierung und Prompt)
+	prompt:SetAttribute("GruppeDarf", true)
+	prompt:SetAttribute("GruppeJob", ART)
 	prompt.Parent = rand
 	prompt.Triggered:Connect(function(wer)
 		sicher("Hauen", function()
@@ -630,6 +635,7 @@ local function reserviere(player: Player, s: Schicht, nurAder: Ader?, gruppe: st
 		a.schlagPause = Werkzeuge.pause(player, "Hacke")
 		a.letzterSchlag = 0
 		a.ersterSchlag = 0
+		a.helfer = {}
 		a.reserviertSeit = os.clock()
 		a.reserviertAb = von
 		besitzerSetzen(a, player)
@@ -1184,7 +1190,50 @@ end
 -- Abschnitt: Hauen, Abladen, Umplumpsen --------------------------------------------------------------
 
 -- Prompt "Hauen" an der Markierung der reservierten Ader
+local aderGeschafft: (Player, Schicht, Ader, number) -> ()
+
+-- Ein Gruppenmitglied haut an der markierten Ader eines anderen mit. Jeder Schlag zählt wie einer des
+-- Besitzers; der Brocken springt in dessen Bauch, den Lohn teilt die Teamkasse (Gruppe.lohn).
+local function mithauen(wer: Player, a: Ader)
+	local besitzer = a.besitzer
+	local s = besitzer and schichten[besitzer]
+	if not besitzer or not s or s.ader ~= a or a.zustand ~= "Reserviert" or a.entfernt then
+		return
+	end
+	if not Gruppe.zusammen(wer, besitzer) or not schichten[wer] then
+		return -- nur in derselben Gruppe und mit Spitzhacke (eigene Schicht läuft)
+	end
+	if not Jobs.lebt(wer) or istUmgefallen(wer) then
+		return
+	end
+	if not Jobs.nahGenug(wer, a.basis, wert("HauAbstand", 9)) then
+		return
+	end
+	local jetzt = os.clock()
+	if jetzt - (a.helfer[wer] or -math.huge) < Werkzeuge.pause(wer, "Hacke") * SCHLAG_LUFT then
+		return
+	end
+	a.helfer[wer] = jetzt
+	if a.schlaege == 0 then
+		a.ersterSchlag = jetzt
+	end
+	a.schlaege += 1
+	Jobs.aktion(wer)
+	local m = a.modell
+	if m then
+		m:SetAttribute("LetzterHauer", wer.UserId)
+		m:SetAttribute("Schlaege", a.schlaege)
+	end
+	if a.schlaege >= a.schlaegeNoetig then
+		aderGeschafft(besitzer, s, a, jetzt)
+	end
+end
+
 hauen = function(player: Player, a: Ader)
+	if a.besitzer ~= player then
+		mithauen(player, a)
+		return
+	end
 	local s = schichten[player]
 	if not s or s.ader ~= a or a.zustand ~= "Reserviert" or a.besitzer ~= player or a.entfernt then
 		return
@@ -1220,11 +1269,19 @@ hauen = function(player: Player, a: Ader)
 	if a.schlaege < a.schlaegeNoetig then
 		return
 	end
+	aderGeschafft(player, s, a, jetzt)
+end
 
-	-- Die Ader ist leer: der Brocken springt in den Bauch
+-- Die Ader ist leer: der Brocken springt in den Bauch des Besitzers
+aderGeschafft = function(player: Player, s: Schicht, a: Ader, jetzt: number)
 	local art = a.art
 	local erster = a.ersterSchlag
-	local hauzeit = math.max(0, a.schlaegeNoetig - 1) * a.schlagPause * SCHLAG_LUFT
+	-- Mit Helfern geht das Hauen schneller (für die Zeitprüfung beim Abladen)
+	local mit = 1
+	for _ in a.helfer do
+		mit += 1
+	end
+	local hauzeit = math.max(0, a.schlaegeNoetig - 1) * a.schlagPause * SCHLAG_LUFT / mit
 	leeren(a)
 	s.ader = nil
 	if #s.bauch == 0 then
@@ -1317,7 +1374,7 @@ local function abladen(player: Player)
 	bauchLeeren(player, s)
 	bauchMelden(player, s)
 	local staende = loreRein(arten)
-	PlayerData.addPerlen(player, lohn)
+	Gruppe.lohn(player, ART, lohn)
 	ablageKlaenge(player, staende, lohn, nil)
 	Jobs.meldung(player, string.format("Abgeladen! +%d Perlen (schon %d Erze)", lohn, s.abgeladen))
 	-- Gesamtzahl (gespeichert): bei KristallAb öffnet sich die Kristallhöhle (Gitter am Durchbruch, Bergbau.luau)
@@ -1686,6 +1743,7 @@ local function neuerAderplatz(marker: Instance)
 		ersterSchlag = 0,
 		reserviertSeit = 0,
 		reserviertAb = basis,
+		helfer = {},
 		bereitAb = 0,
 		bauNr = 0,
 		entfernt = false,

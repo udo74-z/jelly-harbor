@@ -53,6 +53,15 @@ local uhren: { [Player]: number } = {}
 local uhrZahl = 0
 -- Letzte Warnung je Spieler: zu welchem Job wollte er wechseln und wann
 local warnungen: { [Player]: { art: string, zeit: number } } = {}
+-- Wann hat der Spieler zuletzt etwas in seinem Job getan (os.clock)? Für die Teamkasse (Gruppe.luau)
+local zuletztAktiv: { [Player]: number } = {}
+-- Welcher Job lief zuletzt (bleibt nach dem Ende stehen; der Kurier endet nach jedem Paket)
+local letzteArten: { [Player]: string } = {}
+-- Wer möchte erfahren, wenn jemand einen Job beginnt? (Gruppe.luau: "Mitmachen"-Hinweis)
+local beginnHaken: { (Player, string) -> () } = {}
+-- Klänge, die keine Job-Aktion sind: Fehler, Ende der Runde, Bezahlen (sonst hielte der Anteil aus der
+-- Teamkasse ein untätiges Gruppenmitglied für immer "aktiv")
+local KEINE_AKTION = { Nein = true, ZeitUm = true, Abgeliefert = true, Bonus = true }
 
 -- Abschnitt: Start -------------------------------------------------------------------------------
 
@@ -69,6 +78,8 @@ function Jobs.init(r)
 		aktiveJobs[player] = nil
 		warnungen[player] = nil
 		uhren[player] = nil
+		zuletztAktiv[player] = nil
+		letzteArten[player] = nil
 	end)
 end
 
@@ -92,6 +103,10 @@ end
 -- ErzPlopp, ErzKling, ErzRein, HackeAuf, ZeitUm, AngelWurf, AngelBiss, FischRein.
 -- wert (Zahl, darf fehlen): z. B. Beeren im Bauch, abgeladene Kisten oder bezahlte Perlen.
 function Jobs.klang(player: Player, name: string, wert: number?)
+	-- Jeder Job meldet seine Aktionen mit einem Klang: daran sieht die Teamkasse, wer gerade mitmacht
+	if not KEINE_AKTION[name] then
+		zuletztAktiv[player] = os.clock()
+	end
 	local r = remotes and remotes.Klang
 	if not r then
 		return -- Remote fehlt (z. B. in einem Test): dann eben ohne Ton
@@ -306,9 +321,43 @@ function Jobs.beginnen(player: Player, art: string): boolean
 		Jobs.anzeigeLoeschen(player)
 	end
 	warnungen[player] = nil
+	local neu = aktiveJobs[player] ~= art
 	aktiveJobs[player] = art
 	player:SetAttribute("JobArt", art)
+	zuletztAktiv[player] = os.clock()
+	letzteArten[player] = art
+	if neu then
+		for _, haken in beginnHaken do
+			task.spawn(function()
+				local ok, fehler = pcall(haken, player, art)
+				if not ok then
+					warn("[Jobs] Haken beim Jobbeginn fehlgeschlagen: " .. tostring(fehler))
+				end
+			end)
+		end
+	end
 	return true
+end
+
+-- Ruft fn(player, art) auf, sobald jemand einen (anderen) Job beginnt
+function Jobs.beimBeginnen(fn: (Player, string) -> ())
+	table.insert(beginnHaken, fn)
+end
+
+-- Sekunden seit der letzten Aktion im Job (Klang, Jobbeginn); math.huge, wenn noch nie
+function Jobs.seitAktion(player: Player): number
+	local t = zuletztAktiv[player]
+	return if t then os.clock() - t else math.huge
+end
+
+-- Der zuletzt begonnene Job (auch wenn er schon zu Ende ist), nil = noch keiner
+function Jobs.letzteArt(player: Player): string?
+	return letzteArten[player]
+end
+
+-- Als aktiv vermerken, ohne Klang (z. B. beim Mithelfen in der Gruppe)
+function Jobs.aktion(player: Player)
+	zuletztAktiv[player] = os.clock()
 end
 
 -- Job ist zu Ende (geschafft, abgebrochen, Figur weg). Ändert nichts, wenn inzwischen ein anderer läuft.

@@ -16,8 +16,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
-local PlayerData = require(script.Parent.PlayerData)
 
 local CourierJob = {}
 
@@ -427,7 +427,7 @@ abliefern = function(player: Player, kasten: BasePart)
 
 	local lohn = job.lohn
 	local bonus = if dauer <= job.bonusZeit then Config.Kurier.Bonus else 0
-	PlayerData.addPerlen(player, lohn + bonus)
+	Gruppe.lohn(player, ART, lohn + bonus)
 	beenden(player)
 	geliefert[player] = (geliefert[player] or 0) + 1
 	Jobs.klang(player, "Abgeliefert", lohn + bonus)

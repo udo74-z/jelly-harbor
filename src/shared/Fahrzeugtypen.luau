@@ -182,6 +182,13 @@ local function geleeExpressBauen(cf: CFrame, farbe: Color3?): Model
 	local sitz = basis:FindFirstChild("Fahrersitz")
 	if sitz and sitz:IsA("Attachment") then
 		sitz.CFrame = CFrame.new(-1.3, 4.0, -3.0)
+		-- Beifahrerplatz rechts daneben auf derselben Bank (Gruppen: Mitfahren und Kisten ausliefern helfen)
+		if not basis:FindFirstChild("Beifahrer1") then
+			local bei = Instance.new("Attachment")
+			bei.Name = "Beifahrer1"
+			bei.CFrame = CFrame.new(1.3, 4.0, -3.0)
+			bei.Parent = basis
+		end
 	end
 	return model
 end

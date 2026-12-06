@@ -17,8 +17,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
-local PlayerData = require(script.Parent.PlayerData)
 
 local BeerenJob = {}
 
@@ -458,7 +458,7 @@ local function abgeben(player: Player, stelle: BasePart)
 	local voll = n >= ziel()
 	local bonus = if voll then math.floor(zahl(cfg().VollBonus, 20)) else 0
 	local lohn = n * math.floor(zahl(cfg().LohnProBeere, 6))
-	PlayerData.addPerlen(player, lohn + bonus)
+	Gruppe.lohn(player, ART, lohn + bonus)
 	Jobs.klang(player, "Abgeliefert", lohn + bonus)
 	if bonus > 0 then
 		Jobs.klang(player, "Bonus", bonus)

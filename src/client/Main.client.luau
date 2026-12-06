@@ -17,6 +17,7 @@ local Drehteile = require(script.Parent.Drehteile)
 local Effekte = require(script.Parent.Effekte)
 local Fahren = require(script.Parent.Fahren)
 local Gleitschirm = require(script.Parent.Gleitschirm)
+local GruppeUi = require(script.Parent.GruppeUi)
 local Holzfaeller = require(script.Parent.Holzfaeller)
 local Inselboot = require(script.Parent.Inselboot)
 local Mitfahren = require(script.Parent.Mitfahren)
@@ -93,6 +94,8 @@ local SYSTEME = {
 	{ "Startziele", if inLobbyServer then nil else Startziele },
 	-- Knopf "Nach Hause" (Navigation zum eigenen Grundstück in der Glibbwiese)
 	{ "Zuhause", if inLobbyServer then nil else Zuhause },
+	-- Gruppen-Knopf "🤝": Freunde einladen, Jobs zusammen machen
+	{ "GruppeUi", if inLobbyServer then nil else GruppeUi },
 	-- Goldene Bohnen, Trampolin, Muschel-Töne, Konfetti, Glühwürmchen
 	{ "Ueberraschungen", if inLobbyServer then nil else Ueberraschungen },
 	{ "Karte", if inLobbyServer then nil else Karte },

@@ -562,7 +562,8 @@ local function beiHieb(a: BaumAnim)
 	if abstand >= NAEHE_HIEB then
 		return
 	end
-	local hacker = spielerMitId(m:GetAttribute("Besitzer"))
+	-- Wer zuletzt gehackt hat (in einer Gruppe kann das ein Helfer sein), sonst der Besitzer
+	local hacker = spielerMitId(m:GetAttribute("LetzterHauer") or m:GetAttribute("Besitzer"))
 	local figur = hacker and hacker.Character
 	local eigen = hacker == spieler
 	if eigen then

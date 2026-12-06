@@ -25,8 +25,8 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Weltkarte = require(ReplicatedStorage.Shared.Weltkarte)
 local Faehigkeiten = require(script.Parent.Faehigkeiten)
+local Gruppe = require(script.Parent.Gruppe)
 local Jobs = require(script.Parent.Jobs)
-local PlayerData = require(script.Parent.PlayerData)
 
 local FischJob = {}
 
@@ -792,7 +792,7 @@ local function verkaufen(player: Player, stelle: BasePart)
 	end
 	local voll = n >= bauchPlatz()
 	local bonus = if voll then math.floor(zahl(cfg().VollBonus, 20)) else 0
-	PlayerData.addPerlen(player, lohn + bonus)
+	Gruppe.lohn(player, ART, lohn + bonus)
 	Jobs.klang(player, "Abgeliefert", lohn + bonus)
 	if bonus > 0 then
 		Jobs.klang(player, "Bonus", bonus)
