@@ -255,6 +255,13 @@ local function wieseMaterial(x: number, z: number): Enum.Material
 	return M.Grass
 end
 
+-- Glibbwiese (Siedlung mit den Spieler-Häusern): kein hohes, wehendes Gras, nur die Grastextur (LeafyGrass).
+-- Carstens Wunsch 2026-12-06. Rechteck der Zone plus Rand, damit auch die Böschung kurz bleibt.
+local KURZRASEN = { x0 = -600 - 30, z0 = -440 - 30, x1 = -490 + 30, z1 = -290 + 30 }
+local function imKurzrasen(x: number, z: number): boolean
+	return x >= KURZRASEN.x0 and x <= KURZRASEN.x1 and z >= KURZRASEN.z0 and z <= KURZRASEN.z1
+end
+
 -- "Zuckerguss-Gipfel": Die Berge sind sehr steil, deshalb wäre oben fast alles Fels. Hoch oben
 -- bekommen auch steile Hänge Schnee (wie Zuckerguss, der über die Gipfel läuft); die Grenze
 -- wackelt mit etwas Rauschen, damit keine gerade Linie entsteht. Nicht am Vulkan.
@@ -508,6 +515,9 @@ local function berechneStueck(s)
 				local oben = MAT_OBEN[art] or M.Grass
 				if art == "Wiese" then
 					oben = wieseMaterial(x, z)
+				end
+				if oben == M.Grass and imKurzrasen(x, z) then
+					oben = M.LeafyGrass
 				end
 				if istGras(oben) then
 					-- Straßenbett: unter Fahrbahn, Gehweg und einem schmalen Rand kein Gras
