@@ -61,7 +61,7 @@ local function erstesAuto(): { preis: number, name: string }
 	if billigstesAuto then
 		return billigstesAuto
 	end
-	local preis, name = wert("AutoPreis", 300), wert("AutoName", "Tröpfchen")
+	local preis, name = wert("AutoPreis", 100), wert("AutoName", "Tröpfchen")
 	local modul = ReplicatedStorage:FindFirstChild("Shared")
 	modul = modul and modul:FindFirstChild("Fahrzeugtypen")
 	if modul and modul:IsA("ModuleScript") then

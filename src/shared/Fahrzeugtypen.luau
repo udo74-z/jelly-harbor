@@ -41,15 +41,17 @@ Fahrzeugtypen.TYPEN = {
 	Troepfchen = {
 		name = "Tröpfchen",
 		modell = "Troepfchen",
-		tempo = 42,
-		rueckwaerts = 16,
-		beschleunigung = 24,
+		-- Carsten 2026-12-06: billig (100 statt 300 Perlen), dafür langsamer (34 statt 42), damit jeder schnell
+		-- ein erstes Auto hat. Immer noch gut doppelt so schnell wie zu Fuß (16).
+		tempo = 34,
+		rueckwaerts = 14,
+		beschleunigung = 20,
 		lenkung = 120,
 		schwebe = 0.05,
 		kante = 0.9,
-		preis = 300,
+		preis = 100,
 		standardLack = 3,
-		beschreibung = "Klein, rund und flink. Das perfekte erste Auto für jeden Glibb.",
+		beschreibung = "Klein, rund und gemütlich. Das perfekte erste Auto für jeden Glibb.",
 	},
 	PicknickKombi = {
 		name = "Picknick-Kombi",

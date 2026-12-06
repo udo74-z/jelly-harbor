@@ -276,8 +276,8 @@ Config.GummiHalteChance = 0.15
 -- Danach (oder nach ✕) kommt die Karte nie wieder (gespeichert im Fortschritt "Startziele").
 Config.Startziele = {
 	Aktiv = true,
-	Willkommensbonus = 100, -- Perlen nach dem ersten Lohn, damit das erste Auto in etwa 3 Minuten erreichbar ist
-	AutoPreis = 300, -- nur falls das Autohaus seinen Preis nicht selbst nennt
+	Willkommensbonus = 100, -- Perlen nach dem ersten Lohn: damit reicht es gleich für das erste Auto (100)
+	AutoPreis = 100, -- nur falls das Autohaus seinen Preis nicht selbst nennt
 	AutoName = "Tröpfchen", -- nur falls das Autohaus keinen Namen nennt
 }
 
