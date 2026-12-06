@@ -551,7 +551,7 @@ local function strandbar(K, eltern, cf: CFrame)
 	)
 	-- Schild zwischen den beiden vorderen Pfosten
 	local tafel = B:teil(bar, "Schild", "Block", Vector3.new(10.4, 1.5, 0.3), c * CFrame.new(0, 7.3, -5.4), F.vanille)
-	B:schrift(tafel, "🍹 Strandbar", Enum.NormalId.Front, rgb(230, 110, 150), 40)
+	B:schrift(tafel, "🍹 Saftbar", Enum.NormalId.Front, rgb(230, 110, 150), 40)
 	local laterne =
 		B:teil(bar, "Laterne", "Ball", Vector3.new(1, 1, 1), c * CFrame.new(-4.75, 6.6, -4.75), rgb(255, 214, 150))
 	B:nachtlicht(laterne)
