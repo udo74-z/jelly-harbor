@@ -7,6 +7,7 @@
 -- * Lädt die Audio nicht (zum Beispiel fehlt dem Spiel die Erlaubnis für die ID), bleibt es einfach still.
 -- Alles ist mit pcall geschützt: Ein Fehler hier macht höchstens die Musik stumm, nie das Spiel kaputt.
 
+local UserInputService = game:GetService("UserInputService")
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -76,8 +77,15 @@ local function baueKnopf(spieler: Player): (ScreenGui?, TextButton?)
 
 	local knopf = Instance.new("TextButton")
 	knopf.Name = "MusikKnopf"
-	knopf.AnchorPoint = Vector2.new(0, 0.5)
-	knopf.Position = UDim2.new(0, 12, 0.5, 0)
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		-- Handy/Tablet: rechts am Rand zwischen "Meine Autos" und dem Plumps-Knopf (links oben liegt
+		-- dort die Minikarte, links unten der Daumen-Stick)
+		knopf.AnchorPoint = Vector2.new(1, 0.5)
+		knopf.Position = UDim2.new(1, -12, 0.55, 0)
+	else
+		knopf.AnchorPoint = Vector2.new(0, 0.5)
+		knopf.Position = UDim2.new(0, 12, 0.5, 0)
+	end
 	knopf.Size = UDim2.fromOffset(46, 46)
 	knopf.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	knopf.BackgroundTransparency = 0.15
