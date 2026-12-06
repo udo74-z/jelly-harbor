@@ -488,13 +488,22 @@ local function baueAnzeige()
 			skala.Scale = math.clamp(vp.X / 900, 0.62, 1)
 		end
 		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		-- Auf dem Handy: schmale Leiste ganz unten zwischen Stick (links) und Sprungknopf (rechts), ohne
+		-- Hilfetext. Vorher lag die Anzeige 150 Pixel hoch und verdeckte mitten im Bild die Straße.
 		if hilfeText then
-			hilfeText.Text = if touch
-				then "Stick: fahren und lenken"
-				else "[W] [S] Gas und Bremse   [A] [D] Lenken   [H] Hupe   [Leertaste] Aussteigen"
+			hilfeText.Visible = not touch
+			hilfeText.Text = "[W] [S] Gas und Bremse   [A] [D] Lenken   [H] Hupe   [Leertaste] Aussteigen"
 		end
-		-- auf dem Handy liegt unten rechts der Sprungknopf: Anzeige etwas höher
-		rahmen.Position = if touch then UDim2.new(0.5, 0, 1, -150) else UDim2.new(0.5, 0, 1, -18)
+		local hoehe = if touch then 60 else 104
+		local mitteY = if touch then 30 else 34
+		rahmen.Size = UDim2.fromOffset(420, hoehe)
+		hupe.Position = UDim2.new(1, -176, 0, mitteY)
+		raus.Position = UDim2.new(1, -66, 0, mitteY)
+		if tempoText then
+			tempoText.Position = UDim2.fromOffset(18, if touch then 6 else 8)
+			tempoText.Size = UDim2.fromOffset(150, if touch then 48 else 52)
+		end
+		rahmen.Position = if touch then UDim2.new(0.5, 0, 1, -6) else UDim2.new(0.5, 0, 1, -18)
 	end
 	passen()
 	local kamera = Workspace.CurrentCamera
