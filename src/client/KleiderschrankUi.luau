@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Kleidung = require(Shared:WaitForChild("Kleidung"))
+local GlibbGesicht = require(Shared:WaitForChild("GlibbGesicht"))
 local Spielmodus = require(Shared:WaitForChild("Spielmodus"))
 local ShopUi = require(script.Parent.ShopUi)
 
@@ -214,10 +215,83 @@ local function nahe(a: Color3, b: Color3): boolean
 	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.02
 end
 
+-- Gesicht zur Probe: Augen, Pupillen und Brauen der Kopie so legen, wie der Server sie bauen würde
+-- (gleiche Rechnung aus Shared/GlibbGesicht.luau), Sonnenbrille dazu oder weg
+local function gesichtAnprobieren(m: Model, gesicht: string)
+	local kopf = m:FindFirstChild("Kopf")
+	local kopfMesh = kopf and kopf:FindFirstChildOfClass("SpecialMesh")
+	local basis = kopfMesh and kopfMesh:GetAttribute("BasisScale")
+	if not (kopf and kopf:IsA("BasePart") and typeof(basis) == "Vector3") then
+		return
+	end
+	local H = basis.Y / 0.62 -- Kopf-Hülle ist 0,62 H hoch (MASSE in Glibb.luau)
+	local ha = basis / 2
+	local teile: { [string]: { [number]: BasePart } } = { Auge = {}, Pupille = {}, Augenglanz = {}, Braue = {} }
+	local eigeneBrille = false
+	for _, p in m:GetChildren() do
+		if p:IsA("BasePart") then
+			if p.Name == "Sonnenbrille" then
+				p:Destroy()
+			elseif teile[p.Name] then
+				local x = kopf.CFrame:PointToObjectSpace(p.Position).X
+				teile[p.Name][if x < 0 then -1 else 1] = p
+			elseif p:GetAttribute("Kleidung") == "Brille" and p.Transparency < 1 then
+				eigeneBrille = true
+			end
+		end
+	end
+	local function lege(p: BasePart?, cf: CFrame, groesse: Vector3)
+		if not p then
+			return
+		end
+		p.CFrame = cf
+		local mesh = p:FindFirstChildOfClass("SpecialMesh")
+		if mesh then
+			mesh.Scale = groesse
+		end
+	end
+	for _, l in GlibbGesicht.augen(ha, H, gesicht) do
+		local auge = teile.Auge[l.seite]
+		local pupille = teile.Pupille[l.seite]
+		if not (auge and pupille) then
+			continue
+		end
+		lege(auge, kopf.CFrame * l.auge.cf, l.auge.groesse)
+		lege(pupille, auge.CFrame * l.pupille.cf, l.pupille.groesse)
+		lege(teile.Augenglanz[l.seite], pupille.CFrame * l.glanz.cf, l.glanz.groesse)
+		lege(teile.Braue[l.seite], kopf.CFrame * l.braue.cf, l.braue.groesse)
+	end
+	if not eigeneBrille then
+		for _, l in GlibbGesicht.brille(ha, H, gesicht) do
+			local p = Instance.new("Part")
+			p.Name = "Sonnenbrille"
+			p.Size = Vector3.new(1, 1, 1)
+			p.Color = GlibbGesicht.MASSE.BrilleFarbe
+			p.Material = Enum.Material.SmoothPlastic
+			p.Reflectance = 0.25
+			p.Anchored = true
+			p.CanCollide = false
+			p.CFrame = kopf.CFrame * l.cf
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Scale = l.groesse
+			mesh.Parent = p
+			p.Parent = m
+		end
+	end
+end
+
 -- Anprobe auf das Vorschau-Modell anwenden (Teile im Raum des HumanoidRootPart, noch nicht gedreht)
 local function anprobieren(m: Model)
 	local a = anprobe
 	if not a then
+		return
+	end
+	if a.art == "Gesicht" then
+		local g = Kleidung.gesicht(a.nr)
+		if g then
+			gesichtAnprobieren(m, g.id)
+		end
 		return
 	end
 	if a.art == "Sorte" then
@@ -365,6 +439,9 @@ local function baueVorschau()
 			elseif a.art == "Kleid" then
 				local st = Kleidung.stueck(a.nr)
 				name = if st then st.name else "ohne"
+			elseif a.art == "Gesicht" then
+				local g = Kleidung.gesicht(a.nr)
+				name = g and g.name
 			end
 		end
 		anprobeText.Text = if name then "Anprobe: " .. name else "So siehst du aus"
@@ -439,6 +516,9 @@ local function karte(
 		beschriftung, farbe = "Trägst du", FARBE.Mint
 	elseif besitzt then
 		beschriftung, farbe = "Anziehen", FARBE.Lavendel
+	elseif stand and preis > (stand.perlen or 0) then
+		-- zu wenig Perlen: grau, und gleich sagen, wie viele noch fehlen
+		beschriftung, farbe = "Noch " .. (preis - (stand.perlen or 0)) .. " Perlen", FARBE.Grau
 	else
 		beschriftung, farbe = (if preis > 0 then preis .. " Perlen" else "Gratis"), FARBE.Rosa
 	end
@@ -485,10 +565,12 @@ local function zeichne()
 	if aktiverReiter == "Gesicht" then
 		for _, g in Kleidung.GESICHTER do
 			local besitzt = enthaelt(stand.gesicht, g.nr)
-			-- Gesichter baut nur der Server: hier ein Zeichen statt einer Anprobe
+			-- Karte antippen = Gesicht in der Vorschau anprobieren
 			local zeichen = GESICHT_ZEICHEN[g.id] or "🙂"
 			karte(g.name, zeichen, g.preis, besitzt, stand.traegtGesicht == g.nr, function()
 				sende({ aktion = if besitzt then "anziehen" else "kaufen", art = "Gesicht", nr = g.nr })
+			end, function()
+				setzeAnprobe({ art = "Gesicht", nr = g.nr })
 			end)
 		end
 		return

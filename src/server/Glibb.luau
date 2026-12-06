@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Kleidung = require(ReplicatedStorage.Shared.Kleidung)
+local GlibbGesicht = require(ReplicatedStorage.Shared.GlibbGesicht)
 
 local Glibb = {}
 
@@ -121,30 +122,8 @@ local MASSE = {
 		},
 	},
 
-	-- Gesicht auf der Kopf-Hülle. u wird für die linke Seite gespiegelt (außer beim Augenglanz).
-	Gesicht = {
-		-- Augäpfel: weiß, leicht oval, ragen etwas aus der Oberfläche
-		Auge = { u = 0.34, v = 0.32, groesse = Vector3.new(0.165, 0.195, 0.11), raus = -0.012, gewicht = 0.25 },
-		-- Pupille auf dem Augapfel (u, v relativ zum Augapfel; u > 0 = zur Nase hin)
-		Pupille = { u = 0.1, v = -0.06, groesse = Vector3.new(0.105, 0.13, 0.05), raus = -0.008 },
-		-- Glanzpunkt auf der Pupille (u, v relativ zur Pupille, nicht gespiegelt: Licht von einer Seite)
-		Augenglanz = { u = -0.4, v = 0.42, groesse = Vector3.new(0.034, 0.034, 0.02), raus = -0.004 },
-		-- Brauen: kleine dunkle Bögen über den Augen. drehung in Grad, + = äußeres Ende höher.
-		-- neigung < 0 kippt die Unterkante in den Kopf, so dass nur ein Bogen herausschaut.
-		Braue = {
-			u = 0.33,
-			v = 0.74,
-			groesse = Vector3.new(0.125, 0.06, 0.03),
-			raus = -0.008,
-			drehung = -6,
-			neigung = -45,
-		},
-		-- Mund: dunkles Oval, oben in den Kopf gekippt (neigung in Grad), so dass nur die untere
-		-- Hälfte herausschaut: ein offenes Lächeln. Der Client macht daraus beim Erschrecken ein "O".
-		Mund = { u = 0, v = -0.1, groesse = Vector3.new(0.13, 0.085, 0.03), raus = -0.012, neigung = 40 },
-		-- Bäckchen: rosa, flach, halb durchsichtig
-		Baeckchen = { u = 0.6, v = -0.07, groesse = Vector3.new(0.12, 0.07, 0.025), raus = -0.004, transparenz = 0.3 },
-	},
+	-- Gesicht auf der Kopf-Hülle (Maße in Shared/GlibbGesicht.luau, auch für die Kleiderschrank-Vorschau)
+	Gesicht = GlibbGesicht.MASSE,
 
 	-- Ärmchen: gehen von der Schulter schräg nach unten-außen. schulterHoehe in H über dem Boden,
 	-- einzug = wie weit die Schulter in der Hülle steckt, winkel = Abspreizen in Grad von senkrecht.
@@ -178,55 +157,13 @@ local MASSE = {
 	},
 	LockeGewicht = 1.6, -- wackelt kräftig nach
 
-	-- Gesichter aus dem Kleiderschrank: Augen flacher (augeHoehe = Anteil der normalen Höhe), Brauen
-	-- tiefer bzw. schräger (braueV, braueDrehung je Seite: links, rechts)
-	Gesichter = {
-		cool = { augeHoehe = 0.62, braueV = 0.62, braueDrehung = { 4, 4 } },
-		frech = { augeHoehe = 1, braueV = 0.74, braueDrehung = { -6, 22 }, braueHoch = { 0, 0.08 } },
-	},
-
 	-- Falls die R15-Figur seltsame Maße liefert
 	ErsatzHoehe = 4.8,
 }
 
 -- Abschnitt: Hilfsfunktionen (Mathe) ------------------------------------------------------------
 
--- Punkt auf der Vorderseite (-Z) eines Ellipsoids mit den Halbachsen ha (in Studs).
--- Ellipsoid-Gleichung: (x/a)² + (y/b)² + (z/c)² = 1  =>  z = -c · sqrt(1 - u² - v²)
--- mit x = u·a, y = v·b. Die Flächennormale ist (x/a², y/b², z/c²).
--- Rückgabe: CFrame im Raum des Ellipsoids, um raus (Studs) entlang der Normale verschoben,
--- LookVector = Normale nach außen. drehungGrad dreht das Teil um die Normale, neigungGrad kippt
--- die Oberkante des Teils in die Fläche hinein (Drehung um die lokale X-Achse).
-local function aufOberflaeche(
-	ha: Vector3,
-	u: number,
-	v: number,
-	raus: number,
-	drehungGrad: number?,
-	neigungGrad: number?
-): CFrame
-	local summe = u * u + v * v
-	if summe > 0.99 then
-		-- Punkt läge neben dem Ellipsoid: auf den Rand zurückziehen
-		local f = math.sqrt(0.99 / summe)
-		u *= f
-		v *= f
-		summe = 0.99
-	end
-	local x = u * ha.X
-	local y = v * ha.Y
-	local z = -ha.Z * math.sqrt(1 - summe)
-	local normale = Vector3.new(x / (ha.X * ha.X), y / (ha.Y * ha.Y), z / (ha.Z * ha.Z)).Unit
-	local p = Vector3.new(x, y, z) + normale * raus
-	local cf = CFrame.lookAt(p, p + normale)
-	if drehungGrad and drehungGrad ~= 0 then
-		cf *= CFrame.Angles(0, 0, math.rad(drehungGrad))
-	end
-	if neigungGrad and neigungGrad ~= 0 then
-		cf *= CFrame.Angles(math.rad(neigungGrad), 0, 0)
-	end
-	return cf
-end
+local aufOberflaeche = GlibbGesicht.aufOberflaeche
 
 -- Halbe Breite des Tropfens (in H) auf der Höhe y (in H über dem Boden), Schnitt durch die Mitte
 local function halbBreite(y: number): number
@@ -693,9 +630,10 @@ local function baueKoerper(bau: Bau, teil: (string) -> BasePart)
 	end
 end
 
--- Augen, Brauen, Mund, Bäckchen auf der Kopf-Hülle. gesicht: nil/"normal", "cool" oder "frech".
--- ohneBrauen: ein Hut oder eine Frisur verdeckt die Stirn.
-local function baueGesicht(bau: Bau, gesicht: string?, ohneBrauen: boolean?)
+-- Augen, Brauen, Mund, Bäckchen auf der Kopf-Hülle. gesicht: nil/"normal", "cool" oder "frech"
+-- (Lagen aus Shared/GlibbGesicht.luau). ohneBrauen: ein Hut oder eine Frisur verdeckt die Stirn.
+-- ohneBrille: eine Brille aus dem Kleiderschrank ersetzt die Sonnenbrille des coolen Gesichts.
+local function baueGesicht(bau: Bau, gesicht: string?, ohneBrauen: boolean?, ohneBrille: boolean?)
 	local kopf = bau.huellen.Kopf
 	if not kopf then
 		return
@@ -703,50 +641,33 @@ local function baueGesicht(bau: Bau, gesicht: string?, ohneBrauen: boolean?)
 	local H = bau.H
 	local G = MASSE.Gesicht
 	local F = MASSE.Farben
-	local art = if gesicht then MASSE.Gesichter[gesicht] else nil
 
-	for i, seite in { -1, 1 } do
-		-- Augapfel (beim coolen Gesicht flacher: halb geschlossen)
-		local A = G.Auge
-		local augeGroesse = A.groesse
-		if art then
-			augeGroesse = Vector3.new(A.groesse.X, A.groesse.Y * art.augeHoehe, A.groesse.Z)
-		end
-		local cfAuge = aufOberflaeche(kopf.ha, seite * A.u, A.v, A.raus * H)
+	for _, l in GlibbGesicht.augen(kopf.ha, H, gesicht) do
+		local seite = l.seite
+		-- Augapfel (beim coolen Gesicht flacher, beim frechen ein Auge zugekniffen)
 		local auge, augeMesh =
-			anGelee(bau, "Auge", kopf.teil, cfAuge, augeGroesse * H, flachStil(F.Augapfel), A.gewicht)
+			anGelee(bau, "Auge", kopf.teil, l.auge.cf, l.auge.groesse, flachStil(F.Augapfel), G.Auge.gewicht)
 		CollectionService:AddTag(augeMesh, "GlibbAuge")
 		augeMesh:SetAttribute("Seite", seite)
-
-		-- Pupille auf dem Augapfel, leicht zur Nase hin
-		local P = G.Pupille
-		local pupilleGroesse = P.groesse
-		if augeGroesse.Y < A.groesse.Y then
-			pupilleGroesse = Vector3.new(P.groesse.X, math.min(P.groesse.Y, augeGroesse.Y * 0.75), P.groesse.Z)
-		end
-		local cfPupille = aufOberflaeche(augeGroesse * (H / 2), -seite * P.u, P.v, P.raus * H)
-		local pupille = anGelee(bau, "Pupille", auge, cfPupille, pupilleGroesse * H, flachStil(F.Pupille), 0)
-
-		-- Glanzpunkt auf der Pupille (bei beiden Augen auf derselben Seite)
-		local L = G.Augenglanz
-		local cfGlanz = aufOberflaeche(pupilleGroesse * (H / 2), L.u, L.v, L.raus * H)
-		anGelee(bau, "Augenglanz", pupille, cfGlanz, L.groesse * H, flachStil(F.Augenglanz), 0)
-
+		-- Pupille auf dem Augapfel, leicht zur Nase hin, mit Glanzpunkt
+		local pupille = anGelee(bau, "Pupille", auge, l.pupille.cf, l.pupille.groesse, flachStil(F.Pupille), 0)
+		anGelee(bau, "Augenglanz", pupille, l.glanz.cf, l.glanz.groesse, flachStil(F.Augenglanz), 0)
 		-- Braue (fehlt unter Hut oder Frisur)
-		local B = G.Braue
 		if not ohneBrauen then
-			local braueV = B.v
-			local drehung = B.drehung
-			if art then
-				braueV = art.braueV + (if art.braueHoch then art.braueHoch[i] else 0)
-				drehung = art.braueDrehung[i]
-			end
-			local cfBraue = aufOberflaeche(kopf.ha, seite * B.u, braueV, B.raus * H, seite * drehung, B.neigung)
-			local _, braueMesh = anGelee(bau, "Braue", kopf.teil, cfBraue, B.groesse * H, flachStil(F.Braue), 0.2)
+			local _, braueMesh = anGelee(bau, "Braue", kopf.teil, l.braue.cf, l.braue.groesse, flachStil(F.Braue), 0.2)
 			CollectionService:AddTag(braueMesh, "GlibbBraue")
 			braueMesh:SetAttribute("Seite", seite)
 		end
+	end
+	if not ohneBrille then
+		for _, l in GlibbGesicht.brille(kopf.ha, H, gesicht) do
+			local stil = flachStil(G.BrilleFarbe)
+			stil.reflexion = 0.25
+			anGelee(bau, "Sonnenbrille", kopf.teil, l.cf, l.groesse, stil, 0)
+		end
+	end
 
+	for _, seite in { -1, 1 } do
 		-- Bäckchen
 		local W = G.Baeckchen
 		local cfBacke = aufOberflaeche(kopf.ha, seite * W.u, W.v, W.raus * H)
@@ -1032,7 +953,7 @@ function Glibb.verwandle(character: Model, farbe: Color3?, aussehen: Kleidung.Au
 	end
 
 	baueKoerper(bau, teil)
-	baueGesicht(bau, if aussehen then aussehen.gesicht else nil, verdeckt.Brauen)
+	baueGesicht(bau, if aussehen then aussehen.gesicht else nil, verdeckt.Brauen, belegt.Brille)
 	baueGlieder(bau, teil)
 	baueKleidung(bau, kleidung)
 	local avatarKopf = baueAvatarSchmuck(bau, avatarVorlagen[character], belegt)
