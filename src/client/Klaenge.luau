@@ -32,8 +32,17 @@ local GRUPPEN = {
 	JellyEffekte = 0.7, -- Figuren, Jobs, Plopp, Wasser
 }
 
--- So heißen die Dateien: "rbxasset://sounds/" .. datei
+-- So heißen die Dateien: "rbxasset://sounds/" .. datei. Ausnahme: eine Datei, die schon mit
+-- "rbxassetid://" beginnt, ist ein hochgeladener Klang (Config.Klaenge) und bleibt, wie sie ist.
 local PFAD = "rbxasset://sounds/"
+-- Hochgeladene Klänge, von denen nur die ersten Sekunden spielen sollen: { [datei] = Sekunden }
+local NUR_ANFANG: { [string]: number } = {}
+local function pfadVon(datei: string): string
+	if string.sub(datei, 1, 13) == "rbxassetid://" then
+		return datei
+	end
+	return PFAD .. datei
+end
 
 -- Aufbau eines Rezepts:
 --   datei    = Dateiname (nur eingebaute Roblox-Klänge, genau so geschrieben)
@@ -262,16 +271,47 @@ REZEPTE.ZeitungAuf = { datei = "woodgrass2.mp3", laut = 0.16, tempo = { 1.9, 2.0
 -- spielt Holzfaeller.luau selbst, wenn ein Baum in der Nähe gehackt wird oder fällt (auch bei anderen
 -- Spielern) oder Stämme vom Holzplatz abgeholt werden.
 -- Axt-Hieb: trockenes "Tock" mit Holzknacken, wird mit jedem Hieb etwas höher (wert = 1 bis 6)
+-- Eingebaut gibt es keinen echten Axt-Schlag: dumpfer Schlag, gleich danach ein tiefes Holzknacken
+-- (snap, langsam) und Splittern. Mit Config.Klaenge.AxtHiebId (hochgeladener oder Creator-Store-Klang)
+-- spielt stattdessen dieser.
 REZEPTE.HolzHieb = {
 	datei = "hit.wav",
-	laut = 0.3,
-	tempo = { 0.72, 0.8 },
+	laut = 0.32,
+	tempo = { 0.6, 0.66 },
 	abstand = 0.15,
 	ort = "Figur",
-	proWert = 0.04,
+	proWert = 0.03,
 	wertMax = 6,
-	folge = { { nach = 0, tempo = 1 }, { nach = 0.03, tempo = 1.3, laut = 0.7, datei = "woodgrass.mp3" } },
+	folge = {
+		{ nach = 0, tempo = 1 },
+		{ nach = 0.01, tempo = 0.85, laut = 0.9, datei = "snap.wav" },
+		{ nach = 0.05, tempo = 1.6, laut = 0.5, datei = "woodgrass.mp3" },
+	},
 }
+do
+	local ok, Config = pcall(function()
+		return require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")) :: any
+	end)
+	local id = if ok
+			and type(Config) == "table"
+			and type(Config.Klaenge) == "table"
+		then tonumber(Config.Klaenge.AxtHiebId)
+		else nil
+	if id and id > 0 then
+		local datei = "rbxassetid://" .. string.format("%d", id)
+		local bis = tonumber(Config.Klaenge.AxtHiebBis)
+		if bis and bis > 0 then
+			NUR_ANFANG[datei] = bis
+		end
+		REZEPTE.HolzHieb = {
+			datei = datei,
+			laut = 0.5,
+			tempo = { 0.95, 1.05 },
+			abstand = 0.15,
+			ort = "Figur",
+		}
+	end
+end
 -- Baum kippt: tiefes, gedehntes Knarzen und ein Rauschen
 REZEPTE.HolzKnarz = {
 	datei = "rubber band.mp3",
@@ -756,7 +796,13 @@ local function ton(name: string, datei: string, laut: number, tempo: number, ort
 	end
 	local s = Instance.new("Sound")
 	s.Name = "Klang_" .. name
-	s.SoundId = PFAD .. datei
+	s.SoundId = pfadVon(datei)
+	local bis = NUR_ANFANG[datei]
+	if bis then
+		-- von einem längeren hochgeladenen Klang nur den Anfang (z. B. den ersten von mehreren Schlägen)
+		setzeSicher(s, "PlaybackRegionsEnabled", true)
+		setzeSicher(s, "PlaybackRegion", NumberRange.new(0, bis))
+	end
 	s.Volume = math.clamp(laut, 0, 1)
 	s.PlaybackSpeed = math.clamp(tempo, 0.2, 3)
 	s.Looped = false
@@ -1020,7 +1066,7 @@ local function stimmeKlang(sound: Instance)
 	end
 	gestimmt[sound] = true
 	if typeof(r.datei) == "string" then
-		setzeSicher(sound, "SoundId", PFAD .. r.datei)
+		setzeSicher(sound, "SoundId", pfadVon(r.datei))
 	end
 	if zahlOderNil(r.laut) then
 		setzeSicher(sound, "Volume", r.laut)

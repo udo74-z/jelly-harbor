@@ -319,6 +319,14 @@ Config.Musik = {
 	HoechstensSekunden = 90, -- spätestens dann ausblenden, auch wenn das Stück länger ist
 }
 
+-- Hochgeladene Klänge (Klaenge.luau). 0 = den eingebauten Ersatz nehmen.
+-- AxtHiebId: Axt trifft Holz (Holzfäller). Eine Audio-ID aus Studio (Toolbox > Audio, z. B. "wood chop")
+-- oder aus dem Creator Hub. Klänge, die man nicht selbst hochgeladen hat, müssen öffentlich sein.
+Config.Klaenge = {
+	AxtHiebId = 9113225986, -- "Axe Impact Giant Thuddy Hits On Wood Floor 5" (Pro Sound Effects, Toolbox)
+	AxtHiebBis = 0.35, -- Sekunden: nur so viel vom Klang spielen (0 = ganz), falls er mehrere Schläge enthält
+}
+
 -- Ein kompletter Tag (Tag und Nacht) dauert so viele Sekunden
 Config.TagLaenge = 20 * 60
 
